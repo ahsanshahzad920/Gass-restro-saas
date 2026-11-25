@@ -8,10 +8,10 @@ use App\Enums\PaymentGateway;
 use App\Enums\PaymentStatus;
 use App\Models\Concerns\BelongsToTenant;
 use App\Models\Concerns\HasPublicUlid;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
@@ -27,9 +27,9 @@ use Illuminate\Support\Carbon;
  * @property int|null $tendered_minor
  * @property string|null $failure_reason
  * @property array<array-key, mixed>|null $meta
- * @property Carbon|null $paid_at
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
+ * @property CarbonImmutable|null $paid_at
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
  */
 class OrderPayment extends Model
 {

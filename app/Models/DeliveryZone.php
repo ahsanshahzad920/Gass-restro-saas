@@ -6,10 +6,10 @@ namespace App\Models;
 
 use App\Enums\DeliveryZoneType;
 use App\Models\Concerns\BelongsToTenant;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
@@ -29,9 +29,9 @@ use Illuminate\Support\Carbon;
  * @property int|null $eta_minutes
  * @property bool $is_active
  * @property int $priority
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
- * @property Carbon|null $deleted_at
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
+ * @property CarbonImmutable|null $deleted_at
  */
 class DeliveryZone extends Model
 {

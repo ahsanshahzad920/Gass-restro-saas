@@ -6,8 +6,8 @@ namespace App\Models;
 
 use App\Enums\UsageMetric;
 use App\Models\Concerns\BelongsToTenant;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
@@ -15,8 +15,8 @@ use Illuminate\Support\Carbon;
  * @property UsageMetric $metric
  * @property string $period
  * @property int $used
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
  */
 class UsageCounter extends Model
 {

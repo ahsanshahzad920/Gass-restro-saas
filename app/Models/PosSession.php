@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToTenant;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
@@ -19,11 +19,11 @@ use Illuminate\Support\Carbon;
  * @property int $opening_float_minor
  * @property int|null $expected_cash_minor
  * @property int|null $counted_cash_minor
- * @property Carbon $opened_at
- * @property Carbon|null $closed_at
+ * @property CarbonImmutable $opened_at
+ * @property CarbonImmutable|null $closed_at
  * @property string|null $notes
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
  */
 class PosSession extends Model
 {

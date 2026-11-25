@@ -6,11 +6,11 @@ namespace App\Models;
 
 use App\Enums\BillingInterval;
 use App\Support\Money\Money;
+use Carbon\CarbonImmutable;
 use Database\Factories\PlanPriceFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
@@ -20,8 +20,8 @@ use Illuminate\Support\Carbon;
  * @property int $amount_minor
  * @property array<array-key, mixed>|null $gateway_ids
  * @property bool $is_active
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
  */
 class PlanPrice extends Model
 {

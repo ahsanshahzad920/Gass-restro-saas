@@ -6,9 +6,9 @@ namespace App\Models;
 
 use App\Enums\ImportStatus;
 use App\Models\Concerns\BelongsToTenant;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
@@ -19,9 +19,9 @@ use Illuminate\Support\Carbon;
  * @property int $total_rows
  * @property int $imported_rows
  * @property array<array-key, mixed>|null $errors
- * @property Carbon|null $finished_at
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
+ * @property CarbonImmutable|null $finished_at
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
  */
 class MenuImport extends Model
 {

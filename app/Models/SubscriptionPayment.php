@@ -8,9 +8,9 @@ use App\Enums\PaymentGateway;
 use App\Enums\PaymentStatus;
 use App\Models\Concerns\BelongsToTenant;
 use App\Models\Concerns\HasPublicUlid;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
@@ -26,10 +26,10 @@ use Illuminate\Support\Carbon;
  * @property string|null $failure_reason
  * @property string|null $offline_reference
  * @property int|null $reviewed_by_id
- * @property Carbon|null $reviewed_at
- * @property Carbon|null $paid_at
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
+ * @property CarbonImmutable|null $reviewed_at
+ * @property CarbonImmutable|null $paid_at
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
  */
 class SubscriptionPayment extends Model
 {

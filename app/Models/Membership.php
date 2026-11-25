@@ -6,9 +6,9 @@ namespace App\Models;
 
 use App\Enums\MembershipStatus;
 use App\Models\Concerns\BelongsToTenant;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
@@ -17,9 +17,9 @@ use Illuminate\Support\Carbon;
  * @property int|null $branch_id
  * @property MembershipStatus $status
  * @property string|null $pos_pin
- * @property Carbon|null $last_active_at
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
+ * @property CarbonImmutable|null $last_active_at
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
  */
 class Membership extends Model
 {

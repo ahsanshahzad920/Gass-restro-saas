@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\TenantStatus;
 use App\Models\Concerns\HasPublicUlid;
+use Carbon\CarbonImmutable;
 use Database\Factories\TenantFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -27,6 +28,12 @@ use Stancl\Tenancy\Database\Models\Tenant as BaseTenant;
  * @property string $locale
  * @property string $timezone
  * @property bool $is_featured
+ * @property bool $require_staff_two_factor
+ * @property string|null $rejection_reason
+ * @property string|null $suspension_reason
+ * @property CarbonImmutable|null $approved_at
+ * @property CarbonImmutable|null $went_live_at
+ * @property CarbonImmutable|null $submitted_at
  */
 class Tenant extends BaseTenant
 {
@@ -42,8 +49,9 @@ class Tenant extends BaseTenant
     {
         return [
             'id', 'ulid', 'name', 'slug', 'owner_id', 'template_id', 'status', 'currency_code', 'locale', 'timezone',
-            'country_code', 'cuisine', 'is_featured', 'featured_sort', 'onboarding_step', 'onboarded_at', 'went_live_at',
-            'approved_at', 'suspended_at', 'suspension_reason', 'created_at', 'updated_at', 'deleted_at',
+            'country_code', 'cuisine', 'is_featured', 'featured_sort', 'onboarding_step', 'require_staff_two_factor', 'onboarded_at',
+            'went_live_at', 'submitted_at', 'approved_at', 'rejected_at', 'rejection_reason', 'suspended_at', 'suspension_reason',
+            'created_at', 'updated_at', 'deleted_at',
         ];
     }
 
@@ -58,11 +66,41 @@ class Tenant extends BaseTenant
         return [
             'status' => TenantStatus::class,
             'is_featured' => 'boolean',
+            'require_staff_two_factor' => 'boolean',
             'onboarded_at' => 'datetime',
             'went_live_at' => 'datetime',
+            'submitted_at' => 'datetime',
             'approved_at' => 'datetime',
+            'rejected_at' => 'datetime',
             'suspended_at' => 'datetime',
         ];
+    }
+
+    public function isLive(): bool
+    {
+        return $this->status === TenantStatus::Active;
+    }
+
+    /** The address every restaurant always has, whatever custom domain it adds. */
+    public function subdomain(): string
+    {
+        return $this->slug.'.'.config('dinein.central_domain');
+    }
+
+    public function primaryHost(): string
+    {
+        return Domain::withoutTenancy()
+            ->where('tenant_id', $this->id)
+            ->where('is_primary', true)
+            ->whereNotNull('verified_at')
+            ->first()->domain ?? $this->subdomain();
+    }
+
+    public function url(string $path = '', ?string $host = null): string
+    {
+        $port = config('dinein.port');
+
+        return config('dinein.scheme').'://'.($host ?? $this->primaryHost()).($port ? ':'.$port : '').'/'.ltrim($path, '/');
     }
 
     /** @return BelongsTo<User, $this> */

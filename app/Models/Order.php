@@ -12,6 +12,7 @@ use App\Enums\PaymentStatus;
 use App\Models\Concerns\BelongsToTenant;
 use App\Models\Concerns\HasPublicUlid;
 use App\Support\Money\Money;
+use Carbon\CarbonImmutable;
 use Database\Factories\OrderFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
@@ -19,7 +20,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
@@ -60,14 +60,14 @@ use Illuminate\Support\Carbon;
  * @property string|null $notes
  * @property string|null $cancel_reason
  * @property string $locale
- * @property Carbon|null $scheduled_for
- * @property Carbon|null $estimated_ready_at
- * @property Carbon|null $placed_at
- * @property Carbon|null $accepted_at
- * @property Carbon|null $completed_at
- * @property Carbon|null $cancelled_at
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
+ * @property CarbonImmutable|null $scheduled_for
+ * @property CarbonImmutable|null $estimated_ready_at
+ * @property CarbonImmutable|null $placed_at
+ * @property CarbonImmutable|null $accepted_at
+ * @property CarbonImmutable|null $completed_at
+ * @property CarbonImmutable|null $cancelled_at
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
  */
 class Order extends Model
 {

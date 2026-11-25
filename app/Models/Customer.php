@@ -6,12 +6,14 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToTenant;
 use App\Models\Concerns\HasPublicUlid;
+use Carbon\CarbonImmutable;
 use Database\Factories\CustomerFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\URL;
 use Laravel\Sanctum\HasApiTokens;
 
 /**
@@ -24,6 +26,9 @@ use Laravel\Sanctum\HasApiTokens;
  * @property string|null $email
  * @property string|null $phone
  * @property string|null $password
+ * @property bool $is_blocked
+ * @property bool $accepts_marketing
+ * @property CarbonImmutable|null $email_verified_at
  * @property int $orders_count
  * @property int $total_spent_minor
  */
@@ -46,6 +51,16 @@ class Customer extends Authenticatable
             'is_blocked' => 'boolean',
             'password' => 'hashed',
         ];
+    }
+
+    /** Signed without the host, because a restaurant can be reached on more than one domain. */
+    public function verificationUrl(): string
+    {
+        $path = URL::temporarySignedRoute('tenant.verification.verify', now()->addDay(), [
+            'customer' => $this->ulid, 'hash' => sha1((string) $this->email),
+        ], absolute: false);
+
+        return tenant()->url($path, request()->getHost());
     }
 
     public function isGuest(): bool

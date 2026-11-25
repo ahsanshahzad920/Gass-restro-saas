@@ -6,8 +6,8 @@ namespace App\Models;
 
 use App\Enums\PaymentGateway;
 use App\Models\Concerns\BelongsToTenant;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
@@ -17,8 +17,8 @@ use Illuminate\Support\Carbon;
  * @property bool $is_test_mode
  * @property array<string, mixed>|null $credentials
  * @property int $sort
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
  */
 class TenantGateway extends Model
 {

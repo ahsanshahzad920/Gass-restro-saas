@@ -6,9 +6,9 @@ namespace App\Models;
 
 use App\Enums\PaymentGateway;
 use App\Enums\WebhookStatus;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
@@ -21,9 +21,9 @@ use Illuminate\Support\Carbon;
  * @property array<array-key, mixed> $payload
  * @property string|null $error
  * @property int $attempts
- * @property Carbon|null $processed_at
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
+ * @property CarbonImmutable|null $processed_at
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
  */
 class WebhookEvent extends Model
 {

@@ -6,9 +6,9 @@ namespace App\Models;
 
 use App\Enums\ReviewStatus;
 use App\Models\Concerns\BelongsToTenant;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
@@ -21,9 +21,9 @@ use Illuminate\Support\Carbon;
  * @property string|null $body
  * @property string|null $reply
  * @property ReviewStatus $status
- * @property Carbon|null $replied_at
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
+ * @property CarbonImmutable|null $replied_at
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
  */
 class Review extends Model
 {

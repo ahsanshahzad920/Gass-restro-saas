@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToTenant;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
@@ -16,10 +18,11 @@ use Illuminate\Support\Carbon;
  * @property string $email
  * @property string $role
  * @property string $token_hash
- * @property Carbon $expires_at
- * @property Carbon|null $accepted_at
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
+ * @property CarbonImmutable $expires_at
+ * @property CarbonImmutable|null $accepted_at
+ * @property CarbonImmutable|null $revoked_at
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
  */
 class StaffInvitation extends Model
 {
@@ -33,12 +36,27 @@ class StaffInvitation extends Model
 
     protected $hidden = ['token_hash'];
 
+    public function isOpen(): bool
+    {
+        return $this->accepted_at === null && $this->revoked_at === null && $this->expires_at->isFuture();
+    }
+
+    /**
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function open(Builder $query): void
+    {
+        $query->whereNull('accepted_at')->whereNull('revoked_at')->where('expires_at', '>', now());
+    }
+
     /** @return array<string, string> */
     protected function casts(): array
     {
         return [
             'expires_at' => 'datetime',
             'accepted_at' => 'datetime',
+            'revoked_at' => 'datetime',
         ];
     }
 

@@ -6,10 +6,10 @@ namespace App\Models;
 
 use App\Enums\CouponType;
 use App\Models\Concerns\BelongsToTenant;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
@@ -24,12 +24,12 @@ use Illuminate\Support\Carbon;
  * @property int|null $max_uses
  * @property int|null $max_uses_per_customer
  * @property int $used_count
- * @property Carbon|null $starts_at
- * @property Carbon|null $ends_at
+ * @property CarbonImmutable|null $starts_at
+ * @property CarbonImmutable|null $ends_at
  * @property bool $is_active
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
- * @property Carbon|null $deleted_at
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
+ * @property CarbonImmutable|null $deleted_at
  */
 class Coupon extends Model
 {

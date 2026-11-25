@@ -9,12 +9,12 @@ use App\Enums\PaymentGateway;
 use App\Enums\SubscriptionStatus;
 use App\Models\Concerns\BelongsToTenant;
 use App\Models\Concerns\HasPublicUlid;
+use Carbon\CarbonImmutable;
 use Database\Factories\SubscriptionFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
@@ -29,14 +29,14 @@ use Illuminate\Support\Carbon;
  * @property PaymentGateway $gateway
  * @property string|null $gateway_customer_id
  * @property string|null $gateway_subscription_id
- * @property Carbon|null $trial_ends_at
- * @property Carbon|null $current_period_starts_at
- * @property Carbon|null $current_period_ends_at
+ * @property CarbonImmutable|null $trial_ends_at
+ * @property CarbonImmutable|null $current_period_starts_at
+ * @property CarbonImmutable|null $current_period_ends_at
  * @property bool $cancel_at_period_end
- * @property Carbon|null $canceled_at
- * @property Carbon|null $ended_at
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
+ * @property CarbonImmutable|null $canceled_at
+ * @property CarbonImmutable|null $ended_at
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
  * @property-read int|null $live_guard
  */
 class Subscription extends Model
