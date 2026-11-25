@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\Account\InvitationController;
 use App\Http\Controllers\Account\SecurityController;
 use App\Http\Controllers\Admin\RestaurantController;
+use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Panel\DashboardController;
 use App\Http\Controllers\Panel\DomainController;
 use App\Http\Controllers\Panel\StaffController;
@@ -67,6 +68,9 @@ Route::middleware(['auth:web', 'auth.session', 'account.active'])->group(functio
 
         Route::prefix('admin')->name('admin.')->middleware('can:platform.admin')->group(function (): void {
             Route::get('/', [RestaurantController::class, 'index'])->name('restaurants');
+            Route::get('users', [UserController::class, 'index'])->name('users');
+            Route::get('users/{user}', [UserController::class, 'show'])->name('users.show');
+            Route::post('users/{user}/reset-two-factor', [UserController::class, 'resetTwoFactor'])->middleware('throttle:two-factor')->name('users.reset-two-factor');
             Route::put('settings/approval', [RestaurantController::class, 'settings'])->name('settings.approval');
             Route::get('restaurants/{restaurant}', [RestaurantController::class, 'show'])->name('restaurants.show');
             Route::put('restaurants/{restaurant}/status', [RestaurantController::class, 'status'])->name('restaurants.status');

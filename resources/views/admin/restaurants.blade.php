@@ -1,5 +1,5 @@
 @use('App\Enums\TenantStatus')
-<x-layouts.app :title="__('Restaurants')" wide :nav="[['label' => __('Restaurants'), 'url' => route('admin.restaurants'), 'active' => true]]">
+<x-layouts.app :title="__('Restaurants')" wide :nav="\App\Support\Navigation::admin()">
     <h1 class="text-3xl font-extrabold">{{ __('Restaurants') }}</h1>
 
     <section class="card mt-6 flex flex-wrap items-center justify-between gap-4">

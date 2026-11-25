@@ -65,6 +65,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->appendToPriorityList(after: StartSession::class, append: HandleImpersonation::class);
         $middleware->appendToPriorityList(after: StartSession::class, append: EnsureCustomerSessionIsCurrent::class);
         $middleware->appendToPriorityList(after: StartSession::class, append: ScopeSessionToHost::class);
+        // An ended account or session is dealt with before anything else is decided about it.
+        $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: EnsureAccountIsActive::class);
         $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: EnsurePanelUserIsVerified::class);
         $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: EnsureTwoFactorEnrolled::class);
         $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: InitializePanelTenancy::class);

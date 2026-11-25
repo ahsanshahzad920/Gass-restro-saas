@@ -10,15 +10,23 @@ use Illuminate\Auth\Events\Login;
 
 final readonly class RecordPlatformLogin
 {
+    public const string SESSION_VERSION = 'session_version';
+
     public function __construct(private Impersonation $impersonation) {}
 
     public function handle(Login $event): void
     {
-        // An admin viewing a restaurant must not look like a login by its owner.
-        if (! $event->user instanceof User || $this->impersonation->active()) {
+        if (! $event->user instanceof User) {
             return;
         }
 
-        $event->user->forceFill(['last_login_at' => now(), 'last_login_ip' => request()->ip()])->save();
+        if (request()->hasSession()) {
+            request()->session()->put(self::SESSION_VERSION, $event->user->session_version);
+        }
+
+        // An admin viewing a restaurant must not look like a login by its owner.
+        if (! $this->impersonation->active()) {
+            $event->user->forceFill(['last_login_at' => now(), 'last_login_ip' => request()->ip()])->save();
+        }
     }
 }

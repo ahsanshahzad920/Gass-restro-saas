@@ -1,5 +1,5 @@
 @use('App\Enums\TenantStatus')
-<x-layouts.app :title="$restaurant->name" wide :nav="[['label' => __('Restaurants'), 'url' => route('admin.restaurants'), 'active' => true]]">
+<x-layouts.app :title="$restaurant->name" wide :nav="\App\Support\Navigation::admin()">
     <div class="flex flex-wrap items-center justify-between gap-3"><h1 class="text-3xl font-extrabold">{{ $restaurant->name }}</h1><x-status :status="$restaurant->status" /></div>
     <p class="mt-2 text-ink-soft">{{ $restaurant->owner?->name }}, <span class="break-all">{{ $restaurant->owner?->email }}</span>, <span dir="ltr">{{ $restaurant->subdomain() }}</span></p>
     @if ($restaurant->rejection_reason || $restaurant->suspension_reason)<p class="mt-2 font-medium text-beet-800">{{ $restaurant->suspension_reason ?? $restaurant->rejection_reason }}</p>@endif

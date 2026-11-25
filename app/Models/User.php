@@ -46,6 +46,7 @@ class User extends Authenticatable implements MustVerifyEmail
     protected $attributes = [
         'locale' => 'en', 'timezone' => 'UTC', 'email_verified_at' => null, 'deactivated_at' => null,
         'two_factor_secret' => null, 'two_factor_recovery_codes' => null, 'two_factor_confirmed_at' => null,
+        'must_enrol_two_factor' => false, 'session_version' => 1,
     ];
 
     /** @return array<string, string> */
@@ -56,6 +57,8 @@ class User extends Authenticatable implements MustVerifyEmail
             'two_factor_confirmed_at' => 'datetime',
             'last_login_at' => 'datetime',
             'deactivated_at' => 'datetime',
+            'must_enrol_two_factor' => 'boolean',
+            'session_version' => 'integer',
             'preferences' => 'array',
             'password' => 'hashed',
         ];
@@ -118,10 +121,11 @@ class User extends Authenticatable implements MustVerifyEmail
         }
     }
 
-    /** Mandatory for super admins and owners. Staff follow the setting of their restaurants. */
+    /** Mandatory for super admins, owners and after a reset. Staff follow the setting of their restaurants. */
     public function requiresTwoFactor(): bool
     {
-        return $this->isSuperAdmin()
+        return $this->must_enrol_two_factor
+            || $this->isSuperAdmin()
             || $this->ownedTenants()->exists()
             || $this->memberships()
                 ->where('status', MembershipStatus::Active)
