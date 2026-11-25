@@ -16,7 +16,9 @@ final readonly class DesignTokens
         ['primary', 'paper'], ['primary', 'card'], ['primary', 'sunken'],
         ['danger', 'paper'], ['danger', 'card'],
         ['on-primary', 'primary'], ['on-primary', 'primary-hover'], ['on-primary-soft', 'primary-soft'],
-        ['on-accent', 'accent'], ['on-accent-soft', 'accent-soft'],
+        ['primary-ink', 'paper'], ['primary-ink', 'card'], ['primary-ink', 'sunken'],
+        ['accent-ink', 'paper'], ['accent-ink', 'card'], ['accent-ink', 'sunken'],
+        ['on-accent', 'accent'], ['on-accent', 'accent-hover'], ['on-accent-soft', 'accent-soft'],
         ['on-danger', 'danger'], ['on-danger', 'danger-hover'], ['on-danger-soft', 'danger-soft'],
     ];
 
@@ -24,6 +26,7 @@ final readonly class DesignTokens
     public const array GRAPHIC_PAIRS = [
         ['line-strong', 'paper'], ['line-strong', 'card'],
         ['focus', 'paper'], ['focus', 'card'], ['focus', 'sunken'],
+        ['chart-a', 'card'], ['chart-b', 'card'], ['chart-c', 'card'], ['chart-d', 'card'], ['chart-rest', 'card'],
     ];
 
     private function __construct(

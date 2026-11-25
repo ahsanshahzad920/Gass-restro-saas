@@ -36,7 +36,10 @@
     --color-on-primary: #ffffff;
     --color-primary-soft: #d0e7d9;
     --color-on-primary-soft: #0f3325;
+    --color-primary-ink: #1a5a3e;
     --color-accent: #f3a51c;
+    --color-accent-hover: #e0930f;
+    --color-accent-ink: #7d4e00;
     --color-on-accent: #13251c;
     --color-accent-soft: #fff0cf;
     --color-on-accent-soft: #6b4300;
@@ -46,6 +49,16 @@
     --color-danger-soft: #fceef3;
     --color-on-danger-soft: #74163a;
     --color-focus: #13251c;
+
+    /* Charts. Order is fixed and validated for colour blindness. See docs/DESIGN.md. */
+    --color-chart-a: #1f7a52;
+    --color-chart-b: #c97a00;
+    --color-chart-c: #3d7ec0;
+    --color-chart-d: #a5244f;
+    --color-chart-rest: #75867a;
+
+    --font-urdu: 'Vazirmatn Variable', sans-serif;
+    --leading-urdu: 1.75;
 
     --radius-control: 0.75rem;
     --radius-card: 1.25rem;
@@ -74,7 +87,10 @@
     --color-on-primary: #06140d;
     --color-primary-soft: #173a2b;
     --color-on-primary-soft: #a9e3c5;
+    --color-primary-ink: #6cc598;
     --color-accent: #f7b640;
+    --color-accent-hover: #ffca69;
+    --color-accent-ink: #f7b640;
     --color-on-accent: #1d1403;
     --color-accent-soft: #3b2a08;
     --color-on-accent-soft: #ffd98a;
@@ -84,6 +100,12 @@
     --color-danger-soft: #43122a;
     --color-on-danger-soft: #ffb8cf;
     --color-focus: #ffd071;
+
+    --color-chart-a: #35a574;
+    --color-chart-b: #b97a12;
+    --color-chart-c: #4a8fdc;
+    --color-chart-d: #d4527d;
+    --color-chart-rest: #708a7b;
 
     --shadow-card: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 14px 34px -16px rgb(0 0 0 / 0.7);
     --shadow-button: 0 1px 0 rgb(255 255 255 / 0.25) inset;

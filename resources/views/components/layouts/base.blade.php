@@ -8,6 +8,8 @@
     <title>{{ $title ? $title.' | '.$brand : $brand }}</title>
     {{ $head ?? '' }}
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    {{-- After the stylesheet, so a restaurant's tokens win. Generated and safe to print. --}}
+    {{ $theme ?? '' }}
 </head>
 <body class="min-h-dvh antialiased">
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 button button-primary">{{ __('Skip to content') }}</a>

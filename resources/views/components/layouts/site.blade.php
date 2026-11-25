@@ -1,5 +1,6 @@
 @props(['title' => null, 'narrow' => false])
 <x-layouts.base :title="$title" :brand="tenant()->name">
+    <x-slot:theme><style>{!! \App\Support\Design\SiteTheme::for(tenant())->css() !!}</style></x-slot:theme>
     <header class="border-b border-line bg-card">
         <div class="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-4">
             <a href="{{ route('tenant.home') }}" class="truncate font-display text-xl font-extrabold">{{ tenant()->name }}</a>
