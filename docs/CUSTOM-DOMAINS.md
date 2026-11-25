@@ -31,9 +31,11 @@ A restaurant is always reachable at `slug.APP_CENTRAL_DOMAIN`. Owners can add th
 
 ## TLS in production
 
+**Production uses Caddy with on-demand TLS.** Cloudflare for SaaS is kept below as a possible future option.
+
 Platform DNS needs `A` records for the platform host, for `*.` the platform host, and for the CNAME target.
 
-### Option A: Caddy with on-demand TLS
+### Caddy with on-demand TLS
 
 Caddy asks the app before it requests a certificate, so nobody can make it issue certificates for unknown names. Use a wildcard certificate (DNS challenge) for subdomains, so they do not count against issuance limits.
 
@@ -59,8 +61,6 @@ https:// {
 }
 ```
 
-### Option B: Cloudflare for SaaS
+### Future option: Cloudflare for SaaS
 
-Cloudflare issues the certificates, and the app must register each domain through its Custom Hostnames API. That call is **not built yet**. Choose this option only with that work planned. Set `CUSTOM_DOMAIN_CNAME` to the fallback origin, and `TRUSTED_PROXIES` to Cloudflare's published ranges.
-
-Option A works with the code as it is.
+Cloudflare issues the certificates, and the app must register each domain through its Custom Hostnames API. That call is **not built yet**. It is in [BACKLOG.md](BACKLOG.md) without a date. It would need `CUSTOM_DOMAIN_CNAME` set to the fallback origin, and `TRUSTED_PROXIES` set to Cloudflare's published ranges.
