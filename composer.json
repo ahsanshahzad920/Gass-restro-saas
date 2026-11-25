@@ -3,8 +3,13 @@
     "name": "dinein/platform",
     "type": "project",
     "description": "Dine In - restaurant website builder SaaS",
-    "keywords": ["laravel", "framework"],
-    "license": ["proprietary"],
+    "keywords": [
+        "laravel",
+        "framework"
+    ],
+    "license": [
+        "proprietary"
+    ],
     "require": {
         "php": "^8.4.20",
         "laravel/fortify": "^1.44",
@@ -38,7 +43,8 @@
     },
     "autoload-dev": {
         "psr-4": {
-            "Tests\\": "tests/"
+            "Tests\\": "tests/",
+            "Tools\\": "tools/"
         }
     },
     "scripts": {
@@ -75,6 +81,13 @@
         ],
         "pre-package-uninstall": [
             "Illuminate\\Foundation\\ComposerScripts::prePackageUninstall"
+        ],
+        "check": [
+            "Composer\\Config::disableProcessTimeout",
+            "pint --test",
+            "phpstan analyse --no-progress --memory-limit=1G",
+            "@php artisan config:clear",
+            "pest"
         ]
     },
     "extra": {

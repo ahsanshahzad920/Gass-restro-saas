@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\Concerns\BelongsToTenant;
 use App\Models\Domain;
+use App\Support\Database\TenantTables;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
@@ -104,4 +105,13 @@ it('rolls every migration back', function (): void {
     $this->artisan('migrate', ['--force' => true])->assertSuccessful();
 
     expect(Schema::hasTable('tenants'))->toBeTrue();
+});
+
+it('keeps the static analysis table list in step with the schema', function (): void {
+    $listed = array_values(array_filter(array_map(
+        fn (string $line): ?string => preg_match('/^ {8}- (\w+)$/', $line, $m) === 1 ? $m[1] : null,
+        File::lines(base_path('tools/PHPStan/tenant-tables.neon'))->all(),
+    )));
+
+    expect($listed)->toBe(app(TenantTables::class)->all());
 });

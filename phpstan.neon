@@ -1,5 +1,10 @@
 includes:
     - vendor/larastan/larastan/extension.neon
+    - tools/PHPStan/tenant-tables.neon
+
+parametersSchema:
+    tenantTables: listOf(string())
+    tenancyRawQueryAllowList: listOf(string())
 
 parameters:
     level: 6
@@ -7,3 +12,18 @@ parameters:
         - app
         - database/factories
         - database/seeders
+        - routes
+
+    # Classes reviewed for unscoped access to tenant tables. Justify each one in docs/TENANCY.md.
+    # Migrations are not analysed, so they are exempt by design.
+    tenancyRawQueryAllowList:
+        - App\Support\Database\TenantBuilder
+
+services:
+    -
+        class: Tools\PHPStan\NoRawTenantQueriesRule
+        tags:
+            - phpstan.rules.rule
+        arguments:
+            tenantTables: %tenantTables%
+            allowedClasses: %tenancyRawQueryAllowList%
