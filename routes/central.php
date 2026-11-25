@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Panel\DashboardController;
 use App\Http\Controllers\Panel\DomainController;
 use App\Http\Controllers\Panel\StaffController;
+use App\Http\Controllers\StyleguideController;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
 use Laravel\Fortify\Http\Controllers\ConfirmablePasswordController;
@@ -24,6 +25,8 @@ use Laravel\Fortify\Http\Controllers\TwoFactorAuthenticationController;
 use Laravel\Fortify\Http\Controllers\VerifyEmailController;
 
 Route::view('/', 'central.home')->name('home');
+
+Route::get('styleguide/preview', [StyleguideController::class, 'preview'])->middleware('styleguide')->name('styleguide.preview');
 
 Route::middleware('guest:web')->group(function (): void {
     Route::get('login', [AuthenticatedSessionController::class, 'create'])->name('login');

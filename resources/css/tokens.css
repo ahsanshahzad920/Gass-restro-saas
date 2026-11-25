@@ -1,0 +1,90 @@
+/*
+ * Dine In design tokens. The only place a colour is defined.
+ * Read by Tailwind, the styleguide, the contrast test and, later, the Filament theme.
+ * Semantic names change with the theme. Use them instead of the raw scales in new work.
+ */
+@theme static {
+    --font-display: 'Bricolage Grotesque Variable', 'Vazirmatn Variable', ui-sans-serif, system-ui, sans-serif;
+    --font-sans: 'Figtree Variable', 'Vazirmatn Variable', ui-sans-serif, system-ui, sans-serif;
+
+    --color-basil-50: #eaf4ee;
+    --color-basil-100: #d0e7d9;
+    --color-basil-300: #7fbb97;
+    --color-basil-500: #2d7f58;
+    --color-basil-700: #1a5a3e;
+    --color-basil-900: #0f3325;
+
+    --color-marigold-100: #fff0cf;
+    --color-marigold-300: #ffd071;
+    --color-marigold-500: #f3a51c;
+    --color-marigold-900: #6b4300;
+
+    --color-beet-50: #fceef3;
+    --color-beet-300: #f3a0bb;
+    --color-beet-600: #a5244f;
+    --color-beet-800: #74163a;
+
+    --color-paper: #f5f8f3;
+    --color-card: #ffffff;
+    --color-sunken: #eaf0e8;
+    --color-line: #dbe4da;
+    --color-line-strong: #75867a;
+    --color-ink: #13251c;
+    --color-ink-soft: #48594f;
+    --color-primary: #1a5a3e;
+    --color-primary-hover: #0f3325;
+    --color-on-primary: #ffffff;
+    --color-primary-soft: #d0e7d9;
+    --color-on-primary-soft: #0f3325;
+    --color-accent: #f3a51c;
+    --color-on-accent: #13251c;
+    --color-accent-soft: #fff0cf;
+    --color-on-accent-soft: #6b4300;
+    --color-danger: #a5244f;
+    --color-danger-hover: #74163a;
+    --color-on-danger: #ffffff;
+    --color-danger-soft: #fceef3;
+    --color-on-danger-soft: #74163a;
+    --color-focus: #13251c;
+
+    --radius-control: 0.75rem;
+    --radius-card: 1.25rem;
+
+    --shadow-card: 0 1px 2px rgb(19 37 28 / 0.05), 0 10px 30px -12px rgb(19 37 28 / 0.12);
+    --shadow-button: 0 1px 0 rgb(255 255 255 / 0.14) inset, 0 6px 14px -6px rgb(15 51 37 / 0.55);
+}
+
+:root,
+[data-theme='light'] {
+    color-scheme: light;
+}
+
+[data-theme='dark'] {
+    color-scheme: dark;
+
+    --color-paper: #0e1813;
+    --color-card: #15231c;
+    --color-sunken: #0a120e;
+    --color-line: #26392f;
+    --color-line-strong: #708a7b;
+    --color-ink: #eef4ef;
+    --color-ink-soft: #a9bbb0;
+    --color-primary: #6cc598;
+    --color-primary-hover: #8fdab2;
+    --color-on-primary: #06140d;
+    --color-primary-soft: #173a2b;
+    --color-on-primary-soft: #a9e3c5;
+    --color-accent: #f7b640;
+    --color-on-accent: #1d1403;
+    --color-accent-soft: #3b2a08;
+    --color-on-accent-soft: #ffd98a;
+    --color-danger: #f0789f;
+    --color-danger-hover: #ff9dbb;
+    --color-on-danger: #2a0412;
+    --color-danger-soft: #43122a;
+    --color-on-danger-soft: #ffb8cf;
+    --color-focus: #ffd071;
+
+    --shadow-card: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 14px 34px -16px rgb(0 0 0 / 0.7);
+    --shadow-button: 0 1px 0 rgb(255 255 255 / 0.25) inset;
+}

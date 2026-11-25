@@ -1,43 +1,9 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/bricolage-grotesque';
 @import '@fontsource-variable/figtree';
+@import './tokens.css';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
-
-/* Dine In tokens: basil, marigold and beet on a clean, faintly green white. */
-@theme {
-    --font-display: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;
-    --font-sans: 'Figtree Variable', ui-sans-serif, system-ui, sans-serif;
-
-    --color-paper: #f5f8f3;
-    --color-card: #ffffff;
-    --color-line: #dbe4da;
-    --color-line-strong: #8a998d;
-    --color-ink: #13251c;
-    --color-ink-soft: #48594f;
-
-    --color-basil-50: #eaf4ee;
-    --color-basil-100: #d0e7d9;
-    --color-basil-300: #7fbb97;
-    --color-basil-500: #2d7f58;
-    --color-basil-700: #1a5a3e;
-    --color-basil-900: #0f3325;
-
-    --color-marigold-100: #fff0cf;
-    --color-marigold-300: #ffd071;
-    --color-marigold-500: #f3a51c;
-    --color-marigold-900: #6b4300;
-
-    --color-beet-50: #fceef3;
-    --color-beet-600: #a5244f;
-    --color-beet-800: #74163a;
-
-    --radius-control: 0.75rem;
-    --radius-card: 1.25rem;
-
-    --shadow-card: 0 1px 2px rgb(19 37 28 / 0.05), 0 10px 30px -12px rgb(19 37 28 / 0.12);
-    --shadow-button: 0 1px 0 rgb(255 255 255 / 0.14) inset, 0 6px 14px -6px rgb(15 51 37 / 0.55);
-}
 
 @layer base {
     html {
@@ -62,7 +28,7 @@
     }
 
     :focus-visible {
-        outline: 3px solid var(--color-marigold-500);
+        outline: 2.5px solid var(--color-focus);
         outline-offset: 2px;
     }
 

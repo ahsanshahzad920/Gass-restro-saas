@@ -7,6 +7,7 @@ use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsureCentralContext;
 use App\Http\Middleware\EnsureCustomerSessionIsCurrent;
 use App\Http\Middleware\EnsurePanelUserIsVerified;
+use App\Http\Middleware\EnsureStyleguideAccess;
 use App\Http\Middleware\EnsureTenantIsLive;
 use App\Http\Middleware\EnsureTwoFactorEnrolled;
 use App\Http\Middleware\GuardTwoFactorDisable;
@@ -54,6 +55,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'account.active' => EnsureAccountIsActive::class,
             'panel' => InitializePanelTenancy::class,
             'panel.verified' => EnsurePanelUserIsVerified::class,
+            'styleguide' => EnsureStyleguideAccess::class,
             'two-factor' => EnsureTwoFactorEnrolled::class,
             'two-factor.keep' => GuardTwoFactorDisable::class,
         ]);

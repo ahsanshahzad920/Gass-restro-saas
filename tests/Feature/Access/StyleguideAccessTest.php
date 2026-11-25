@@ -1,0 +1,57 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Models\User;
+
+function localEnvironment(): void
+{
+    app()->detectEnvironment(fn (): string => 'local');
+}
+
+it('is open on a local machine', function (): void {
+    localEnvironment();
+    $this->get(central('styleguide/preview'))->assertOk()->assertSee('Design preview');
+});
+
+it('is open to super admins elsewhere', function (): void {
+    $this->actingAs(User::factory()->superAdmin()->create())->get(central('styleguide/preview'))->assertOk();
+});
+
+it('does not exist for anyone else', function (Closure $who): void {
+    $user = $who();
+
+    if ($user !== null) {
+        $this->actingAs($user);
+    }
+
+    $this->get(central('styleguide/preview'))->assertNotFound();
+})->with([
+    'guest' => [fn () => null],
+    'owner' => [fn () => restaurant()->owner],
+    'staff' => [fn () => staffOf(restaurant(), 'manager')],
+    'super admin without two-factor' => [function (): User {
+        $user = User::factory()->create();
+        $user->makeSuperAdmin();
+
+        return $user;
+    }],
+    'deactivated super admin' => [fn () => User::factory()->superAdmin()->create(['deactivated_at' => now()])],
+]);
+
+it('does not exist on restaurant websites', function (): void {
+    localEnvironment();
+    $this->get(site(restaurant(), 'styleguide/preview'))->assertNotFound();
+});
+
+it('does not exist while viewing as a restaurant', function (): void {
+    $admin = User::factory()->superAdmin()->create();
+    $tenant = restaurant();
+    $browser = browser();
+    $browser->post(central('login'), ['email' => $admin->email, 'password' => 'password']);
+    $browser->post(central('two-factor-challenge'), ['code' => otp($admin)]);
+    $browser->post(central('user/confirm-password'), ['password' => 'password']);
+    $browser->post(central("admin/restaurants/{$tenant->ulid}/impersonate"), ['reason' => 'Support ticket']);
+
+    $browser->get(central('styleguide/preview'))->assertNotFound();
+});

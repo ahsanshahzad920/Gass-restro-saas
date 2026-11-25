@@ -31,7 +31,7 @@ final readonly class HandleImpersonation
         }
 
         // Profile, password, two-factor and platform pages belong to the owner, not the admin.
-        abort_unless($request->routeIs('panel.*', 'impersonation.stop'), 403, __('This page is not available while viewing as a restaurant.'));
+        abort_unless($request->routeIs('panel.*', 'impersonation.stop'), $request->routeIs('styleguide.*') ? 404 : 403, __('This page is not available while viewing as a restaurant.'));
 
         return $next($request);
     }
