@@ -1,0 +1,79 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use Database\Factories\PlanFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
+use Spatie\Translatable\HasTranslations;
+
+/**
+ * @property int $id
+ * @property string $key
+ * @property string $name
+ * @property string|null $tagline
+ * @property array<array-key, mixed> $limits
+ * @property array<array-key, mixed> $features
+ * @property int $trial_days
+ * @property bool $is_popular
+ * @property bool $is_active
+ * @property int $sort
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ * @property Carbon|null $deleted_at
+ */
+class Plan extends Model
+{
+    /** @use HasFactory<PlanFactory> */
+    use HasFactory, HasTranslations, SoftDeletes;
+
+    /** @var list<string> */
+    public array $translatable = ['name', 'tagline'];
+
+    protected $fillable = [
+        'key',
+        'name',
+        'tagline',
+        'limits',
+        'features',
+        'trial_days',
+        'is_popular',
+        'is_active',
+        'sort',
+    ];
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return [
+            'limits' => 'array',
+            'features' => 'array',
+            'is_popular' => 'boolean',
+            'is_active' => 'boolean',
+        ];
+    }
+
+    /** @return HasMany<PlanPrice, $this> */
+    public function prices(): HasMany
+    {
+        return $this->hasMany(PlanPrice::class);
+    }
+
+    /** @return HasMany<Subscription, $this> */
+    public function subscriptions(): HasMany
+    {
+        return $this->hasMany(Subscription::class);
+    }
+
+    /** @return BelongsToMany<Template, $this> */
+    public function templates(): BelongsToMany
+    {
+        return $this->belongsToMany(Template::class);
+    }
+}

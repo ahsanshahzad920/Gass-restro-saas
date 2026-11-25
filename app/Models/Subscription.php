@@ -1,0 +1,98 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use App\Enums\BillingInterval;
+use App\Enums\PaymentGateway;
+use App\Enums\SubscriptionStatus;
+use App\Models\Concerns\BelongsToTenant;
+use App\Models\Concerns\HasPublicUlid;
+use Database\Factories\SubscriptionFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
+
+/**
+ * @property int $id
+ * @property string $ulid
+ * @property int $tenant_id
+ * @property int $plan_id
+ * @property int $plan_price_id
+ * @property SubscriptionStatus $status
+ * @property BillingInterval $interval
+ * @property string $currency_code
+ * @property int $amount_minor
+ * @property PaymentGateway $gateway
+ * @property string|null $gateway_customer_id
+ * @property string|null $gateway_subscription_id
+ * @property Carbon|null $trial_ends_at
+ * @property Carbon|null $current_period_starts_at
+ * @property Carbon|null $current_period_ends_at
+ * @property bool $cancel_at_period_end
+ * @property Carbon|null $canceled_at
+ * @property Carbon|null $ended_at
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ * @property-read int|null $live_guard
+ */
+class Subscription extends Model
+{
+    /** @use HasFactory<SubscriptionFactory> */
+    use BelongsToTenant, HasFactory, HasPublicUlid;
+
+    protected $fillable = [
+        'plan_id',
+        'plan_price_id',
+        'interval',
+        'currency_code',
+        'gateway',
+        'gateway_customer_id',
+        'gateway_subscription_id',
+        'trial_ends_at',
+        'cancel_at_period_end',
+    ];
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return [
+            'status' => SubscriptionStatus::class,
+            'interval' => BillingInterval::class,
+            'gateway' => PaymentGateway::class,
+            'trial_ends_at' => 'datetime',
+            'current_period_starts_at' => 'datetime',
+            'current_period_ends_at' => 'datetime',
+            'cancel_at_period_end' => 'boolean',
+            'canceled_at' => 'datetime',
+            'ended_at' => 'datetime',
+        ];
+    }
+
+    /** @return BelongsTo<Plan, $this> */
+    public function plan(): BelongsTo
+    {
+        return $this->belongsTo(Plan::class);
+    }
+
+    /** @return BelongsTo<PlanPrice, $this> */
+    public function planPrice(): BelongsTo
+    {
+        return $this->belongsTo(PlanPrice::class);
+    }
+
+    /** @return HasMany<Invoice, $this> */
+    public function invoices(): HasMany
+    {
+        return $this->hasMany(Invoice::class);
+    }
+
+    /** @return HasMany<SubscriptionPayment, $this> */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(SubscriptionPayment::class);
+    }
+}

@@ -1,0 +1,60 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use App\Models\Concerns\BelongsToTenant;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
+
+/**
+ * @property int $id
+ * @property int $tenant_id
+ * @property int|null $menu_category_id
+ * @property int|null $menu_item_id
+ * @property array<array-key, mixed> $weekdays
+ * @property string $starts_at
+ * @property string $ends_at
+ * @property Carbon|null $starts_on
+ * @property Carbon|null $ends_on
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ */
+class MenuSchedule extends Model
+{
+    use BelongsToTenant;
+
+    protected $fillable = [
+        'menu_category_id',
+        'menu_item_id',
+        'weekdays',
+        'starts_at',
+        'ends_at',
+        'starts_on',
+        'ends_on',
+    ];
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return [
+            'weekdays' => 'array',
+            'starts_on' => 'date',
+            'ends_on' => 'date',
+        ];
+    }
+
+    /** @return BelongsTo<MenuCategory, $this> */
+    public function menuCategory(): BelongsTo
+    {
+        return $this->belongsTo(MenuCategory::class);
+    }
+
+    /** @return BelongsTo<MenuItem, $this> */
+    public function menuItem(): BelongsTo
+    {
+        return $this->belongsTo(MenuItem::class);
+    }
+}

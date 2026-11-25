@@ -1,0 +1,144 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use App\Models\Concerns\BelongsToTenant;
+use App\Models\Concerns\HasPublicUlid;
+use App\Models\Pivots\TenantPivot;
+use Database\Factories\BranchFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
+
+/**
+ * @property int $id
+ * @property string $ulid
+ * @property int $tenant_id
+ * @property string $name
+ * @property string $slug
+ * @property bool $is_default
+ * @property bool $is_active
+ * @property string|null $phone
+ * @property string|null $email
+ * @property string|null $address_line1
+ * @property string|null $address_line2
+ * @property string|null $city
+ * @property string|null $region
+ * @property string|null $postal_code
+ * @property string|null $country_code
+ * @property string|null $latitude
+ * @property string|null $longitude
+ * @property bool $accepts_delivery
+ * @property bool $accepts_pickup
+ * @property bool $accepts_dine_in
+ * @property bool $accepts_reservations
+ * @property int $default_prep_minutes
+ * @property Carbon|null $paused_until
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ * @property Carbon|null $deleted_at
+ * @property-read int|null $default_guard
+ */
+class Branch extends Model
+{
+    /** @use HasFactory<BranchFactory> */
+    use BelongsToTenant, HasFactory, HasPublicUlid, SoftDeletes;
+
+    protected $fillable = [
+        'name',
+        'slug',
+        'is_default',
+        'is_active',
+        'phone',
+        'email',
+        'address_line1',
+        'address_line2',
+        'city',
+        'region',
+        'postal_code',
+        'country_code',
+        'latitude',
+        'longitude',
+        'accepts_delivery',
+        'accepts_pickup',
+        'accepts_dine_in',
+        'accepts_reservations',
+        'default_prep_minutes',
+        'paused_until',
+    ];
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return [
+            'is_default' => 'boolean',
+            'is_active' => 'boolean',
+            'latitude' => 'decimal:7',
+            'longitude' => 'decimal:7',
+            'accepts_delivery' => 'boolean',
+            'accepts_pickup' => 'boolean',
+            'accepts_dine_in' => 'boolean',
+            'accepts_reservations' => 'boolean',
+            'paused_until' => 'datetime',
+        ];
+    }
+
+    /** @return HasMany<OpeningHour, $this> */
+    public function openingHours(): HasMany
+    {
+        return $this->hasMany(OpeningHour::class);
+    }
+
+    /** @return HasMany<SpecialHour, $this> */
+    public function specialHours(): HasMany
+    {
+        return $this->hasMany(SpecialHour::class);
+    }
+
+    /** @return HasMany<DeliveryZone, $this> */
+    public function deliveryZones(): HasMany
+    {
+        return $this->hasMany(DeliveryZone::class)->orderBy('priority');
+    }
+
+    /** @return HasMany<DiningArea, $this> */
+    public function diningAreas(): HasMany
+    {
+        return $this->hasMany(DiningArea::class);
+    }
+
+    /** @return HasMany<DiningTable, $this> */
+    public function diningTables(): HasMany
+    {
+        return $this->hasMany(DiningTable::class);
+    }
+
+    /** @return HasMany<Reservation, $this> */
+    public function reservations(): HasMany
+    {
+        return $this->hasMany(Reservation::class);
+    }
+
+    /** @return HasMany<Order, $this> */
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class);
+    }
+
+    /** @return HasMany<Membership, $this> */
+    public function memberships(): HasMany
+    {
+        return $this->hasMany(Membership::class);
+    }
+
+    /** @return BelongsToMany<MenuItem, $this, TenantPivot> */
+    public function menuItems(): BelongsToMany
+    {
+        return $this->belongsToMany(MenuItem::class, 'branch_menu_item')->using(TenantPivot::class)->withPivot(['is_available', 'price_minor']);
+    }
+}
