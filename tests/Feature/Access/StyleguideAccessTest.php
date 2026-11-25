@@ -11,11 +11,11 @@ function localEnvironment(): void
 
 it('is open on a local machine', function (): void {
     localEnvironment();
-    $this->get(central('styleguide/preview'))->assertOk()->assertSee('Design preview');
+    $this->get(central('styleguide'))->assertOk()->assertSee('Foundations');
 });
 
 it('is open to super admins elsewhere', function (): void {
-    $this->actingAs(User::factory()->superAdmin()->create())->get(central('styleguide/preview'))->assertOk();
+    $this->actingAs(User::factory()->superAdmin()->create())->get(central('styleguide'))->assertOk();
 });
 
 it('does not exist for anyone else', function (Closure $who): void {
@@ -25,7 +25,7 @@ it('does not exist for anyone else', function (Closure $who): void {
         $this->actingAs($user);
     }
 
-    $this->get(central('styleguide/preview'))->assertNotFound();
+    $this->get(central('styleguide'))->assertNotFound();
 })->with([
     'guest' => [fn () => null],
     'owner' => [fn () => restaurant()->owner],
@@ -41,7 +41,7 @@ it('does not exist for anyone else', function (Closure $who): void {
 
 it('does not exist on restaurant websites', function (): void {
     localEnvironment();
-    $this->get(site(restaurant(), 'styleguide/preview'))->assertNotFound();
+    $this->get(site(restaurant(), 'styleguide'))->assertNotFound();
 });
 
 it('does not exist while viewing as a restaurant', function (): void {
@@ -53,5 +53,16 @@ it('does not exist while viewing as a restaurant', function (): void {
     $browser->post(central('user/confirm-password'), ['password' => 'password']);
     $browser->post(central("admin/restaurants/{$tenant->ulid}/impersonate"), ['reason' => 'Support ticket']);
 
-    $browser->get(central('styleguide/preview'))->assertNotFound();
+    $browser->get(central('styleguide'))->assertNotFound();
+});
+
+it('renders every page', function (string $page): void {
+    localEnvironment();
+    $this->get(central("styleguide/{$page}"))->assertOk();
+})->with(['foundations', 'components', 'menu', 'orders', 'charts']);
+
+it('ignores unsafe branding values and unknown pages', function (): void {
+    localEnvironment();
+    $this->get(central('styleguide/menu?primary='.urlencode('fff}</style><script>').'&preset=../../etc'))->assertOk()->assertDontSee('</style><script>', false);
+    $this->get(central('styleguide/nothing'))->assertNotFound();
 });

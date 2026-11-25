@@ -5,6 +5,6 @@
         <x-field :label="__('Email')" name="email" type="email" autocomplete="username" :value="$request->query('email')" required />
         <x-field :label="__('New password')" name="password" type="password" autocomplete="new-password" required autofocus :hint="__('At least 12 characters, with letters and numbers.')" />
         <x-field :label="__('Repeat password')" name="password_confirmation" type="password" autocomplete="new-password" required />
-        <button type="submit" class="button button-primary w-full text-lg">{{ __('Save password') }}</button>
+        <button type="submit" class="btn btn-primary w-full text-lg">{{ __('Save password') }}</button>
     </form>
 </x-layouts.auth>

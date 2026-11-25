@@ -1,13 +1,16 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/bricolage-grotesque';
 @import '@fontsource-variable/figtree';
+@import '@fontsource-variable/vazirmatn';
 @import './tokens.css';
+@import './components.css';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *, .dark, .dark *));
+
 @layer base {
     html {
-        scroll-behavior: smooth;
         -webkit-text-size-adjust: 100%;
     }
 
@@ -27,101 +30,46 @@
         text-wrap: balance;
     }
 
+    :lang(ar),
+    :lang(ur) {
+        letter-spacing: 0;
+    }
+
+    :lang(ur) {
+        font-family: var(--font-urdu);
+        line-height: var(--leading-urdu);
+    }
+
     :focus-visible {
         outline: 2.5px solid var(--color-focus);
-        outline-offset: 2px;
+        outline-offset: 2.5px;
+    }
+
+    /* A display utility must not bring back something hidden. */
+    [hidden] {
+        display: none !important;
     }
 
     button,
+    summary,
     [role='button'] {
         cursor: pointer;
     }
-}
 
-@layer components {
-    .control {
-        display: block;
-        width: 100%;
-        min-height: 3rem;
-        border: 1px solid var(--color-line-strong);
-        border-radius: var(--radius-control);
-        background-color: var(--color-card);
-        padding: 0.65rem 0.9rem;
-        font-size: 1rem;
-        transition: border-color 0.15s, box-shadow 0.15s;
+    summary {
+        list-style: none;
     }
 
-    .control:focus {
-        border-color: var(--color-basil-700);
-        box-shadow: 0 0 0 4px var(--color-basil-100);
-        outline: none;
-    }
-
-    .control[aria-invalid='true'] {
-        border-color: var(--color-beet-600);
-    }
-
-    .button {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 0.5rem;
-        min-height: 2.75rem;
-        border-radius: var(--radius-control);
-        padding: 0.6rem 1.15rem;
-        font-weight: 600;
-        transition: transform 0.12s, background-color 0.15s;
-    }
-
-    .button:active {
-        transform: translateY(1px) scale(0.99);
-    }
-
-    .button-primary {
-        background-color: var(--color-basil-700);
-        color: #fff;
-        box-shadow: var(--shadow-button);
-    }
-
-    .button-primary:hover {
-        background-color: var(--color-basil-900);
-    }
-
-    .button-quiet {
-        border: 1px solid var(--color-line-strong);
-        background-color: var(--color-card);
-    }
-
-    .button-quiet:hover {
-        background-color: var(--color-basil-50);
-    }
-
-    .button-danger {
-        background-color: var(--color-beet-600);
-        color: #fff;
-    }
-
-    .button-danger:hover {
-        background-color: var(--color-beet-800);
-    }
-
-    .card {
-        border: 1px solid var(--color-line);
-        border-radius: var(--radius-card);
-        background-color: var(--color-card);
-        box-shadow: var(--shadow-card);
-        padding: 1.5rem;
-    }
-
-    .link {
-        font-weight: 600;
-        color: var(--color-basil-700);
-        text-decoration: underline;
-        text-underline-offset: 3px;
+    summary::-webkit-details-marker {
+        display: none;
     }
 }
 
 @media (prefers-reduced-motion: no-preference) {
+    html {
+        scroll-behavior: smooth;
+    }
+
     .drift {
         animation: drift 9s ease-in-out infinite alternate;
         transform-box: fill-box;

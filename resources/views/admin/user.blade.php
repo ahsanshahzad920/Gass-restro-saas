@@ -2,7 +2,7 @@
     <h1 class="text-3xl font-extrabold">{{ $account->name }}</h1>
     <p class="mt-2 break-all text-ink-soft">{{ $account->email }}</p>
 
-    <section class="card mt-8">
+    <section class="panel p-6 mt-8">
         <h2 class="text-xl font-bold">{{ __('Two-factor authentication') }}</h2>
         @if (! $account->hasEnabledTwoFactorAuthentication())
             <p class="mt-2 text-ink-soft">{{ $account->must_enrol_two_factor ? __('It was reset. They will set it up at the next sign in.') : __('It is not set up.') }}</p>
@@ -14,12 +14,12 @@
                 @csrf
                 <x-field :label="__('Reason, kept in the log')" name="reason" bag="resetTwoFactor" minlength="5" maxlength="255" required />
                 <x-field :label="__('Your password')" name="password" type="password" bag="resetTwoFactor" autocomplete="current-password" required />
-                <button type="submit" class="button button-danger">{{ __('Reset two-factor') }}</button>
+                <button type="submit" class="btn btn-danger">{{ __('Reset two-factor') }}</button>
             </form>
         @endif
     </section>
 
-    <section class="card mt-6">
+    <section class="panel p-6 mt-6">
         <h2 class="text-xl font-bold">{{ __('Security history') }}</h2>
         <ul class="mt-4 divide-y divide-line">
             @forelse ($activities as $activity)

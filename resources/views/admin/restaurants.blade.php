@@ -2,7 +2,7 @@
 <x-layouts.app :title="__('Restaurants')" wide :nav="\App\Support\Navigation::admin()">
     <h1 class="text-3xl font-extrabold">{{ __('Restaurants') }}</h1>
 
-    <section class="card mt-6 flex flex-wrap items-center justify-between gap-4">
+    <section class="panel p-6 mt-6 flex flex-wrap items-center justify-between gap-4">
         <div>
             <h2 class="text-lg font-bold">{{ __('Require manual approval for new restaurants') }}</h2>
             <p class="text-ink-soft">{{ $requiresApproval ? __('On. New restaurants wait for your decision.') : __('Off. New restaurants go live with a verified email and a plan or trial.') }}</p>
@@ -10,18 +10,18 @@
         <form method="POST" action="{{ route('admin.settings.approval') }}">
             @csrf @method('PUT')
             <input type="hidden" name="require_approval" value="{{ $requiresApproval ? 0 : 1 }}">
-            <button type="submit" class="button button-quiet">{{ $requiresApproval ? __('Turn off') : __('Turn on') }}</button>
+            <button type="submit" class="btn btn-quiet">{{ $requiresApproval ? __('Turn off') : __('Turn on') }}</button>
         </form>
     </section>
 
     <nav aria-label="{{ __('Filter') }}" class="mt-8 flex gap-2 overflow-x-auto pb-1">
-        <a href="{{ route('admin.restaurants') }}" class="whitespace-nowrap rounded-full px-4 py-2 font-semibold {{ $status ? 'bg-card' : 'bg-basil-700 text-white' }}">{{ __('All') }}</a>
+        <a href="{{ route('admin.restaurants') }}" class="whitespace-nowrap rounded-full px-4 py-2 font-semibold {{ $status ? 'bg-card' : 'bg-primary text-on-primary' }}">{{ __('All') }}</a>
         @foreach (TenantStatus::cases() as $case)
-            <a href="{{ route('admin.restaurants', ['status' => $case->value]) }}" class="whitespace-nowrap rounded-full px-4 py-2 font-semibold {{ $status === $case ? 'bg-basil-700 text-white' : 'bg-card' }}">{{ $case->label() }}@if ($case === TenantStatus::PendingReview && $inReview) ({{ $inReview }})@endif</a>
+            <a href="{{ route('admin.restaurants', ['status' => $case->value]) }}" class="whitespace-nowrap rounded-full px-4 py-2 font-semibold {{ $status === $case ? 'bg-primary text-on-primary' : 'bg-card' }}">{{ $case->label() }}@if ($case === TenantStatus::PendingReview && $inReview) ({{ $inReview }})@endif</a>
         @endforeach
     </nav>
 
-    <div class="card mt-4 overflow-x-auto p-0">
+    <div class="panel scroll mt-4">
         <table class="w-full min-w-[40rem] text-start">
             <thead class="border-b border-line text-sm text-ink-soft"><tr>@foreach ([__('Restaurant'), __('Owner'), __('Status'), __('Joined')] as $heading)<th scope="col" class="px-5 py-3 text-start font-semibold">{{ $heading }}</th>@endforeach</tr></thead>
             <tbody>

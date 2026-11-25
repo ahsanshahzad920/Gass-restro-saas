@@ -9,7 +9,7 @@
     <div class="{{ $suffix ? 'flex items-center gap-2' : '' }}">
         <input id="{{ $id }}" name="{{ $name }}" type="{{ $type }}" value="{{ $type === 'password' ? '' : old($name, $value) }}"
             @if ($described) aria-describedby="{{ $described }}" @endif aria-invalid="{{ $error ? 'true' : 'false' }}"
-            {{ $attributes->except('id')->class('control') }}>
+            {{ $attributes->except('id')->class('input') }}>
         @if ($suffix)
             <span class="shrink-0 text-ink-soft" dir="ltr">{{ $suffix }}</span>
         @endif
@@ -18,6 +18,6 @@
         <p id="{{ $id }}-hint" class="mt-1.5 text-sm text-ink-soft">{{ $hint }}</p>
     @endif
     @if ($error)
-        <p id="{{ $id }}-error" class="mt-1.5 text-sm font-medium text-beet-600">{{ $error }}</p>
+        <p id="{{ $id }}-error" class="mt-1.5 text-sm font-medium text-danger">{{ $error }}</p>
     @endif
 </div>

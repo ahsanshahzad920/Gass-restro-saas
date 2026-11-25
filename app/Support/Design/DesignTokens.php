@@ -40,7 +40,7 @@ final readonly class DesignTokens
     {
         $css = (string) file_get_contents($path ?? resource_path('css/tokens.css'));
 
-        if (preg_match('/@theme static\s*\{(.*?)\n\}/s', $css, $theme) !== 1 || preg_match("/\[data-theme='dark'\]\s*\{(.*?)\n\}/s", $css, $dark) !== 1) {
+        if (preg_match('/@theme static\s*\{(.*?)\n\}/s', $css, $theme) !== 1 || preg_match("/\[data-theme='dark'\],\s*\.dark\s*\{(.*?)\n\}/s", $css, $dark) !== 1) {
             throw new RuntimeException('tokens.css has no @theme or dark block.');
         }
 

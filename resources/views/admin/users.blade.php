@@ -2,9 +2,9 @@
     <h1 class="text-3xl font-extrabold">{{ __('People') }}</h1>
     <form method="GET" class="mt-6 flex max-w-xl flex-wrap items-end gap-3">
         <div class="grow"><x-field :label="__('Name or email')" name="search" type="search" :value="$search" /></div>
-        <button type="submit" class="button button-quiet min-h-12">{{ __('Search') }}</button>
+        <button type="submit" class="btn btn-quiet min-h-12">{{ __('Search') }}</button>
     </form>
-    <div class="card mt-6 overflow-x-auto p-0">
+    <div class="panel scroll mt-6">
         <table class="w-full min-w-[36rem] text-start">
             <thead class="border-b border-line text-sm text-ink-soft"><tr>@foreach ([__('Name'), __('Email'), __('Two-factor')] as $heading)<th scope="col" class="px-5 py-3 text-start font-semibold">{{ $heading }}</th>@endforeach</tr></thead>
             <tbody>

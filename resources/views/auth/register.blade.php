@@ -9,10 +9,10 @@
         <x-field :label="__('Password')" name="password" type="password" autocomplete="new-password" required :hint="__('At least 12 characters, with letters and numbers.')" />
         <x-field :label="__('Repeat password')" name="password_confirmation" type="password" autocomplete="new-password" required />
         <div>
-            <label class="flex items-start gap-2.5"><input type="checkbox" name="terms" value="1" required class="mt-1 size-5 shrink-0 accent-basil-700" @checked(old('terms'))><span>{{ __('I agree to the terms of service and privacy policy.') }}</span></label>
-            @error('terms')<p class="mt-1.5 text-sm font-medium text-beet-600">{{ $message }}</p>@enderror
+            <label class="flex items-start gap-2.5"><input type="checkbox" name="terms" value="1" required class="mt-1 size-5 shrink-0 accent-primary" @checked(old('terms'))><span>{{ __('I agree to the terms of service and privacy policy.') }}</span></label>
+            @error('terms')<p class="mt-1.5 text-sm font-medium text-danger">{{ $message }}</p>@enderror
         </div>
-        <button type="submit" class="button button-primary w-full text-lg">{{ __('Create my restaurant') }}</button>
+        <button type="submit" class="btn btn-primary w-full text-lg">{{ __('Create my restaurant') }}</button>
     </form>
     <p class="mt-8 text-ink-soft">{{ __('Already have an account?') }} <a class="link" href="{{ route('login') }}">{{ __('Sign in') }}</a></p>
 </x-layouts.auth>

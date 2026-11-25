@@ -7,7 +7,7 @@
         <x-field :label="__('Phone (optional)')" name="phone" type="tel" autocomplete="tel" />
         <x-field :label="__('Password')" name="password" type="password" autocomplete="new-password" required :hint="__('At least 12 characters, with letters and numbers.')" />
         <x-field :label="__('Repeat password')" name="password_confirmation" type="password" autocomplete="new-password" required />
-        <label class="flex items-start gap-2.5"><input type="checkbox" name="accepts_marketing" value="1" class="mt-1 size-5 shrink-0 accent-basil-700"><span>{{ __('Send me offers by email') }}</span></label>
-        <button type="submit" class="button button-primary w-full text-lg">{{ __('Create account') }}</button>
+        <label class="flex items-start gap-2.5"><input type="checkbox" name="accepts_marketing" value="1" class="mt-1 size-5 shrink-0 accent-primary"><span>{{ __('Send me offers by email') }}</span></label>
+        <button type="submit" class="btn btn-primary w-full text-lg">{{ __('Create account') }}</button>
     </form>
 </x-layouts.site>

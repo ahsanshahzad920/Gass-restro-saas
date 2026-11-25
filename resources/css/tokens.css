@@ -57,7 +57,7 @@
     --color-chart-d: #a5244f;
     --color-chart-rest: #75867a;
 
-    --font-urdu: 'Vazirmatn Variable', sans-serif;
+    --font-urdu: 'Figtree Variable', 'Vazirmatn Variable', sans-serif;
     --leading-urdu: 1.75;
 
     --radius-control: 0.75rem;
@@ -72,7 +72,8 @@
     color-scheme: light;
 }
 
-[data-theme='dark'] {
+[data-theme='dark'],
+.dark {
     color-scheme: dark;
 
     --color-paper: #0e1813;

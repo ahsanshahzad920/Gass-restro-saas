@@ -26,7 +26,10 @@ use Laravel\Fortify\Http\Controllers\VerifyEmailController;
 
 Route::view('/', 'central.home')->name('home');
 
-Route::get('styleguide/preview', [StyleguideController::class, 'preview'])->middleware('styleguide')->name('styleguide.preview');
+Route::middleware('styleguide')->group(function (): void {
+    Route::post('styleguide/echo', [StyleguideController::class, 'echo'])->name('styleguide.echo');
+    Route::get('styleguide/{page?}', [StyleguideController::class, 'show'])->name('styleguide');
+});
 
 Route::middleware('guest:web')->group(function (): void {
     Route::get('login', [AuthenticatedSessionController::class, 'create'])->name('login');
