@@ -14,14 +14,13 @@ return [
 
     'domain_model' => Domain::class,
 
-    'central_domains' => array_values(array_filter(array_map(
-        'trim',
-        explode(',', (string) env('CENTRAL_DOMAINS', 'localhost,127.0.0.1')),
-    ))),
+    // Unused: hosts are resolved by App\Support\Tenancy\HostResolver from config/dinein.php.
+    'central_domains' => [],
 
     /*
      * Single database tenancy: rows are scoped by App\Models\Concerns\BelongsToTenant, so there is
-     * no database bootstrapper. Cache and filesystem bootstrappers are added in phase 2.
+     * no database bootstrapper. Cache keys come from TenantCache and file paths from
+     * TenantPathGenerator, which work with every driver.
      */
     'bootstrappers' => [
         QueueTenancyBootstrapper::class,

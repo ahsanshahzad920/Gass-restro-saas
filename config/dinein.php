@@ -1,0 +1,55 @@
+<?php
+
+declare(strict_types=1);
+
+$appUrl = (string) env('APP_URL', 'http://localhost');
+$central = strtolower((string) (env('APP_CENTRAL_DOMAIN') ?: parse_url($appUrl, PHP_URL_HOST)));
+$list = fn (string $key): array => array_values(array_filter(array_map('trim', explode(',', (string) env($key, '')))));
+
+return [
+    /*
+     * The host serving the marketing site, dashboards and platform admin. Restaurants live on
+     * subdomains of it, so changing this value moves the whole platform. It is the only place a
+     * domain is configured.
+     */
+    'central_domain' => $central,
+
+    'scheme' => parse_url($appUrl, PHP_URL_SCHEME) ?: 'https',
+
+    'port' => parse_url($appUrl, PHP_URL_PORT),
+
+    'dns' => [
+        'txt_prefix' => env('CUSTOM_DOMAIN_TXT_PREFIX', '_site-verify'),
+        'cname_target' => strtolower((string) env('CUSTOM_DOMAIN_CNAME', 'sites.'.$central)),
+        'ips' => $list('CUSTOM_DOMAIN_IPS'),
+        'pending_days' => 7,
+        'max_failures' => 3,
+        'max_per_tenant' => 5,
+    ],
+
+    'trusted_proxies' => $list('TRUSTED_PROXIES'),
+
+    // Shared secret for the on-demand TLS check. The endpoint is off while this is empty.
+    'tls_ask_token' => env('TLS_ASK_TOKEN'),
+
+    'impersonation_minutes' => 60,
+
+    'invitation_days' => 7,
+
+    'support_email' => env('SUPPORT_EMAIL', env('MAIL_FROM_ADDRESS')),
+
+    'reserved_subdomains' => [
+        'about', 'abuse', 'account', 'accounts', 'admin', 'administrator', 'api', 'app', 'apps', 'assets', 'auth', 'autoconfig',
+        'autodiscover', 'beta', 'billing', 'blog', 'business', 'careers', 'cdn', 'checkout', 'cloud', 'cname', 'console', 'contact',
+        'cpanel', 'customer', 'customers', 'dashboard', 'data', 'demo', 'dev', 'developer', 'developers', 'dns', 'docs', 'download',
+        'email', 'faq', 'files', 'finance', 'forum', 'ftp', 'gateway', 'git', 'health', 'help', 'host', 'hostmaster', 'imap', 'img',
+        'images', 'info', 'internal', 'invoice', 'invoices', 'jobs', 'kb', 'legal', 'live', 'login', 'logout', 'mail', 'mailer',
+        'manage', 'marketing', 'media', 'mobile', 'monitor', 'mx', 'my', 'news', 'newsletter', 'noreply', 'notifications', 'ns', 'ns1',
+        'ns2', 'ns3', 'oauth', 'official', 'orders', 'panel', 'partner', 'partners', 'pay', 'payment', 'payments', 'platform', 'pop',
+        'pop3', 'portal', 'postmaster', 'press', 'pricing', 'privacy', 'prod', 'production', 'proxy', 'public', 'register', 'root',
+        'sales', 'secure', 'security', 'server', 'shop', 'signin', 'signup', 'sites', 'smtp', 'socket', 'sql', 'ssl', 'staff',
+        'stage', 'staging', 'static', 'stats', 'status', 'store', 'support', 'sysadmin', 'system', 'team', 'templates', 'terms',
+        'test', 'testing', 'tls', 'trust', 'uploads', 'user', 'users', 'vpn', 'web', 'webhook', 'webhooks', 'webmail', 'webmaster',
+        'websocket', 'whm', 'ws', 'www', 'www1', 'www2',
+    ],
+];

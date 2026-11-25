@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace Database\Factories;
 
-use App\Enums\DomainType;
+use App\Enums\DomainDnsStatus;
 use App\Models\Domain;
-use App\Models\Tenant;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
 
@@ -20,11 +19,11 @@ class DomainFactory extends Factory
     /** @return array<string, mixed> */
     public function definition(): array
     {
-        return [
-            'tenant_id' => Tenant::factory(),
-            'domain' => fake()->unique()->domainWord().'-'.Str::lower(Str::random(6)).'.dinein.localhost',
-            'type' => DomainType::Subdomain,
-            'is_primary' => true,
-        ];
+        return ['domain' => 'menu-'.Str::lower(Str::random(8)).'.com'];
+    }
+
+    public function verified(): static
+    {
+        return $this->state(['dns_status' => DomainDnsStatus::Verified, 'verified_at' => now(), 'last_checked_at' => now()]);
     }
 }

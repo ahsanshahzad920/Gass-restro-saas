@@ -131,7 +131,8 @@ return [
 
     'cookie' => env(
         'SESSION_COOKIE',
-        Str::slug((string) env('APP_NAME', 'laravel')).'-session'
+        // The __Host- prefix makes browsers refuse a cookie planted from a sibling subdomain.
+        (env('SESSION_SECURE_COOKIE') ? '__Host-' : '').Str::slug((string) env('APP_NAME', 'laravel')).'-session'
     ),
 
     /*

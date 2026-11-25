@@ -11,4 +11,51 @@ enum TenantRole: string
     case Kitchen = 'kitchen';
     case Cashier = 'cashier';
     case Waiter = 'waiter';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::Owner => __('Owner'),
+            self::Manager => __('Manager'),
+            self::Kitchen => __('Kitchen'),
+            self::Cashier => __('Cashier'),
+            self::Waiter => __('Waiter'),
+        };
+    }
+
+    /** @return list<TenantPermission> */
+    public function permissions(): array
+    {
+        return match ($this) {
+            self::Owner => TenantPermission::cases(),
+            self::Manager => self::managerPermissions(),
+            self::Kitchen => [TenantPermission::MenuView, TenantPermission::OrdersView, TenantPermission::KitchenUse],
+            self::Cashier => [TenantPermission::MenuView, TenantPermission::OrdersView, TenantPermission::OrdersManage, TenantPermission::PosUse, TenantPermission::CustomersView],
+            self::Waiter => [TenantPermission::MenuView, TenantPermission::OrdersView, TenantPermission::OrdersManage, TenantPermission::PosUse, TenantPermission::TablesManage, TenantPermission::ReservationsManage],
+        };
+    }
+
+    /** @return list<TenantPermission> */
+    private static function managerPermissions(): array
+    {
+        $permissions = [];
+
+        foreach (TenantPermission::cases() as $permission) {
+            if (! $permission->isOwnerOnly()) {
+                $permissions[] = $permission;
+            }
+        }
+
+        return $permissions;
+    }
+
+    /**
+     * Ownership is transferred, never invited.
+     *
+     * @return list<self>
+     */
+    public static function invitable(): array
+    {
+        return [self::Manager, self::Kitchen, self::Cashier, self::Waiter];
+    }
 }
