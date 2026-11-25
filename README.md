@@ -6,7 +6,7 @@ Laravel 13, PHP 8.4, MySQL 8, Livewire 4, Filament 5 and Tailwind 4.
 
 ## Status
 
-Phase 1 of 10 (database schema) is complete. Installation, queue and deployment guides arrive in phase 10.
+Phases 1 and 2 of 10 (database schema; auth, roles and tenancy) are complete. Deployment guides arrive in phase 10.
 
 ## Requirements
 
@@ -27,6 +27,8 @@ Follow [docs/SETUP-LOCAL.md](docs/SETUP-LOCAL.md) to run it locally.
 | `php artisan docs:erd` | Regenerates [docs/ERD.md](docs/ERD.md) |
 
 Tests run on MySQL 8, because they cover composite foreign keys, check constraints and generated columns.
+
+Custom domains and TLS are covered in [docs/CUSTOM-DOMAINS.md](docs/CUSTOM-DOMAINS.md).
 
 ## Tenant isolation
 

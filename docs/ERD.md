@@ -52,9 +52,13 @@ erDiagram
         tinyint is_featured
         smallint featured_sort
         tinyint onboarding_step
+        tinyint require_staff_two_factor
         timestamp onboarded_at
         timestamp went_live_at
+        timestamp submitted_at
         timestamp approved_at
+        timestamp rejected_at
+        varchar rejection_reason
         timestamp suspended_at
         varchar suspension_reason
         json data
@@ -64,13 +68,17 @@ erDiagram
         bigint id PK
         bigint tenant_id FK
         varchar domain
-        varchar type
         tinyint is_primary
         varchar verification_token
+        varchar dns_status
+        varchar dns_error
+        smallint check_count
+        smallint failure_count
         timestamp verified_at
         varchar ssl_status
         timestamp last_checked_at
         bigint primary_guard
+        varchar verified_domain
     }
     branches {
         bigint id PK
@@ -117,6 +125,7 @@ erDiagram
         varchar token_hash
         datetime expires_at
         timestamp accepted_at
+        timestamp revoked_at
     }
     templates {
         bigint id PK
@@ -176,9 +185,11 @@ erDiagram
 | `tenants` | no | index | `status`, `created_at` |
 | `tenants` | no | index | `template_id` |
 | `tenants` | no | unique | `ulid` |
-| `domains` | yes | unique | `domain` |
+| `domains` | yes | index | `dns_status`, `last_checked_at` |
+| `domains` | yes | index | `domain`, `verified_at` |
 | `domains` | yes | unique | `primary_guard` |
-| `domains` | yes | index | `tenant_id` |
+| `domains` | yes | unique | `tenant_id`, `domain` |
+| `domains` | yes | unique | `verified_domain` |
 | `domains` | yes | primary | `id` |
 | `branches` | yes | unique | `default_guard` |
 | `branches` | yes | unique | `tenant_id`, `slug` |
