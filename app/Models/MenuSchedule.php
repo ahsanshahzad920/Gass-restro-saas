@@ -8,6 +8,7 @@ use App\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
 
 /**
  * @property int $id
@@ -35,6 +36,17 @@ class MenuSchedule extends Model
         'starts_on',
         'ends_on',
     ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (self $schedule): void {
+            if (($schedule->menu_category_id === null) === ($schedule->menu_item_id === null)) {
+                throw ValidationException::withMessages([
+                    'menu_item_id' => __('Choose either a category or a menu item for this schedule.'),
+                ]);
+            }
+        });
+    }
 
     /** @return array<string, string> */
     protected function casts(): array
