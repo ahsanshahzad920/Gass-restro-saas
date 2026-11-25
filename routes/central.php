@@ -1,0 +1,99 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Http\Controllers\Account\InvitationController;
+use App\Http\Controllers\Account\SecurityController;
+use App\Http\Controllers\Admin\RestaurantController;
+use App\Http\Controllers\Panel\DashboardController;
+use App\Http\Controllers\Panel\DomainController;
+use App\Http\Controllers\Panel\StaffController;
+use Illuminate\Support\Facades\Route;
+use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
+use Laravel\Fortify\Http\Controllers\ConfirmablePasswordController;
+use Laravel\Fortify\Http\Controllers\ConfirmedTwoFactorAuthenticationController;
+use Laravel\Fortify\Http\Controllers\EmailVerificationNotificationController;
+use Laravel\Fortify\Http\Controllers\EmailVerificationPromptController;
+use Laravel\Fortify\Http\Controllers\NewPasswordController;
+use Laravel\Fortify\Http\Controllers\PasswordResetLinkController;
+use Laravel\Fortify\Http\Controllers\RecoveryCodeController;
+use Laravel\Fortify\Http\Controllers\RegisteredUserController;
+use Laravel\Fortify\Http\Controllers\TwoFactorAuthenticatedSessionController;
+use Laravel\Fortify\Http\Controllers\TwoFactorAuthenticationController;
+use Laravel\Fortify\Http\Controllers\VerifyEmailController;
+
+Route::view('/', 'central.home')->name('home');
+
+Route::middleware('guest:web')->group(function (): void {
+    Route::get('login', [AuthenticatedSessionController::class, 'create'])->name('login');
+    Route::post('login', [AuthenticatedSessionController::class, 'store'])->middleware('throttle:login')->name('login.store');
+    Route::get('register', [RegisteredUserController::class, 'create'])->name('register');
+    Route::post('register', [RegisteredUserController::class, 'store'])->middleware('throttle:register')->name('register.store');
+    Route::get('forgot-password', [PasswordResetLinkController::class, 'create'])->name('password.request');
+    Route::post('forgot-password', [PasswordResetLinkController::class, 'store'])->middleware('throttle:password-reset')->name('password.email');
+    Route::get('reset-password/{token}', [NewPasswordController::class, 'create'])->name('password.reset');
+    Route::post('reset-password', [NewPasswordController::class, 'store'])->middleware('throttle:password-reset')->name('password.update');
+    Route::get('two-factor-challenge', [TwoFactorAuthenticatedSessionController::class, 'create'])->name('two-factor.login');
+    Route::post('two-factor-challenge', [TwoFactorAuthenticatedSessionController::class, 'store'])->middleware('throttle:two-factor')->name('two-factor.login.store');
+});
+
+Route::middleware(['signed', 'throttle:invitation'])->group(function (): void {
+    Route::get('invitations/{invitation}', [InvitationController::class, 'show'])->whereNumber('invitation')->name('invitations.show');
+    Route::post('invitations/{invitation}', [InvitationController::class, 'store'])->whereNumber('invitation')->name('invitations.accept');
+});
+
+Route::middleware(['auth:web', 'auth.session', 'account.active'])->group(function (): void {
+    Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
+
+    Route::get('email/verify', [EmailVerificationPromptController::class, '__invoke'])->name('verification.notice');
+    Route::get('email/verify/{id}/{hash}', [VerifyEmailController::class, '__invoke'])->middleware(['signed', 'throttle:6,1'])->name('verification.verify');
+    Route::post('email/verification-notification', [EmailVerificationNotificationController::class, 'store'])->middleware('throttle:otp')->name('verification.send');
+
+    Route::get('user/confirm-password', [ConfirmablePasswordController::class, 'show'])->name('password.confirm');
+    Route::post('user/confirm-password', [ConfirmablePasswordController::class, 'store'])->middleware('throttle:two-factor')->name('password.confirm.store');
+
+    Route::middleware(['verified', 'password.confirm'])->group(function (): void {
+        Route::get('account/security', [SecurityController::class, 'show'])->name('security');
+        Route::post('user/two-factor-authentication', [TwoFactorAuthenticationController::class, 'store'])->name('two-factor.enable');
+        Route::delete('user/two-factor-authentication', [TwoFactorAuthenticationController::class, 'destroy'])->middleware('two-factor.keep')->name('two-factor.disable');
+        Route::post('user/confirmed-two-factor-authentication', [ConfirmedTwoFactorAuthenticationController::class, 'store'])->middleware('throttle:two-factor')->name('two-factor.confirm');
+        Route::post('user/two-factor-recovery-codes', [RecoveryCodeController::class, 'store'])->name('two-factor.regenerate-recovery-codes');
+    });
+
+    Route::post('impersonation/stop', [RestaurantController::class, 'stopImpersonating'])->name('impersonation.stop');
+
+    Route::middleware(['verified', 'two-factor'])->group(function (): void {
+        Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+        Route::prefix('admin')->name('admin.')->middleware('can:platform.admin')->group(function (): void {
+            Route::get('/', [RestaurantController::class, 'index'])->name('restaurants');
+            Route::put('settings/approval', [RestaurantController::class, 'settings'])->name('settings.approval');
+            Route::get('restaurants/{restaurant}', [RestaurantController::class, 'show'])->name('restaurants.show');
+            Route::put('restaurants/{restaurant}/status', [RestaurantController::class, 'status'])->name('restaurants.status');
+            Route::post('restaurants/{restaurant}/impersonate', [RestaurantController::class, 'impersonate'])
+                ->middleware('password.confirm')->name('restaurants.impersonate');
+        });
+    });
+
+    // Not behind "verified" or "two-factor" while impersonating: those belong to the owner.
+    Route::prefix('dashboard/{restaurant}')->name('panel.')->middleware(['panel.verified', 'two-factor', 'panel'])->group(function (): void {
+        Route::get('/', [DashboardController::class, 'home'])->name('home');
+        Route::post('resubmit', [DashboardController::class, 'resubmit'])->name('resubmit');
+
+        Route::middleware('can:staff.manage')->group(function (): void {
+            Route::get('staff', [StaffController::class, 'index'])->name('staff');
+            Route::post('staff/invitations', [StaffController::class, 'invite'])->middleware('throttle:invite-send')->name('staff.invite');
+            Route::delete('staff/invitations/{invitation}', [StaffController::class, 'revoke'])->name('staff.revoke');
+            Route::put('staff/{membership}', [StaffController::class, 'toggle'])->name('staff.toggle');
+            Route::put('staff-security', [StaffController::class, 'security'])->name('staff.security');
+        });
+
+        Route::middleware('can:domains.manage')->group(function (): void {
+            Route::get('domains', [DomainController::class, 'index'])->name('domains');
+            Route::post('domains', [DomainController::class, 'store'])->middleware('throttle:domain-check')->name('domains.store');
+            Route::post('domains/{domain}/check', [DomainController::class, 'check'])->middleware('throttle:domain-check')->name('domains.check');
+            Route::put('domains/{domain}/primary', [DomainController::class, 'primary'])->name('domains.primary');
+            Route::delete('domains/{domain}', [DomainController::class, 'destroy'])->name('domains.destroy');
+        });
+    });
+});
