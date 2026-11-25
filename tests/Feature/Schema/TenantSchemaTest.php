@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Models\Concerns\BelongsToTenant;
-use App\Models\Domain;
 use App\Support\Database\TenantTables;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\File;
@@ -50,8 +49,7 @@ it('applies the tenant scope to every model of a tenant-owned table', function (
         assert($model instanceof Model);
         $isScoped = in_array(BelongsToTenant::class, class_uses_recursive($class), true);
 
-        // A domain identifies the tenant, so it must be readable before one is known.
-        if (in_array($model->getTable(), $owned, true) && $class !== Domain::class) {
+        if (in_array($model->getTable(), $owned, true)) {
             expect($isScoped)->toBeTrue("{$class} must use BelongsToTenant");
             $scoped[] = $class;
         } else {

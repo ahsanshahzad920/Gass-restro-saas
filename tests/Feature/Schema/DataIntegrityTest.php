@@ -34,10 +34,10 @@ it('creates every factory model', function (string $model): void {
 ]);
 
 it('allows one primary domain per tenant', function (): void {
-    Domain::factory()->for($this->tenant)->create(['is_primary' => true]);
-    Domain::factory()->for($this->tenant)->count(2)->create(['is_primary' => false]);
+    Domain::factory()->create(['is_primary' => true]);
+    Domain::factory()->count(2)->create();
 
-    expect(fn () => Domain::factory()->for($this->tenant)->create(['is_primary' => true]))->toThrow(QueryException::class);
+    expect(fn () => Domain::factory()->create(['is_primary' => true]))->toThrow(QueryException::class);
 });
 
 it('allows one default branch per tenant', function (): void {

@@ -1,0 +1,79 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Support;
+
+use Illuminate\Contracts\Routing\ResponseFactory;
+use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Facade;
+use Illuminate\Testing\TestResponse;
+use Symfony\Component\HttpFoundation\Cookie;
+use Tests\TestCase;
+
+/**
+ * Behaves like a real browser: cookies are kept per host, and every request starts with fresh
+ * guards and session drivers, as a new PHP process would.
+ */
+final class Browser
+{
+    /** @var array<string, array<string, string>> */
+    public array $jar = [];
+
+    public function __construct(private readonly TestCase $test)
+    {
+        config(['session.driver' => 'database']);
+    }
+
+    /** @param array<string, mixed> $data */
+    public function send(string $method, string $url, array $data = []): TestResponse
+    {
+        tenancy()->end();
+        Auth::forgetGuards();
+        app('session')->forgetDrivers();
+
+        // These keep the session store of the previous request.
+        foreach (['session.store', 'redirect', ResponseFactory::class, StartSession::class] as $instance) {
+            app()->forgetInstance($instance);
+        }
+
+        // Routes cache their controller, and Fortify controllers hold a guard.
+        foreach (app('router')->getRoutes() as $route) {
+            $route->flushController();
+        }
+
+        Facade::clearResolvedInstances();
+
+        $host = (string) parse_url($url, PHP_URL_HOST);
+        $response = $this->test->call($method, $url, $data, $this->jar[$host] ?? []);
+
+        foreach ($response->headers->getCookies() as $cookie) {
+            assert($cookie instanceof Cookie);
+
+            if ($cookie->getExpiresTime() !== 0 && $cookie->getExpiresTime() < time()) {
+                unset($this->jar[$host][$cookie->getName()]);
+            } else {
+                $this->jar[$host][$cookie->getName()] = (string) $cookie->getValue();
+            }
+        }
+
+        return $response;
+    }
+
+    public function get(string $url): TestResponse
+    {
+        return $this->send('GET', $url);
+    }
+
+    /** @param array<string, mixed> $data */
+    public function post(string $url, array $data = []): TestResponse
+    {
+        return $this->send('POST', $url, $data);
+    }
+
+    public function copyCookies(string $from, string $to): void
+    {
+        $this->jar[$to] = $this->jar[$from];
+    }
+}
