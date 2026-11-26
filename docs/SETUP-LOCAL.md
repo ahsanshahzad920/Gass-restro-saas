@@ -136,6 +136,8 @@ composer check
 
 This runs code style, static analysis with the tenant query rule, and the tests.
 
+After a visual change, run `composer check:ui` too. It uses the Edge browser already in Windows, and starts its own server on port 8123. PHP 8.4 must be first on the path.
+
 ## Problems
 
 | Symptom | Fix |

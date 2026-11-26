@@ -1,0 +1,42 @@
+import { defineConfig } from '@playwright/test';
+
+const port = 8123;
+const php = process.env.PHP_BINARY ?? 'php';
+
+// Renders the styleguide on its own server, so no other environment can affect the result.
+export default defineConfig({
+    testDir: 'tests/Browser',
+    outputDir: '.local/playwright',
+    snapshotPathTemplate: 'tests/Browser/snapshots/{arg}{ext}',
+    fullyParallel: false,
+    workers: 2,
+    retries: 0,
+    reporter: [['list']],
+    timeout: 60_000,
+    expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: 'disabled', caret: 'hide', scale: 'css' } },
+    use: {
+        baseURL: `http://localhost:${port}`,
+        channel: process.env.PLAYWRIGHT_CHANNEL ?? (process.platform === 'win32' ? 'msedge' : undefined),
+        viewport: { width: 1280, height: 900 },
+        locale: 'en-US',
+        timezoneId: 'UTC',
+        reducedMotion: 'reduce',
+    },
+    webServer: {
+        command: `${php} -S localhost:${port} ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php`,
+        // The router script expects to run from the public folder.
+        cwd: './public',
+        url: `http://localhost:${port}/up`,
+        reuseExistingServer: false,
+        timeout: 60_000,
+        env: {
+            APP_ENV: 'local',
+            APP_DEBUG: 'true',
+            APP_CENTRAL_DOMAIN: 'localhost',
+            APP_URL: `http://localhost:${port}`,
+            SESSION_DRIVER: 'file',
+            CACHE_STORE: 'file',
+            QUEUE_CONNECTION: 'sync',
+        },
+    },
+});
