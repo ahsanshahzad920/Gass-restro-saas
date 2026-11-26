@@ -1,0 +1,182 @@
+@import '../../../vendor/filament/filament/resources/css/theme.css';
+@import '@fontsource-variable/bricolage-grotesque';
+@import '@fontsource-variable/figtree';
+@import '@fontsource-variable/vazirmatn';
+@import '../tokens.css';
+@import '../components.css';
+
+@source '../../../app/Filament/**/*.php';
+@source '../../views/filament/**/*.blade.php';
+@source '../../views/components/**/*.blade.php';
+
+/* Filament's own parts, dressed in our tokens. Colours come from FilamentPalette. */
+@layer components {
+    [hidden] {
+        display: none !important;
+    }
+
+    .fi-body {
+        --font-family: 'Figtree Variable', 'Vazirmatn Variable';
+        background-color: var(--color-paper);
+        color: var(--color-ink);
+    }
+
+    .fi-body :focus-visible {
+        outline-color: var(--color-focus);
+    }
+
+    .fi-header-heading,
+    .fi-section-header-heading,
+    .fi-modal-heading,
+    .fi-ta-header-heading,
+    .fi-empty-state-heading {
+        font-family: var(--font-display);
+        font-weight: 800;
+        letter-spacing: -0.02em;
+    }
+
+    .fi-topbar {
+        border-bottom: 1px solid var(--color-line);
+        background-color: var(--color-card);
+        box-shadow: none;
+    }
+
+    .fi-sidebar.fi-main-sidebar {
+        border-inline-end: 1px solid var(--color-line);
+        background-color: var(--color-sunken);
+    }
+
+    .fi-sidebar-header {
+        background-color: transparent;
+        box-shadow: none;
+    }
+
+    .fi-sidebar-nav {
+        padding-inline: 1rem;
+        gap: 1rem;
+    }
+
+    .fi-sidebar-nav-groups {
+        margin-inline: 0;
+        gap: 0.9rem;
+    }
+
+    .fi-sidebar-group + .fi-sidebar-group {
+        border-top: 1px solid var(--color-line);
+        padding-top: 0.75rem;
+    }
+
+    .fi-sidebar-item-btn {
+        min-height: 2.75rem;
+        border-radius: 0.6rem;
+        padding-inline: 1rem;
+    }
+
+    .fi-sidebar-item-btn:hover {
+        background-color: var(--color-card);
+    }
+
+    .fi-sidebar-item-label,
+    .fi-sidebar-group-label {
+        font-size: 1rem;
+        font-weight: 600;
+        color: var(--color-ink-soft);
+    }
+
+    .fi-sidebar-item-btn > .fi-icon {
+        color: var(--color-ink-soft);
+    }
+
+    /* The current page is the same docket as everywhere else. */
+    .fi-sidebar-item.fi-active > .fi-sidebar-item-btn {
+        background-color: var(--color-primary);
+        padding-inline: 1.25rem;
+        mask: radial-gradient(circle 0.42rem at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 0.42rem at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat;
+    }
+
+    .fi-sidebar-item.fi-active > .fi-sidebar-item-btn :is(.fi-sidebar-item-label, .fi-icon) {
+        color: var(--color-on-primary);
+    }
+
+    .fi-sidebar-item-badge-ctn .fi-badge {
+        background: none;
+        box-shadow: none;
+        font-size: 1rem;
+        font-weight: 700;
+        color: inherit;
+    }
+
+    .fi-sidebar-item.fi-active .fi-badge {
+        color: var(--color-on-primary);
+    }
+
+    .fi-section:not(.fi-section-not-contained),
+    .fi-ta-ctn,
+    .fi-wi-stats-overview-stat {
+        border: 1px solid var(--color-line);
+        border-radius: var(--radius-card);
+        background-color: var(--color-card);
+        box-shadow: var(--shadow-card);
+        --tw-ring-shadow: 0 0 #0000;
+    }
+
+    .fi-btn:not(.fi-btn-group .fi-btn) {
+        min-height: 2.75rem;
+        border-radius: var(--radius-control);
+        font-size: 1rem;
+        font-weight: 650;
+    }
+
+    .fi-input-wrp {
+        border-radius: var(--radius-control);
+        background-color: var(--color-card);
+        box-shadow: inset 0 0 0 1px var(--color-line-strong);
+        --tw-ring-shadow: 0 0 #0000;
+    }
+
+    .fi-input-wrp:focus-within {
+        outline: 2.5px solid var(--color-focus);
+        outline-offset: 2px;
+    }
+
+    .fi-input,
+    .fi-select-input,
+    .fi-fo-textarea textarea {
+        min-height: 2.9rem;
+        font-size: 1rem;
+        color: var(--color-ink);
+    }
+
+    .fi-fo-field-label-content {
+        font-size: 1rem;
+        font-weight: 600;
+    }
+
+    .fi-badge {
+        border-radius: 999px;
+        padding-inline: 0.75rem;
+        font-size: 0.9rem;
+        font-weight: 600;
+        --tw-ring-shadow: 0 0 #0000;
+        box-shadow: none;
+    }
+
+    .fi-modal-window {
+        border-radius: var(--radius-card);
+        background-color: var(--color-card);
+    }
+
+    .fi-dropdown-panel {
+        border-radius: 1rem;
+        background-color: var(--color-card);
+    }
+
+    .fi-ta-cell {
+        font-size: 1rem;
+    }
+
+    .fi-sc-text,
+    .fi-fo-field-wrp-helper-text {
+        color: var(--color-ink-soft);
+    }
+}

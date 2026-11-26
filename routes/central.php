@@ -86,7 +86,7 @@ Route::middleware(['auth:web', 'auth.session', 'account.active'])->group(functio
     });
 
     // Not behind "verified" or "two-factor" while impersonating: those belong to the owner.
-    Route::prefix('dashboard/{restaurant}')->name('panel.')->middleware(['panel.verified', 'two-factor', 'panel'])->group(function (): void {
+    Route::prefix('dashboard/{restaurant}')->name('panel.')->middleware(['restaurant.verified', 'two-factor', 'restaurant'])->group(function (): void {
         Route::get('/', [DashboardController::class, 'home'])->name('home');
         Route::post('resubmit', [DashboardController::class, 'resubmit'])->name('resubmit');
 

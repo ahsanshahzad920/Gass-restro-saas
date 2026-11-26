@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Models\Tenant;
 use App\Models\User;
 
 function localEnvironment(): void
@@ -54,6 +55,12 @@ it('does not exist while viewing as a restaurant', function (): void {
     $browser->post(central("admin/restaurants/{$tenant->ulid}/impersonate"), ['reason' => 'Support ticket']);
 
     $browser->get(central('styleguide'))->assertNotFound();
+});
+
+it('guards the Filament page in the same way', function (): void {
+    $this->get(central('styleguide/panel/orders'))->assertNotFound();
+    $this->actingAs(restaurant()->owner)->get(central('styleguide/panel/orders'))->assertNotFound();
+    $this->get(site(Tenant::query()->sole(), 'styleguide/panel/orders'))->assertNotFound();
 });
 
 it('renders every page', function (string $page): void {

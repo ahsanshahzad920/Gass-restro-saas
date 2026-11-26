@@ -1,7 +1,7 @@
 @props(['groups', 'gauge' => null, 'place' => null, 'person' => null])
 <div {{ $attributes->class('side') }}>
     @if ($gauge)<div class="px-2 pt-1"><x-nav.gauge :percent="$gauge['percent']" :value="$gauge['value']" :label="$gauge['label']" /></div>@endif
-    <button type="button" data-palette-open class="btn btn-quiet mt-4 justify-start! font-medium! text-ink-soft!"><x-ui.icon name="search" class="size-4" />{{ __('Find or go to') }}<kbd class="ms-auto rounded-md border border-line bg-sunken px-1.5 text-xs" dir="ltr">Ctrl K</kbd></button>
+    <button type="button" data-palette-open class="btn btn-quiet mt-4 justify-start! px-4! font-medium! whitespace-nowrap text-ink-soft!"><x-ui.icon name="search" class="size-4" />{{ __('Find or go to') }}<kbd class="ms-auto whitespace-nowrap rounded-md border border-line bg-sunken px-1.5 text-xs" dir="ltr">Ctrl K</kbd></button>
     <nav aria-label="{{ __('Main') }}" class="mt-4 grid gap-0.5">
         @foreach ($groups as $group)
             @unless ($loop->first)<hr class="mx-4 my-2.5 border-line">@endunless

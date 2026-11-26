@@ -4,6 +4,17 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Http\Middleware\EnsureAccountIsActive;
+use App\Http\Middleware\EnsureCentralContext;
+use App\Http\Middleware\EnsureCustomerSessionIsCurrent;
+use App\Http\Middleware\EnsurePanelUserIsVerified;
+use App\Http\Middleware\EnsureStyleguideAccess;
+use App\Http\Middleware\EnsureTenantIsLive;
+use App\Http\Middleware\EnsureTwoFactorEnrolled;
+use App\Http\Middleware\HandleImpersonation;
+use App\Http\Middleware\InitializePanelTenancy;
+use App\Http\Middleware\InitializeTenancyByHost;
+use App\Http\Middleware\ScopeSessionToHost;
 use App\Models\PersonalAccessToken;
 use App\Models\Subscription;
 use App\Models\User;
@@ -19,6 +30,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Laravel\Sanctum\Sanctum;
+use Livewire\Livewire;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -38,6 +50,13 @@ class AppServiceProvider extends ServiceProvider
         Model::preventAccessingMissingAttributes($strict);
 
         DB::prohibitDestructiveCommands($this->app->isProduction());
+
+        // Livewire posts to one shared address. These run again there, as they did for the page.
+        Livewire::addPersistentMiddleware([
+            InitializeTenancyByHost::class, EnsureTenantIsLive::class, EnsureCentralContext::class, ScopeSessionToHost::class,
+            HandleImpersonation::class, EnsureAccountIsActive::class, EnsurePanelUserIsVerified::class, EnsureTwoFactorEnrolled::class,
+            InitializePanelTenancy::class, EnsureCustomerSessionIsCurrent::class, EnsureStyleguideAccess::class,
+        ]);
 
         TrustProxies::at((array) config('dinein.trusted_proxies'));
 

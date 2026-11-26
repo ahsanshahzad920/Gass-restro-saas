@@ -27,3 +27,6 @@ Homestead.yaml
 Thumbs.db
 
 /.local/
+/public/css/filament/
+/public/fonts/filament/
+/public/js/filament/

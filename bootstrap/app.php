@@ -53,8 +53,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'abilities' => CheckAbilities::class,
             'account.active' => EnsureAccountIsActive::class,
-            'panel' => InitializePanelTenancy::class,
-            'panel.verified' => EnsurePanelUserIsVerified::class,
+            'restaurant' => InitializePanelTenancy::class,
+            'restaurant.verified' => EnsurePanelUserIsVerified::class,
             'styleguide' => EnsureStyleguideAccess::class,
             'two-factor' => EnsureTwoFactorEnrolled::class,
             'two-factor.keep' => GuardTwoFactorDisable::class,

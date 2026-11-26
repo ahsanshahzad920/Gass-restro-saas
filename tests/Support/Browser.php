@@ -26,8 +26,11 @@ final class Browser
         config(['session.driver' => 'database']);
     }
 
-    /** @param array<string, mixed> $data */
-    public function send(string $method, string $url, array $data = []): TestResponse
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  array<string, string>  $server
+     */
+    public function send(string $method, string $url, array $data = [], array $server = []): TestResponse
     {
         tenancy()->end();
         Auth::forgetGuards();
@@ -46,7 +49,10 @@ final class Browser
         Facade::clearResolvedInstances();
 
         $host = (string) parse_url($url, PHP_URL_HOST);
-        $response = $this->test->call($method, $url, $data, $this->jar[$host] ?? []);
+        $response = $this->test->call(
+            $method, $url, isset($server['CONTENT_TYPE']) ? [] : $data, $this->jar[$host] ?? [], [], $server,
+            isset($server['CONTENT_TYPE']) ? json_encode($data, JSON_THROW_ON_ERROR) : null,
+        );
 
         foreach ($response->headers->getCookies() as $cookie) {
             assert($cookie instanceof Cookie);
