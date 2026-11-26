@@ -9,7 +9,7 @@
     @if (count($series) > 1)<ul class="mt-3 flex flex-wrap gap-x-5 gap-y-1">@foreach (array_keys($series) as $i => $name)<li class="flex items-center gap-2"><span class="chart-key" style="background: {{ $colors[$i] }}"></span>{{ $name }}</li>@endforeach</ul>@endif
     <div class="mt-5">
         <div class="chart-plot" tabindex="0" role="slider" aria-label="{{ $title }}. {{ __('Use the arrow keys to read values.') }}" aria-valuemin="1" aria-valuemax="{{ count($labels) }}" aria-valuenow="{{ count($labels) }}" aria-valuetext="{{ end($labels) }}: {{ collect($series)->map(fn ($v, $n) => $n.' '.$format(end($v)))->implode(', ') }}">
-            @foreach ($plot->ticks as $tick)<div class="chart-rule" style="bottom: {{ $plot->height($tick) }}%" aria-hidden="true"><span dir="ltr">{{ \App\Support\Design\Plot::short($tick / $scale) }}</span></div>@endforeach
+            @foreach ($plot->ticks as $tick)<div class="chart-rule" style="bottom: {{ $plot->height($tick) }}%" aria-hidden="true"><span><bdi dir="ltr">{{ \App\Support\Design\Plot::short($tick / $scale) }}</bdi></span></div>@endforeach
             {{ $slot }}
             <div class="chart-tip" hidden></div>
         </div>

@@ -13,7 +13,7 @@ export default defineConfig({
     retries: 0,
     reporter: [['list']],
     timeout: 60_000,
-    expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: 'disabled', caret: 'hide', scale: 'css' } },
+    expect: { toHaveScreenshot: { maxDiffPixels: 40, threshold: 0.15, animations: 'disabled', caret: 'hide', scale: 'css' } },
     use: {
         baseURL: `http://localhost:${port}`,
         channel: process.env.PLAYWRIGHT_CHANNEL ?? (process.platform === 'win32' ? 'msedge' : undefined),
