@@ -24,6 +24,9 @@ final readonly class Module
      * @param  array<string, Setting>  $settings
      * @param  list<string>  $widgets
      * @param  list<string>  $reports
+     * @param  array<string, string>  $labels  resource => readable plural
+     * @param  array<string, string>  $descriptions  permission => readable text
+     * @param  array<string, string>  $notifications  event => readable label
      */
     public function __construct(
         public string $key,
@@ -39,6 +42,9 @@ final readonly class Module
         public array $settings,
         public array $widgets,
         public array $reports,
+        public array $labels = [],
+        public array $descriptions = [],
+        public array $notifications = [],
     ) {}
 
     /** @param array<string, mixed> $manifest */
@@ -83,6 +89,9 @@ final readonly class Module
             settings: (array) ($manifest['settings'] ?? []),
             widgets: array_values((array) ($manifest['widgets'] ?? [])),
             reports: array_values((array) ($manifest['reports'] ?? [])),
+            labels: (array) ($manifest['labels'] ?? []),
+            descriptions: (array) ($manifest['descriptions'] ?? []),
+            notifications: (array) ($manifest['notifications'] ?? []),
         );
     }
 

@@ -16,9 +16,11 @@ use App\Http\Middleware\HandleImpersonation;
 use App\Http\Middleware\InitializePanelTenancy;
 use App\Http\Middleware\InitializeTenancyByHost;
 use App\Http\Middleware\ScopeSessionToHost;
+use App\Listeners\RecordAuthEvents;
 use App\Models\PersonalAccessToken;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Notifications\TenantDatabaseChannel;
 use App\Observers\SubscriptionObserver;
 use App\Support\Branches\CurrentBranch;
 use App\Support\Dns\DnsResolver;
@@ -28,8 +30,10 @@ use App\Support\Modules\TenantModules;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Middleware\TrustProxies;
+use Illuminate\Notifications\Channels\DatabaseChannel;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -45,10 +49,12 @@ class AppServiceProvider extends ServiceProvider
         // Per request, so a long-running worker never keeps one restaurant's answers.
         $this->app->scoped(TenantModules::class);
         $this->app->scoped(CurrentBranch::class);
+        $this->app->bind(DatabaseChannel::class, TenantDatabaseChannel::class);
     }
 
     public function boot(): void
     {
+        Event::subscribe(RecordAuthEvents::class);
         Date::use(CarbonImmutable::class);
 
         $strict = ! $this->app->isProduction();

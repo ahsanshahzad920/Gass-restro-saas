@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Providers\Filament;
+
+use App\Filament\DineInTheme;
+use App\Filament\Restaurant\Pages\MyNotifications;
+use App\Http\Middleware\EnsureAccountIsActive;
+use App\Http\Middleware\EnsureCentralContext;
+use App\Http\Middleware\EnsurePanelUserIsVerified;
+use App\Http\Middleware\EnsureTwoFactorEnrolled;
+use App\Http\Middleware\HandleImpersonation;
+use App\Http\Middleware\InitializeFilamentTenancy;
+use App\Http\Middleware\ScopeSessionToHost;
+use App\Http\Middleware\SetPanelLocale;
+use App\Models\Tenant;
+use Filament\Actions\Action;
+use Filament\Http\Middleware\Authenticate;
+use Filament\Navigation\NavigationGroup;
+use Filament\Panel;
+use Filament\PanelProvider;
+use Filament\Tables\Table;
+use Illuminate\Session\Middleware\AuthenticateSession;
+
+/**
+ * The restaurant back office: /manage/{restaurant}/...
+ * CRUD, settings and admin screens live here. POS, KDS and the order board are our own Livewire pages.
+ */
+class RestaurantPanelProvider extends PanelProvider
+{
+    public function boot(): void
+    {
+        // An icon-only filter button with a count badge has a name that does not match what is seen (WCAG 2.5.3).
+        Table::configureUsing(fn (Table $table) => $table->filtersTriggerAction(fn (Action $action) => $action->button()->label(__('Filter'))));
+    }
+
+    public function panel(Panel $panel): Panel
+    {
+        return $panel
+            ->id('restaurant')
+            ->domain((string) config('dinein.central_domain'))
+            ->path('manage')
+            ->tenant(Tenant::class, slugAttribute: 'slug')
+            ->tenantMenu(fn (): bool => (auth()->user()?->getTenants($panel)->count() ?? 0) > 1)
+            ->discoverResources(in: app_path('Filament/Restaurant/Resources'), for: 'App\\Filament\\Restaurant\\Resources')
+            ->discoverPages(in: app_path('Filament/Restaurant/Pages'), for: 'App\\Filament\\Restaurant\\Pages')
+            ->navigationGroups([
+                // Resources name their group in English; the label shown is translated.
+                NavigationGroup::make('Administration')->label(fn (): string => __('Administration')),
+                NavigationGroup::make('Settings')->label(fn (): string => __('Settings')),
+            ])
+            ->databaseNotifications()
+            ->userMenuItems([
+                Action::make('myNotifications')->label(fn (): string => __('My notifications'))->icon('lucide-bell')
+                    ->url(fn (): string => MyNotifications::getUrl()),
+            ])
+            ->databaseNotificationsPolling('30s')
+            ->plugin(DineInTheme::make())
+            ->middleware(['web', EnsureCentralContext::class, ScopeSessionToHost::class, HandleImpersonation::class, AuthenticateSession::class], isPersistent: true)
+            ->authGuard('web')
+            ->authMiddleware([Authenticate::class, EnsureAccountIsActive::class, EnsurePanelUserIsVerified::class], isPersistent: true)
+            ->tenantMiddleware([InitializeFilamentTenancy::class, SetPanelLocale::class, EnsureTwoFactorEnrolled::class], isPersistent: true);
+    }
+}

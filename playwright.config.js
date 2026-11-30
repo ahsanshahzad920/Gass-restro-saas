@@ -6,6 +6,7 @@ const php = process.env.PHP_BINARY ?? 'php';
 // Renders the styleguide on its own server, so no other environment can affect the result.
 export default defineConfig({
     testDir: 'tests/Browser',
+    globalSetup: './tests/Browser/setup.js',
     outputDir: '.local/playwright',
     snapshotPathTemplate: 'tests/Browser/snapshots/{arg}{ext}',
     fullyParallel: false,
@@ -37,6 +38,10 @@ export default defineConfig({
             SESSION_DRIVER: 'file',
             CACHE_STORE: 'file',
             QUEUE_CONNECTION: 'sync',
+            // A database of its own, filled by tests/Browser/setup.js, so the browser never touches local data.
+            DB_DATABASE: 'dinein_test_browser',
+            DINEIN_BROWSER_LOGIN: 'true',
+            MAIL_MAILER: 'array',
         },
     },
 });

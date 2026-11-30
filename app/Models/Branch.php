@@ -14,6 +14,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Spatie\Activitylog\Models\Concerns\LogsActivity;
+use Spatie\Activitylog\Support\LogOptions;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
 
 /**
  * @property int $id
@@ -49,10 +53,15 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property CarbonImmutable|null $deleted_at
  * @property-read int|null $default_guard
  */
-class Branch extends Model
+class Branch extends Model implements HasMedia
 {
     /** @use HasFactory<BranchFactory> */
-    use BelongsToTenant, HasFactory, HasPublicUlid, SoftDeletes;
+    use BelongsToTenant, HasFactory, HasPublicUlid, InteractsWithMedia, LogsActivity, SoftDeletes;
+
+    public function registerMediaCollections(): void
+    {
+        $this->addMediaCollection('logo')->singleFile()->acceptsMimeTypes(['image/png', 'image/jpeg', 'image/webp']);
+    }
 
     /**
      * Staff limited to this branch.
@@ -160,5 +169,10 @@ class Branch extends Model
     public function menuItems(): BelongsToMany
     {
         return $this->belongsToMany(MenuItem::class, 'branch_menu_item')->using(TenantPivot::class)->withPivot(['is_available', 'price_minor']);
+    }
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()->useLogName('branches')->logFillable()->logOnlyDirty()->dontLogEmptyChanges();
     }
 }

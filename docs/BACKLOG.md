@@ -6,6 +6,11 @@ Work that was deferred on purpose. Review it at the end of every phase.
 
 | Item | Phase | Why it waits |
 |---|---|---|
+| Real Urdu and Arabic translations for the back office (`lang/untranslated.json`) | Before launch | Needs human translators |
+| SMS (Twilio), WhatsApp (Cloud API) and push (FCM) drivers for the notification hub | W7 | Same `Driver` interface as mail |
+| Importers for products, customers and ingredients | W2, W5, W6 | Staff import shows the pattern |
+| Enforce the branch limit when adding branches | 5 | Needs plans |
+| Panel snapshot images (the panel has axe, overflow and interaction tests, no pixel snapshots yet) | 9 | Content changes too often today |
 | Plan checkout, so new signups can leave "Setting up" | 5 | Needs plans and payment gateways |
 | Enforce plan limits: menu items, orders per month, staff seats, branches | 5 | Needs plans |
 | Enforce the custom domain plan feature | 5 | Needs plans |

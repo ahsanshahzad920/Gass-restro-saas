@@ -9,14 +9,23 @@ use App\Models\Concerns\HasPublicUlid;
 use App\Models\Scopes\TenantScope;
 use App\Notifications\PlatformResetPassword;
 use App\Notifications\PlatformVerifyEmail;
+use App\Support\Tenancy\Impersonation;
 use Database\Factories\UserFactory;
+use Filament\Facades\Filament;
+use Filament\Models\Contracts\FilamentUser;
+use Filament\Models\Contracts\HasTenants;
+use Filament\Panel;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Collection;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Models\Role;
@@ -26,7 +35,7 @@ use Spatie\Permission\Traits\HasRoles;
 /**
  * Platform login: super admins, restaurant owners and staff. People ordering food are Customers.
  */
-class User extends Authenticatable implements MustVerifyEmail
+class User extends Authenticatable implements FilamentUser, HasTenants, MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, HasPublicUlid, HasRoles, Notifiable, TwoFactorAuthenticatable;
@@ -122,6 +131,44 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /** Mandatory for super admins, owners and after a reset. Staff follow the setting of their restaurants. */
+    /**
+     * In-app notifications for the restaurant in context only.
+     *
+     * @return MorphMany<DatabaseNotification, $this>
+     */
+    public function notifications(): MorphMany
+    {
+        $tenant = tenant()?->getTenantKey();
+
+        return $this->morphMany(DatabaseNotification::class, 'notifiable')
+            ->when($tenant, fn ($query) => $query->where('tenant_id', $tenant), fn ($query) => $query->whereNull('tenant_id'))
+            ->latest();
+    }
+
+    /** The styleguide panel has its own access middleware. */
+    public function canAccessPanel(Panel $panel): bool
+    {
+        return $panel->getId() === 'styleguide' || $this->memberships()->where('status', MembershipStatus::Active)->exists();
+    }
+
+    /** @return Collection<int, Model> */
+    public function getTenants(Panel $panel): Collection
+    {
+        $impersonation = app(Impersonation::class);
+
+        return Tenant::query()
+            ->whereIn('id', $this->memberships()->where('status', MembershipStatus::Active)->select('tenant_id'))
+            ->when($impersonation->active(), fn (Builder $query) => $query->whereKey($impersonation->tenantId()))
+            ->orderBy('name')
+            ->get()
+            ->toBase();
+    }
+
+    public function canAccessTenant(Model $tenant): bool
+    {
+        return $tenant instanceof Tenant && $this->getTenants(Filament::getCurrentOrDefaultPanel())->contains('id', $tenant->id);
+    }
+
     public function requiresTwoFactor(): bool
     {
         return $this->must_enrol_two_factor

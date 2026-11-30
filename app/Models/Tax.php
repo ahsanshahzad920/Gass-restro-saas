@@ -8,6 +8,8 @@ use App\Models\Concerns\BelongsToTenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Spatie\Activitylog\Models\Concerns\LogsActivity;
+use Spatie\Activitylog\Support\LogOptions;
 
 /**
  * @property int $id
@@ -24,7 +26,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  */
 class Tax extends Model
 {
-    use BelongsToTenant, SoftDeletes;
+    use BelongsToTenant, LogsActivity, SoftDeletes;
 
     protected $fillable = [
         'name',
@@ -45,5 +47,10 @@ class Tax extends Model
             'order_types' => 'array',
             'is_active' => 'boolean',
         ];
+    }
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()->useLogName('taxes')->logFillable()->logOnlyDirty()->dontLogEmptyChanges();
     }
 }

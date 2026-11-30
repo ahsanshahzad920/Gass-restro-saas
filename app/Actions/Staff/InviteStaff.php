@@ -20,7 +20,8 @@ use Spatie\Permission\Models\Role;
 /** Needs the restaurant to be active. Inviting the same address again replaces the earlier link. */
 final class InviteStaff
 {
-    public function handle(Tenant $tenant, User $inviter, string $email, string $role): StaffInvitation
+    /** @param list<int>|null $branchIds */
+    public function handle(Tenant $tenant, User $inviter, string $email, string $role, ?array $branchIds = null): StaffInvitation
     {
         $email = Str::lower(trim($email));
         $this->assertMayGrant($inviter, $role);
@@ -31,13 +32,14 @@ final class InviteStaff
 
         $token = Str::random(48);
 
-        $invitation = DB::transaction(function () use ($inviter, $email, $role, $token): StaffInvitation {
+        $invitation = DB::transaction(function () use ($inviter, $email, $role, $token, $branchIds): StaffInvitation {
             StaffInvitation::query()->where('email', $email)->whereNull('accepted_at')->whereNull('revoked_at')->update(['revoked_at' => now()]);
 
             $invitation = (new StaffInvitation)->forceFill([
                 'invited_by_id' => $inviter->id,
                 'email' => $email,
                 'role' => $role,
+                'branch_ids' => $branchIds,
                 'token_hash' => hash('sha256', $token),
                 'expires_at' => now()->addDays((int) config('dinein.invitation_days')),
             ]);
@@ -56,7 +58,7 @@ final class InviteStaff
     }
 
     /** Nobody can hand out a permission they do not have, and ownership is never invited. */
-    private function assertMayGrant(User $inviter, string $roleName): void
+    public function assertMayGrant(User $inviter, string $roleName): void
     {
         $role = Role::findByName($roleName, 'web');
         $missing = $role->permissions->pluck('name')->reject(fn (string $permission): bool => $inviter->can($permission));

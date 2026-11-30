@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Account\ExportDownloadController;
 use App\Http\Controllers\Account\InvitationController;
 use App\Http\Controllers\Account\SecurityController;
 use App\Http\Controllers\Admin\RestaurantController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\BrowserTestLoginController;
 use App\Http\Controllers\Panel\DashboardController;
 use App\Http\Controllers\Panel\DomainController;
 use App\Http\Controllers\Panel\StaffController;
@@ -67,6 +69,8 @@ Route::middleware(['auth:web', 'auth.session', 'account.active'])->group(functio
         Route::post('user/two-factor-recovery-codes', [RecoveryCodeController::class, 'store'])->name('two-factor.regenerate-recovery-codes');
     });
 
+    Route::get('exports/{export}/download', ExportDownloadController::class)->middleware('signed')->name('exports.download');
+
     Route::post('impersonation/stop', [RestaurantController::class, 'stopImpersonating'])->name('impersonation.stop');
 
     Route::middleware(['verified', 'two-factor'])->group(function (): void {
@@ -107,3 +111,8 @@ Route::middleware(['auth:web', 'auth.session', 'account.active'])->group(functio
         });
     });
 });
+
+// Browser tests only: never registered unless the Playwright server sets DINEIN_BROWSER_LOGIN.
+if (config('dinein.browser_login') === true && app()->environment('local', 'testing')) {
+    Route::middleware('throttle:60,1')->get('_browser/login', BrowserTestLoginController::class);
+}

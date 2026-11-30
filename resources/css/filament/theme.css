@@ -180,3 +180,8 @@
         color: var(--color-ink-soft);
     }
 }
+
+/* Empty cells: Filament's placeholder grey is below 4.5:1 on cards. */
+.fi-ta-placeholder {
+    color: var(--color-ink-soft);
+}

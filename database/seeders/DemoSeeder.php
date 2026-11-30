@@ -1,0 +1,83 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Database\Seeders;
+
+use App\Actions\Tenants\CreateTenant;
+use App\Enums\MembershipStatus;
+use App\Enums\TenantRole;
+use App\Enums\TenantStatus;
+use App\Models\Branch;
+use App\Models\Membership;
+use App\Models\Tax;
+use App\Models\Tenant;
+use App\Models\User;
+use App\Support\Settings\TenantSettings;
+use Illuminate\Database\Seeder;
+
+/**
+ * Original demo data: an African restaurant in Melbourne (AUD, GST included, two branches)
+ * and a second restaurant that proves isolation. Safe to run more than once.
+ *
+ *   php artisan db:seed --class=DemoSeeder
+ */
+class DemoSeeder extends Seeder
+{
+    public const string PASSWORD = 'long-password-1';
+
+    public function run(): void
+    {
+        $this->call(DatabaseSeeder::class);
+
+        $baobab = $this->restaurant('baobab-table', 'Baobab Table', 'owner@example.com', 'Amara Okafor', 'AUD', 'Australia/Melbourne', 'AU');
+        $baobab->run(function () use ($baobab): void {
+            Branch::query()->where('is_default', true)->update([
+                'name' => 'Fitzroy', 'slug' => 'fitzroy', 'city' => 'Fitzroy', 'region' => 'VIC', 'postal_code' => '3065', 'country_code' => 'AU',
+                'timezone' => 'Australia/Melbourne', 'tax_number' => '51 824 753 556', 'receipt_footer' => 'Thank you for eating with us.',
+            ]);
+            Branch::query()->firstOrCreate(['slug' => 'footscray'], [
+                'name' => 'Footscray', 'city' => 'Footscray', 'region' => 'VIC', 'postal_code' => '3011', 'country_code' => 'AU',
+                'timezone' => 'Australia/Melbourne', 'tax_number' => '51 824 753 556', 'is_active' => true,
+            ]);
+            Tax::query()->firstOrCreate(['name' => 'GST'], ['rate' => '10.0000', 'is_inclusive' => true, 'is_default' => true, 'is_active' => true]);
+            app(TenantSettings::class)->set('taxes.inclusive', true);
+            app(TenantSettings::class)->set('locale.content_languages', ['en', 'ar', 'ur']);
+
+            $this->staff($baobab, 'manager@example.com', 'Kwame Mensah', TenantRole::Manager);
+            $this->staff($baobab, 'cashier@example.com', 'Zanele Dube', TenantRole::Cashier);
+            $this->staff($baobab, 'kitchen@example.com', 'Tunde Bello', TenantRole::Kitchen);
+        });
+
+        $other = $this->restaurant('harbour-noodles', 'Harbour Noodle Bar', 'other-owner@example.com', 'Mei Lin', 'AUD', 'Australia/Sydney', 'AU');
+        $other->run(fn () => Tax::query()->firstOrCreate(['name' => 'GST'], ['rate' => '10.0000', 'is_inclusive' => true, 'is_default' => true, 'is_active' => true]));
+    }
+
+    private function user(string $email, string $name): User
+    {
+        return User::query()->where('email', $email)->first()
+            ?? User::factory()->create(['email' => $email, 'name' => $name, 'password' => self::PASSWORD, 'email_verified_at' => now()]);
+    }
+
+    private function restaurant(string $slug, string $name, string $email, string $owner, string $currency, string $timezone, string $country): Tenant
+    {
+        $tenant = Tenant::query()->where('slug', $slug)->first()
+            ?? app(CreateTenant::class)->handle($this->user($email, $owner), $name, $slug);
+
+        $tenant->forceFill(['status' => TenantStatus::Active, 'currency_code' => $currency, 'timezone' => $timezone, 'country_code' => $country])->save();
+
+        return $tenant;
+    }
+
+    private function staff(Tenant $tenant, string $email, string $name, TenantRole $role): void
+    {
+        $user = $this->user($email, $name);
+
+        if (! Membership::query()->where('user_id', $user->id)->exists()) {
+            (new Membership)->forceFill(['user_id' => $user->id, 'status' => MembershipStatus::Active])->save();
+        }
+
+        $user->unsetRelation('roles')->syncRoles([$role->value]);
+        $user->unsetRelation('roles');
+    }
+}

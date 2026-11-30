@@ -36,6 +36,12 @@ return [
 
     'invitation_days' => 7,
 
+    // Storage for a restaurant without a running plan, in megabytes.
+    // Lets the Playwright server sign demo people in. Never set this anywhere else.
+    'browser_login' => (bool) env('DINEIN_BROWSER_LOGIN', false),
+
+    'media_default_mb' => (int) env('DINEIN_MEDIA_DEFAULT_MB', 100),
+
     'support_email' => env('SUPPORT_EMAIL', env('MAIL_FROM_ADDRESS')),
 
     'reserved_subdomains' => [

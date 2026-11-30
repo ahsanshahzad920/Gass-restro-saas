@@ -10,6 +10,7 @@ use App\Models\Membership;
 use App\Models\Tenant;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
+use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
 use Laravel\Fortify\Fortify;
@@ -24,7 +25,7 @@ pest()->extend(TestCase::class)->use(RefreshDatabase::class)->in('Feature');
 pest()->beforeEach(function (): void {
     $this->withoutVite();
     $this->seed(DatabaseSeeder::class);
-})->in('Feature/Access', 'Feature/Domains', 'Feature/Tenants');
+})->in('Feature/Access', 'Feature/Domains', 'Feature/Tenants', 'Feature/Restaurant');
 
 afterEach(function (): void {
     if (function_exists('tenancy') && app()->bound(Tenancy::class)) {
@@ -101,4 +102,21 @@ function tenantOwnedTables(): array
 
         return false;
     }));
+}
+
+/** Act inside the restaurant panel, as Filament and our tenancy would for a real request. */
+function inPanel(Tenant $tenant, ?User $user = null): User
+{
+    $user ??= $tenant->owner;
+    test()->actingAs($user);
+    Filament::setCurrentPanel('restaurant');
+    Filament::setTenant($tenant);
+    tenancy()->initialize($tenant);
+
+    return $user->unsetRelation('roles');
+}
+
+function membership(Tenant $tenant, User $user): Membership
+{
+    return $tenant->run(fn () => Membership::query()->where('user_id', $user->id)->firstOrFail());
 }

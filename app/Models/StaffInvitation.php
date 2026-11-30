@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $id
  * @property int $tenant_id
  * @property int $invited_by_id
+ * @property list<int>|null $branch_ids
  * @property string $email
  * @property string $role
  * @property string $token_hash
@@ -54,6 +55,7 @@ class StaffInvitation extends Model
     protected function casts(): array
     {
         return [
+            'branch_ids' => 'array',
             'expires_at' => 'datetime',
             'accepted_at' => 'datetime',
             'revoked_at' => 'datetime',

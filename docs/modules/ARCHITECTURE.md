@@ -166,3 +166,25 @@ After every deploy run `composer deploy:after` (migrate, `modules:sync`, optimiz
 Branches with orders, sessions, bookings or stock are only deactivated (`RemoveBranch::HISTORY`). A business day ends at the branch cutoff (default 04:00) in the branch timezone (`BusinessDay`).
 
 `tenant_settings.branch_id` uses RESTRICT, not CASCADE, because MySQL does not allow a cascading key on a column that a stored generated column reads. Deleting a branch must delete its settings first.
+
+## W1: the back office
+
+Filament panel `restaurant` at `/manage/{restaurant}`. Filament resolves the restaurant from the URL and checks `User::canAccessTenant`; `InitializeFilamentTenancy` then starts our tenancy, so the fail-closed scope, permission team and storage follow it. All panel middleware is persistent, so Livewire calls run it too. `SetPanelLocale` picks the person's language when the restaurant offers it, and Filament turns Urdu and Arabic right to left.
+
+| Screen | Permission |
+|---|---|
+| Branches | `branches.*` |
+| Staff (invite, import, roles and branches, PIN, unlock, suspend, sign out everywhere) | `staff.*`, `staff.pin.set`, `staff.pin.unlock`, `staff.sessions.revoke` |
+| Roles | `roles.*` (Owner only by default) |
+| Settings | `settings.edit` |
+| Languages and region | `localization.edit` |
+| Taxes | `taxes.*` |
+| Sending (notifications) | `notifications.edit` |
+| Activity log | `activity.view` |
+| Sign-in log | `logins.view` |
+| Storage | `media.view` |
+| Exports and imports | `<table>.export`, `data.export` for the full copy |
+
+In-app notifications carry `tenant_id` (`TenantDatabaseChannel`), and `User::notifications()` only returns the current restaurant's, so the bell never mixes restaurants. Exports are written to the private disk and downloaded through a signed link that also requires the person who asked to be signed in and still working there.
+
+Run `php tools/lang-sync.php` after adding interface text. It adds English placeholders to `lang/ur.json` and `lang/ar.json`, and lists them in `lang/untranslated.json` for translators. A test fails when a key is missing.

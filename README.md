@@ -6,7 +6,7 @@ Laravel 13, PHP 8.4, MySQL 8, Livewire 4, Filament 5 and Tailwind 4.
 
 ## Status
 
-Phases 1 to 3 of 10 (database schema; auth, roles and tenancy; design system) are complete. Deployment guides arrive in phase 10.
+Phases 1 to 3 of 10 (database schema; auth, roles and tenancy; design system), module infrastructure (M0) and the foundation wave (W1) are complete. The restaurant back office is at `/manage/{restaurant}`. Demo data: `php artisan db:seed --class=DemoSeeder` (password `long-password-1`). Deployment guides arrive in phase 10.
 
 ## Requirements
 

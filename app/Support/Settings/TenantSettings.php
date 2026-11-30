@@ -35,6 +35,21 @@ final readonly class TenantSettings
         return $rows->has(0) ? $rows[0]->value : $schema['default'];
     }
 
+    /** Where the value comes from: 'branch', 'restaurant' or 'default'. */
+    public function source(string $key, ?Branch $branch = null): string
+    {
+        $this->schema($key);
+        $levels = TenantSetting::query()->where('key', $key)
+            ->where(fn ($query) => $query->whereNull('branch_id')->when($branch, fn ($query) => $query->orWhere('branch_id', $branch?->id)))
+            ->pluck('branch_id')->all();
+
+        return match (true) {
+            $branch !== null && in_array($branch->id, $levels, true) => 'branch',
+            in_array(null, $levels, true) => 'restaurant',
+            default => 'default',
+        };
+    }
+
     public function set(string $key, mixed $value, ?Branch $branch = null): void
     {
         $schema = $this->schema($key);
@@ -81,6 +96,12 @@ final readonly class TenantSettings
                 return $value;
             case 'enum':
                 return in_array($value, (array) $schema['options'], true) ? $value : $fail(__('Choose one of the options.'));
+            case 'list':
+                if (! is_array($value) || $value === [] || array_filter($value, fn ($v): bool => ! is_string($v)) !== []) {
+                    return $fail(__('Choose at least one.'));
+                }
+
+                return array_values(array_unique($value));
             case 'string':
                 if (! is_string($value) || mb_strlen($value) > (int) ($schema['max'] ?? 255)) {
                     return $fail(__('This text is too long.'));

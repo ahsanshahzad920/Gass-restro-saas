@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Support\Media\MediaQuota;
 use Spatie\MediaLibrary\MediaCollections\Models\Media as BaseMedia;
 
 /**
@@ -17,6 +18,10 @@ class Media extends BaseMedia
     {
         static::creating(function (self $media): void {
             $media->tenant_id = $media->model?->getAttributes()['tenant_id'] ?? tenant()?->getTenantKey();
+
+            if ($media->tenant_id !== null) {
+                app(MediaQuota::class)->ensureRoomFor((int) $media->tenant_id, (int) $media->size);
+            }
         });
     }
 }

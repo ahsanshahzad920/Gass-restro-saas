@@ -60,3 +60,7 @@ The list of tenant-owned tables is in `tools/PHPStan/tenant-tables.neon`. A test
 2. Reference tenant tables with `TenantSchema::belongsTo()`.
 3. Add `BelongsToTenant` to the model.
 4. Run `php artisan tenancy:tables` and the tests.
+
+### `App\Jobs\ExportRestaurantData`
+
+The owner's full data export reads every tenant table. Every query it makes has an explicit `where tenant_id = ?` for the export's own restaurant, and a test checks that a second restaurant's rows never appear in the file.

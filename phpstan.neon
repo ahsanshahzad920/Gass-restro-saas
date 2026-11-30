@@ -18,6 +18,7 @@ parameters:
     # Migrations are not analysed, so they are exempt by design.
     tenancyRawQueryAllowList:
         - App\Support\Database\TenantBuilder
+        - App\Jobs\ExportRestaurantData
 
 services:
     -
