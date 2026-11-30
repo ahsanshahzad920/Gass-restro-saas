@@ -10,6 +10,7 @@ use Database\Factories\AddonFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Spatie\Translatable\HasTranslations;
 
@@ -55,5 +56,11 @@ class Addon extends Model
     public function addonGroup(): BelongsTo
     {
         return $this->belongsTo(AddonGroup::class);
+    }
+
+    /** @return HasMany<RecipeLine, $this> */
+    public function recipeLines(): HasMany
+    {
+        return $this->hasMany(RecipeLine::class);
     }
 }

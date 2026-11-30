@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Support\DataTransfer;
 
 use App\Models\Branch;
+use App\Models\Ingredient;
 use App\Models\Membership;
 use App\Models\MenuItem;
 use App\Models\Order;
@@ -74,6 +75,13 @@ final class Datasets
                 'Status' => fn (OrderPayment $p) => $p->status->value,
                 'Amount' => fn (OrderPayment $p) => $p->amount_minor / 100,
                 'Paid' => fn (OrderPayment $p) => $p->paid_at?->toDateTimeString(),
+            ]),
+            self::make('ingredients', 'Ingredients', 'ingredients', fn () => Ingredient::query()->with(['unit', 'levels.branch'])->orderBy('name'), [
+                'Ingredient' => fn (Ingredient $i) => $i->name,
+                'Unit' => fn (Ingredient $i) => $i->unit?->symbol,
+                'Cost per unit' => fn (Ingredient $i) => $i->cost_minor / 100,
+                'Reorder level' => fn (Ingredient $i) => (float) $i->reorder_level,
+                'Stock' => fn (Ingredient $i) => $i->levels->map(fn ($l) => $l->branch?->name.': '.(float) $l->quantity)->implode('; '),
             ]),
         ];
 

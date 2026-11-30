@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Events\Orders\OrderCompleted;
+use App\Events\Orders\OrderRefunded;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsureCentralContext;
 use App\Http\Middleware\EnsureCustomerSessionIsCurrent;
@@ -16,6 +18,7 @@ use App\Http\Middleware\HandleImpersonation;
 use App\Http\Middleware\InitializePanelTenancy;
 use App\Http\Middleware\InitializeTenancyByHost;
 use App\Http\Middleware\ScopeSessionToHost;
+use App\Listeners\Inventory\DeductStockOnCompletion;
 use App\Listeners\RecordAuthEvents;
 use App\Models\PersonalAccessToken;
 use App\Models\Subscription;
@@ -55,6 +58,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Event::subscribe(RecordAuthEvents::class);
+        Event::listen([OrderCompleted::class, OrderRefunded::class], DeductStockOnCompletion::class);
         Date::use(CarbonImmutable::class);
 
         $strict = ! $this->app->isProduction();

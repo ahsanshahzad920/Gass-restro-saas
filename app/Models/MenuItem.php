@@ -153,4 +153,10 @@ class MenuItem extends Model implements HasMedia
     {
         $this->addMediaCollection('photo')->singleFile()->acceptsMimeTypes(['image/png', 'image/jpeg', 'image/webp']);
     }
+
+    /** @return HasMany<RecipeLine, $this> */
+    public function recipeLines(): HasMany
+    {
+        return $this->hasMany(RecipeLine::class);
+    }
 }

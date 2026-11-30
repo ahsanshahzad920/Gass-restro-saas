@@ -14,3 +14,5 @@ Small choices made while building, so nobody has to guess later. Newest last.
 - Card payments are recorded from the restaurant's own terminal (no card data touches Dine In). Online payment is recorded as 'online'; gateways come later behind the same TakePayment action.
 - Live updates poll every 5 s on the KDS and every 15 s on the orders list. Events also broadcast on private channels (routes/channels.php), so installing Reverb later only needs Echo on the page.
 - Online and table orders are paid at the counter for now; the POS picks them up under "Take payment".
+- Recipes and purchases use the ingredient's own unit. Units store conversions for reference; converting purchase units automatically is left for later.
+- Sales always deduct stock, even below zero; the negative-stock setting only blocks manual changes and transfers.
