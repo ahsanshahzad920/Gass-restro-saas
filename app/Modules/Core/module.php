@@ -19,6 +19,5 @@ return [
         'taxes.inclusive' => ['type' => 'bool', 'default' => false],
         'taxes.rounding' => ['type' => 'enum', 'options' => ['line', 'order'], 'default' => 'line'],
         'orders.reference_prefix' => ['type' => 'string', 'default' => 'ORD', 'max' => 6],
-        'receipt.footer' => ['type' => 'string', 'default' => '', 'scope' => 'branch', 'max' => 500],
     ],
 ];

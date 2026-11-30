@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\MembershipStatus;
 use App\Models\Concerns\BelongsToTenant;
+use App\Models\Pivots\TenantPivot;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -46,10 +47,10 @@ class Membership extends Model
         ];
     }
 
-    /** @return BelongsToMany<Branch, $this> */
+    /** @return BelongsToMany<Branch, $this, TenantPivot> */
     public function branches(): BelongsToMany
     {
-        return $this->belongsToMany(Branch::class)->withPivot('tenant_id');
+        return $this->belongsToMany(Branch::class)->using(TenantPivot::class);
     }
 
     /** @return BelongsTo<Branch, $this> */

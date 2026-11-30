@@ -90,7 +90,14 @@
             "pint --test",
             "phpstan analyse --no-progress --memory-limit=1G",
             "@php artisan config:clear",
-            "pest"
+            "@php artisan test --parallel --processes=4 --log-junit=storage/logs/junit.xml",
+            "@php tools/test-count.php check"
+        ],
+        "test:baseline": "@php tools/test-count.php save",
+        "deploy:after": [
+            "@php artisan migrate --force",
+            "@php artisan modules:sync",
+            "@php artisan optimize"
         ],
         "check:ui": [
             "Composer\\Config::disableProcessTimeout",

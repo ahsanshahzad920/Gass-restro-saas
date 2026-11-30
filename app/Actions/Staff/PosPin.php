@@ -13,8 +13,8 @@ use Illuminate\Validation\ValidationException;
 /**
  * Quick user switching on the POS. A PIN never signs anyone in to the web.
  *
- * PINs are stored as a keyed hash so the database alone cannot reveal them,
- * and so a PIN can be checked for uniqueness inside one restaurant.
+ * Staff tap their own tile, then enter a PIN, so PINs need not be unique and the screen
+ * never reveals that a colleague uses the same one. Stored as a keyed hash per person.
  */
 final class PosPin
 {
@@ -28,13 +28,7 @@ final class PosPin
             throw ValidationException::withMessages(['pin' => __('Use 4 to 6 digits.')]);
         }
 
-        $hash = $this->hash($membership->tenant_id, $pin);
-
-        if (Membership::query()->where('pos_pin', $hash)->whereKeyNot($membership->id)->exists()) {
-            throw ValidationException::withMessages(['pin' => __('Someone else here already uses this PIN.')]);
-        }
-
-        $membership->forceFill(['pos_pin' => $hash, 'pos_pin_attempts' => 0, 'pos_pin_locked_until' => null])->save();
+        $membership->forceFill(['pos_pin' => $this->hash($membership->tenant_id, $membership->user_id, $pin), 'pos_pin_attempts' => 0, 'pos_pin_locked_until' => null])->save();
     }
 
     /** True when the PIN matches. Wrong tries count towards a short lock. */
@@ -47,7 +41,7 @@ final class PosPin
                 throw ValidationException::withMessages(['pin' => __('Too many wrong tries. Ask a manager to unlock, or wait a few minutes.')]);
             }
 
-            if ($locked->pos_pin !== null && hash_equals($locked->pos_pin, $this->hash($locked->tenant_id, $pin))) {
+            if ($locked->pos_pin !== null && hash_equals($locked->pos_pin, $this->hash($locked->tenant_id, $locked->user_id, $pin))) {
                 $locked->forceFill(['pos_pin_attempts' => 0, 'pos_pin_locked_until' => null])->save();
 
                 return true;
@@ -77,8 +71,8 @@ final class PosPin
             ->log('POS PIN unlocked');
     }
 
-    private function hash(int $tenantId, string $pin): string
+    private function hash(int $tenantId, int $userId, string $pin): string
     {
-        return hash_hmac('sha256', "pos-pin|{$tenantId}|{$pin}", (string) config('app.key'));
+        return hash_hmac('sha256', "pos-pin|{$tenantId}|{$userId}|{$pin}", (string) config('app.key'));
     }
 }

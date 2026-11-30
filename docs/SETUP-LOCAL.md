@@ -82,7 +82,7 @@ create database dinein character set utf8mb4 collate utf8mb4_0900_ai_ci;
 create database dinein_test character set utf8mb4 collate utf8mb4_0900_ai_ci;
 create user 'dinein'@'localhost' identified by 'dinein';
 grant all on dinein.* to 'dinein'@'localhost';
-grant all on dinein_test.* to 'dinein'@'localhost';
+grant all on `dinein\_test%`.* to 'dinein'@'localhost';
 ```
 
 This server only accepts connections from your own machine and uses throwaway passwords. Never reuse it in production.
@@ -134,7 +134,9 @@ VS Code reports false errors when it checks the code with PHP 8.2. Add this to y
 composer check
 ```
 
-This runs code style, static analysis with the tenant query rule, and the tests.
+This runs code style, static analysis with the tenant query rule, and the tests in 4 parallel processes (each gets its own `dinein_test_test_N` database, hence the wildcard grant).
+
+Pass or fail comes only from exit codes. The run also fails when fewer tests ran than at the last tag. When you tag a phase, run `composer test:baseline` and commit `tests/test-baseline.txt`.
 
 After a visual change, run `composer check:ui` too. It uses the Edge browser already in Windows, and starts its own server on port 8123. PHP 8.4 must be first on the path.
 

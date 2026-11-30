@@ -23,6 +23,11 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string $slug
  * @property bool $is_default
  * @property bool $is_active
+ * @property string|null $timezone
+ * @property string $business_day_cutoff
+ * @property string|null $tax_number
+ * @property string|null $receipt_header
+ * @property string|null $receipt_footer
  * @property string|null $phone
  * @property string|null $email
  * @property string|null $address_line1
@@ -49,11 +54,26 @@ class Branch extends Model
     /** @use HasFactory<BranchFactory> */
     use BelongsToTenant, HasFactory, HasPublicUlid, SoftDeletes;
 
+    /**
+     * Staff limited to this branch.
+     *
+     * @return BelongsToMany<Membership, $this, TenantPivot>
+     */
+    public function staff(): BelongsToMany
+    {
+        return $this->belongsToMany(Membership::class)->using(TenantPivot::class);
+    }
+
     protected $fillable = [
         'name',
         'slug',
         'is_default',
         'is_active',
+        'timezone',
+        'business_day_cutoff',
+        'tax_number',
+        'receipt_header',
+        'receipt_footer',
         'phone',
         'email',
         'address_line1',

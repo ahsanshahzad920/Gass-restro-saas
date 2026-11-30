@@ -12,12 +12,18 @@ use App\Models\Membership;
 use App\Models\Tenant;
 use App\Models\TenantSite;
 use App\Models\User;
+use App\Support\Modules\ModulePermissions;
 use Illuminate\Support\Facades\DB;
 
 final class CreateTenant
 {
+    public function __construct(private readonly ModulePermissions $permissions) {}
+
     public function handle(User $owner, string $name, string $slug): Tenant
     {
+        // A new restaurant must never miss a permission added by a deploy that skipped the sync.
+        $this->permissions->sync();
+
         return DB::transaction(function () use ($owner, $name, $slug): Tenant {
             $tenant = (new Tenant)->forceFill([
                 'name' => $name,

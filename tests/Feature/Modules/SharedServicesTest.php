@@ -29,18 +29,19 @@ function membershipOf($tenant, $user): Membership
 }
 
 describe('POS PIN', function (): void {
-    it('accepts 4 to 6 digits, unique inside one restaurant only', function (): void {
-        $a = restaurant('first-place');
-        $b = restaurant('second-place');
+    it('accepts 4 to 6 digits, and never says a PIN is taken', function (): void {
+        $tenant = restaurant();
         $pin = app(PosPin::class);
-        $cashier = staffOf($a, TenantRole::Cashier->value);
+        $cashier = staffOf($tenant, TenantRole::Cashier->value);
 
-        $a->run(fn () => $pin->set(membershipOf($a, $a->owner), '4821'));
-        $b->run(fn () => $pin->set(membershipOf($b, $b->owner), '4821'));
+        $tenant->run(function () use ($tenant, $pin, $cashier): void {
+            $pin->set(membershipOf($tenant, $tenant->owner), '4821');
+            $pin->set(membershipOf($tenant, $cashier), '4821');
 
-        expect(fn () => $a->run(fn () => $pin->set(membershipOf($a, $cashier), '4821')))->toThrow(ValidationException::class)
-            ->and(fn () => $a->run(fn () => $pin->set(membershipOf($a, $cashier), '12a4')))->toThrow(ValidationException::class)
-            ->and(membershipOf($a, $a->owner)->pos_pin)->not->toContain('4821');
+            expect(membershipOf($tenant, $cashier)->pos_pin)->not->toBe(membershipOf($tenant, $tenant->owner)->pos_pin)->not->toContain('4821')
+                ->and($pin->check(membershipOf($tenant, $cashier), '4821'))->toBeTrue()
+                ->and(fn () => $pin->set(membershipOf($tenant, $cashier), '12a4'))->toThrow(ValidationException::class);
+        });
     });
 
     it('locks after five wrong tries, and a manager unlocks it with a log entry', function (): void {

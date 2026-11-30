@@ -58,6 +58,6 @@ final class BranchAccess
     {
         $existing = Branch::query()->whereKey($branchIds)->pluck('id')->all();
 
-        $membership->branches()->sync(array_fill_keys($existing, ['tenant_id' => $membership->tenant_id]));
+        $membership->branches()->sync($existing);
     }
 }

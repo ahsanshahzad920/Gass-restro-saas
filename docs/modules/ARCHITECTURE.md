@@ -161,4 +161,8 @@ Default roles have no team (`tenant_id` null), so every restaurant shares them a
 | Numbers | `OrderNumbers::next($branch, $date)`, `::reference()` |
 | Tax | `TaxEngine::calculate($lines, $inclusive, 'line' \| 'order')` |
 
+After every deploy run `composer deploy:after` (migrate, `modules:sync`, optimize). Creating a restaurant also runs the sync. Copied roles never receive new permissions automatically; the roles screen shows the Owner what is new since the role was last reviewed.
+
+Branches with orders, sessions, bookings or stock are only deactivated (`RemoveBranch::HISTORY`). A business day ends at the branch cutoff (default 04:00) in the branch timezone (`BusinessDay`).
+
 `tenant_settings.branch_id` uses RESTRICT, not CASCADE, because MySQL does not allow a cascading key on a column that a stored generated column reads. Deleting a branch must delete its settings first.

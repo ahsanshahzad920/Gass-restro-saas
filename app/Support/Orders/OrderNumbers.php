@@ -6,6 +6,7 @@ namespace App\Support\Orders;
 
 use App\Models\Branch;
 use App\Models\OrderCounter;
+use App\Support\Branches\BusinessDay;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
@@ -17,10 +18,12 @@ final class OrderNumbers
 {
     private const string ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
-    public function next(Branch $branch, CarbonInterface $businessDate): int
+    /** The next number for the business day that $at falls in (now by default). */
+    public function next(Branch $branch, ?CarbonInterface $at = null): int
     {
-        return DB::transaction(function () use ($branch, $businessDate): int {
-            $date = $businessDate->toDateString();
+        $date = BusinessDay::of($branch, $at)->toDateString();
+
+        return DB::transaction(function () use ($branch, $date): int {
 
             OrderCounter::query()->createOrFirst(['branch_id' => $branch->id, 'business_date' => $date], ['last_number' => 0]);
 
