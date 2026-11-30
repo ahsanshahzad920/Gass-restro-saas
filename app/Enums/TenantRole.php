@@ -11,6 +11,8 @@ enum TenantRole: string
     case Kitchen = 'kitchen';
     case Cashier = 'cashier';
     case Waiter = 'waiter';
+    case Inventory = 'inventory';
+    case Accountant = 'accountant';
 
     public function label(): string
     {
@@ -20,6 +22,8 @@ enum TenantRole: string
             self::Kitchen => __('Kitchen'),
             self::Cashier => __('Cashier'),
             self::Waiter => __('Waiter'),
+            self::Inventory => __('Inventory'),
+            self::Accountant => __('Accountant'),
         };
     }
 
@@ -32,6 +36,8 @@ enum TenantRole: string
             self::Kitchen => [TenantPermission::MenuView, TenantPermission::OrdersView, TenantPermission::KitchenUse],
             self::Cashier => [TenantPermission::MenuView, TenantPermission::OrdersView, TenantPermission::OrdersManage, TenantPermission::PosUse, TenantPermission::CustomersView],
             self::Waiter => [TenantPermission::MenuView, TenantPermission::OrdersView, TenantPermission::OrdersManage, TenantPermission::PosUse, TenantPermission::TablesManage, TenantPermission::ReservationsManage],
+            self::Inventory => [TenantPermission::MenuView],
+            self::Accountant => [TenantPermission::OrdersView, TenantPermission::CustomersView, TenantPermission::ReportsView],
         };
     }
 
@@ -56,6 +62,6 @@ enum TenantRole: string
      */
     public static function invitable(): array
     {
-        return [self::Manager, self::Kitchen, self::Cashier, self::Waiter];
+        return [self::Manager, self::Kitchen, self::Cashier, self::Waiter, self::Inventory, self::Accountant];
     }
 }

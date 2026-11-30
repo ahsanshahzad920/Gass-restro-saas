@@ -6,6 +6,7 @@ parameters:
         - addon_groups
         - addons
         - allergen_menu_item
+        - branch_membership
         - branch_menu_item
         - branches
         - contact_messages
@@ -31,6 +32,7 @@ parameters:
         - menu_schedules
         - notifications
         - opening_hours
+        - order_counters
         - order_item_addons
         - order_items
         - order_payments
@@ -40,6 +42,7 @@ parameters:
         - orders
         - personal_access_tokens
         - pos_sessions
+        - reasons
         - reservations
         - reviews
         - special_hours
@@ -49,7 +52,9 @@ parameters:
         - taxes
         - tenant_counters
         - tenant_gateways
+        - tenant_modules
         - tenant_pages
+        - tenant_settings
         - tenant_sites
         - testimonials
         - tickets

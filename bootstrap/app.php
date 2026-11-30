@@ -6,6 +6,7 @@ use App\Http\Controllers\TlsCheckController;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsureCentralContext;
 use App\Http\Middleware\EnsureCustomerSessionIsCurrent;
+use App\Http\Middleware\EnsureModuleEnabled;
 use App\Http\Middleware\EnsurePanelUserIsVerified;
 use App\Http\Middleware\EnsureStyleguideAccess;
 use App\Http\Middleware\EnsureTenantIsLive;
@@ -53,6 +54,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'abilities' => CheckAbilities::class,
             'account.active' => EnsureAccountIsActive::class,
+            'module' => EnsureModuleEnabled::class,
             'restaurant' => InitializePanelTenancy::class,
             'restaurant.verified' => EnsurePanelUserIsVerified::class,
             'styleguide' => EnsureStyleguideAccess::class,

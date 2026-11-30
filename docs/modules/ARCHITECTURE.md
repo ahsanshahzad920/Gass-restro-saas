@@ -144,3 +144,21 @@ Each remaining shared service is built once, in the wave that first uses it, so 
 ## Roles
 
 Default roles have no team (`tenant_id` null), so every restaurant shares them and none can edit them. An Owner customises access by copying a default role into a role for that restaurant.
+
+## M0 reference
+
+| Need | Use |
+|---|---|
+| Add a module | `app/Modules/<Name>/module.php`, then `php artisan modules:sync` |
+| Guard a route | `->middleware('module:<key>')` (404 when off) |
+| Guard a queued job | `middleware()` returns `new SkipWhenModuleDisabled('<key>')` |
+| React to an event | extend `ModuleListener` |
+| Is it on? | `app(TenantModules::class)->enabled($tenant, '<key>')` |
+| Sidebar | `ModuleNavigation::for('hub' \| 'reports' \| 'settings', $tenant, $user)` |
+| Settings | `TenantSettings::get/set($key, ?$branch)`; schema in the manifest |
+| Branches | `BranchAccess`, `CurrentBranch` |
+| POS PIN | `PosPin::set/check/unlock` |
+| Numbers | `OrderNumbers::next($branch, $date)`, `::reference()` |
+| Tax | `TaxEngine::calculate($lines, $inclusive, 'line' \| 'order')` |
+
+`tenant_settings.branch_id` uses RESTRICT, not CASCADE, because MySQL does not allow a cascading key on a column that a stored generated column reads. Deleting a branch must delete its settings first.

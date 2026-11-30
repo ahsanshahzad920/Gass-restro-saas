@@ -9,6 +9,7 @@ use App\Models\Concerns\BelongsToTenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 /**
  * @property int $id
@@ -16,7 +17,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $user_id
  * @property int|null $branch_id
  * @property MembershipStatus $status
- * @property string|null $pos_pin
+ * @property string|null $pos_pin Keyed hash, see PosPin
+ * @property int $pos_pin_attempts
+ * @property CarbonImmutable|null $pos_pin_locked_until
  * @property CarbonImmutable|null $last_active_at
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
@@ -27,7 +30,6 @@ class Membership extends Model
 
     protected $fillable = [
         'branch_id',
-        'pos_pin',
         'last_active_at',
     ];
 
@@ -38,9 +40,16 @@ class Membership extends Model
     {
         return [
             'status' => MembershipStatus::class,
-            'pos_pin' => 'hashed',
+            'pos_pin_attempts' => 'integer',
+            'pos_pin_locked_until' => 'datetime',
             'last_active_at' => 'datetime',
         ];
+    }
+
+    /** @return BelongsToMany<Branch, $this> */
+    public function branches(): BelongsToMany
+    {
+        return $this->belongsToMany(Branch::class)->withPivot('tenant_id');
     }
 
     /** @return BelongsTo<Branch, $this> */

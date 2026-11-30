@@ -68,6 +68,7 @@ Every model in `app/Models` has exactly one owner. `platform` is the central app
 | platform | Tenant, Domain, Plan, PlanPrice, Subscription, SubscriptionPayment, Invoice, InvoiceItem, PlatformGateway, UsageCounter, WebhookEvent, Currency, Language, TranslationOverride, Setting, Template, Post, PostCategory, Tag, Page, Faq, LandingSection, Testimonial, NewsletterSubscriber, ContactMessage, EmailTemplate, Ticket, TicketMessage, PersonalAccessToken |
 | branches | Branch, OpeningHour, SpecialHour |
 | staff | User, Membership, StaffInvitation |
+| core | TenantModule, TenantSetting, Reason |
 | logs | Activity |
 | media | Media |
 | taxes | Tax |
@@ -76,10 +77,11 @@ Every model in `app/Models` has exactly one owner. `platform` is the central app
 | menus | MenuSchedule |
 | floors | DiningArea, DiningTable |
 | registers | PosSession |
-| orders | Order, OrderItem, OrderItemAddon, OrderStatusHistory, OrderTax |
+| orders | Order, OrderItem, OrderItemAddon, OrderStatusHistory, OrderTax, OrderCounter |
 | payments | OrderPayment, OrderRefund, TenantGateway |
 | discounts | Coupon, CouponRedemption |
 | customers | Customer, CustomerAddress, CustomerPasswordResetToken, Review |
+| reservations | Reservation |
 | online-menu | DeliveryZone |
 | site | TenantSite, TenantPage, GalleryImage |
 

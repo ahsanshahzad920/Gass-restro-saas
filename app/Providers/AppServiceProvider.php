@@ -7,6 +7,7 @@ namespace App\Providers;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsureCentralContext;
 use App\Http\Middleware\EnsureCustomerSessionIsCurrent;
+use App\Http\Middleware\EnsureModuleEnabled;
 use App\Http\Middleware\EnsurePanelUserIsVerified;
 use App\Http\Middleware\EnsureStyleguideAccess;
 use App\Http\Middleware\EnsureTenantIsLive;
@@ -19,8 +20,11 @@ use App\Models\PersonalAccessToken;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Observers\SubscriptionObserver;
+use App\Support\Branches\CurrentBranch;
 use App\Support\Dns\DnsResolver;
 use App\Support\Dns\NativeDnsResolver;
+use App\Support\Modules\ModuleRegistry;
+use App\Support\Modules\TenantModules;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Middleware\TrustProxies;
@@ -37,6 +41,10 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(DnsResolver::class, NativeDnsResolver::class);
+        $this->app->singleton(ModuleRegistry::class, fn (): ModuleRegistry => new ModuleRegistry(array_values((array) config('modules.paths'))));
+        // Per request, so a long-running worker never keeps one restaurant's answers.
+        $this->app->scoped(TenantModules::class);
+        $this->app->scoped(CurrentBranch::class);
     }
 
     public function boot(): void
@@ -55,7 +63,7 @@ class AppServiceProvider extends ServiceProvider
         Livewire::addPersistentMiddleware([
             InitializeTenancyByHost::class, EnsureTenantIsLive::class, EnsureCentralContext::class, ScopeSessionToHost::class,
             HandleImpersonation::class, EnsureAccountIsActive::class, EnsurePanelUserIsVerified::class, EnsureTwoFactorEnrolled::class,
-            InitializePanelTenancy::class, EnsureCustomerSessionIsCurrent::class, EnsureStyleguideAccess::class,
+            InitializePanelTenancy::class, EnsureCustomerSessionIsCurrent::class, EnsureStyleguideAccess::class, EnsureModuleEnabled::class,
         ]);
 
         TrustProxies::at((array) config('dinein.trusted_proxies'));

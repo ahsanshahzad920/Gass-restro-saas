@@ -7,6 +7,7 @@ namespace Database\Seeders;
 use App\Enums\TenantPermission;
 use App\Enums\TenantRole;
 use App\Models\User;
+use App\Support\Modules\ModulePermissions;
 use Illuminate\Database\Seeder;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -29,6 +30,8 @@ class RolesAndPermissionsSeeder extends Seeder
                 ->firstOrCreate(['name' => $role->value, 'guard_name' => 'web', 'tenant_id' => null])
                 ->syncPermissions(array_column($role->permissions(), 'value'));
         }
+
+        app(ModulePermissions::class)->sync();
 
         // Pinned to the platform team, so it can never be assigned inside a restaurant.
         Role::query()->firstOrCreate(['name' => User::SUPER_ADMIN, 'guard_name' => 'web', 'tenant_id' => User::PLATFORM_TEAM]);
