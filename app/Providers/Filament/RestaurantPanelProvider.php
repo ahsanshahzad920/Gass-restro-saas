@@ -47,8 +47,9 @@ class RestaurantPanelProvider extends PanelProvider
             ->discoverPages(in: app_path('Filament/Restaurant/Pages'), for: 'App\\Filament\\Restaurant\\Pages')
             ->navigationGroups([
                 // Resources name their group in English; the label shown is translated.
-                NavigationGroup::make('Administration')->label(fn (): string => __('Administration')),
-                NavigationGroup::make('Settings')->label(fn (): string => __('Settings')),
+                ...array_map(fn (string $group): NavigationGroup => NavigationGroup::make($group)->label(fn (): string => __($group)), [
+                    'Hub', 'POS', 'KDS', 'Operations', 'Menu & Catalog', 'Inventory', 'Customers & Growth', 'Reports', 'Administration', 'Settings',
+                ]),
             ])
             ->databaseNotifications()
             ->userMenuItems([

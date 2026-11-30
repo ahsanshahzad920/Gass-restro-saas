@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Filament\Restaurant;
 
+use App\Models\Tenant;
+use App\Support\Modules\TenantModules;
 use Filament\Resources\Resource;
 use Illuminate\Database\Eloquent\Model;
 
@@ -17,9 +19,19 @@ abstract class RestaurantResource extends Resource
 
     protected static string $permission;
 
+    /** The module this screen belongs to. Null for core screens. */
+    protected static ?string $module = null;
+
     public static function allowed(string $ability): bool
     {
-        return auth()->user()?->can(static::$permission.'.'.$ability) ?? false;
+        return static::moduleOn(static::$module) && (auth()->user()?->can(static::$permission.'.'.$ability) ?? false);
+    }
+
+    public static function moduleOn(?string $module): bool
+    {
+        $tenant = tenant();
+
+        return $module === null || ($tenant instanceof Tenant && app(TenantModules::class)->enabled($tenant, $module));
     }
 
     public static function canViewAny(): bool

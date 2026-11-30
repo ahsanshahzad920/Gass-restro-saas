@@ -10,9 +10,14 @@ use App\Enums\TenantRole;
 use App\Enums\TenantStatus;
 use App\Models\Branch;
 use App\Models\Membership;
+use App\Models\Plan;
+use App\Models\PlanPrice;
+use App\Models\Subscription;
 use App\Models\Tax;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Support\Modules\ModuleRegistry;
+use App\Support\Modules\TenantModules;
 use App\Support\Settings\TenantSettings;
 use Illuminate\Database\Seeder;
 
@@ -49,8 +54,34 @@ class DemoSeeder extends Seeder
             $this->staff($baobab, 'kitchen@example.com', 'Tunde Bello', TenantRole::Kitchen);
         });
 
+        $this->allModules($baobab);
+        $baobab->run(function (): void {
+            Demo\CatalogDemo::run();
+            // more demo data per module below
+        });
+
         $other = $this->restaurant('harbour-noodles', 'Harbour Noodle Bar', 'other-owner@example.com', 'Mei Lin', 'AUD', 'Australia/Sydney', 'AU');
         $other->run(fn () => Tax::query()->firstOrCreate(['name' => 'GST'], ['rate' => '10.0000', 'is_inclusive' => true, 'is_default' => true, 'is_active' => true]));
+    }
+
+    /** A demo plan with every module, so every screen can be tried. */
+    private function allModules(Tenant $tenant): void
+    {
+        $features = [];
+        foreach (app(ModuleRegistry::class)->all() as $module) {
+            if ($module->feature !== null) {
+                $features[$module->feature] = true;
+            }
+        }
+
+        $plan = Plan::query()->updateOrCreate(['key' => 'demo-all'], ['name' => ['en' => 'Demo (all modules)'], 'limits' => [], 'features' => $features, 'is_active' => false]);
+        $price = PlanPrice::query()->firstOrCreate(['plan_id' => $plan->id, 'interval' => 'monthly', 'currency_code' => 'AUD'], ['amount_minor' => 0, 'is_active' => true]);
+
+        $tenant->run(fn () => Subscription::query()->where('status', 'active')->exists() || (new Subscription)->forceFill([
+            'plan_id' => $plan->id, 'plan_price_id' => $price->id, 'status' => 'active', 'interval' => 'monthly', 'currency_code' => 'AUD',
+            'amount_minor' => 0, 'gateway' => 'offline', 'current_period_starts_at' => now(),
+        ])->save());
+        app(TenantModules::class)->forget();
     }
 
     private function user(string $email, string $name): User

@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToTenant;
 use App\Models\Concerns\HasPublicUlid;
+use App\Models\Concerns\HasSlugFromName;
 use App\Models\Pivots\TenantPivot;
 use Carbon\CarbonImmutable;
 use Database\Factories\MenuItemFactory;
@@ -49,7 +50,7 @@ use Spatie\Translatable\HasTranslations;
 class MenuItem extends Model implements HasMedia
 {
     /** @use HasFactory<MenuItemFactory> */
-    use BelongsToTenant, HasFactory, HasPublicUlid, HasTranslations, InteractsWithMedia, SoftDeletes;
+    use BelongsToTenant, HasFactory, HasPublicUlid, HasSlugFromName, HasTranslations, InteractsWithMedia, SoftDeletes;
 
     /** @var list<string> */
     public array $translatable = ['name', 'description'];
@@ -146,5 +147,10 @@ class MenuItem extends Model implements HasMedia
     public function branches(): BelongsToMany
     {
         return $this->belongsToMany(Branch::class, 'branch_menu_item')->using(TenantPivot::class)->withPivot(['is_available', 'price_minor']);
+    }
+
+    public function registerMediaCollections(): void
+    {
+        $this->addMediaCollection('photo')->singleFile()->acceptsMimeTypes(['image/png', 'image/jpeg', 'image/webp']);
     }
 }

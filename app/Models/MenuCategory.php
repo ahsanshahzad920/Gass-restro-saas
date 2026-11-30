@@ -6,10 +6,13 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToTenant;
 use App\Models\Concerns\HasPublicUlid;
+use App\Models\Concerns\HasSlugFromName;
+use App\Models\Pivots\TenantPivot;
 use Carbon\CarbonImmutable;
 use Database\Factories\MenuCategoryFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Spatie\MediaLibrary\HasMedia;
@@ -32,7 +35,7 @@ use Spatie\Translatable\HasTranslations;
 class MenuCategory extends Model implements HasMedia
 {
     /** @use HasFactory<MenuCategoryFactory> */
-    use BelongsToTenant, HasFactory, HasPublicUlid, HasTranslations, InteractsWithMedia, SoftDeletes;
+    use BelongsToTenant, HasFactory, HasPublicUlid, HasSlugFromName, HasTranslations, InteractsWithMedia, SoftDeletes;
 
     /** @var list<string> */
     public array $translatable = ['name', 'description'];
@@ -63,5 +66,16 @@ class MenuCategory extends Model implements HasMedia
     public function schedules(): HasMany
     {
         return $this->hasMany(MenuSchedule::class);
+    }
+
+    public function registerMediaCollections(): void
+    {
+        $this->addMediaCollection('image')->singleFile()->acceptsMimeTypes(['image/png', 'image/jpeg', 'image/webp']);
+    }
+
+    /** @return BelongsToMany<Menu, $this, TenantPivot> */
+    public function menus(): BelongsToMany
+    {
+        return $this->belongsToMany(Menu::class, 'menu_category_menu')->using(TenantPivot::class)->withPivot('sort');
     }
 }

@@ -6,6 +6,7 @@ namespace App\Support\DataTransfer;
 
 use App\Models\Branch;
 use App\Models\Membership;
+use App\Models\MenuItem;
 use App\Models\Tax;
 use App\Support\Modules\ModuleException;
 use Illuminate\Database\Eloquent\Builder;
@@ -40,6 +41,14 @@ final class Datasets
                 'Rate %' => fn (Tax $t) => $t->rate,
                 'Included in price' => fn (Tax $t) => $t->is_inclusive ? 'yes' : 'no',
                 'Active' => fn (Tax $t) => $t->is_active ? 'yes' : 'no',
+            ]),
+            self::make('products', 'Products', 'products', fn () => MenuItem::query()->with(['menuCategory', 'tax'])->orderBy('sort'), [
+                'Name' => fn (MenuItem $p) => $p->name,
+                'Category' => fn (MenuItem $p) => $p->menuCategory?->name,
+                'SKU' => fn (MenuItem $p) => $p->sku,
+                'Price' => fn (MenuItem $p) => $p->price_minor / 100,
+                'Tax' => fn (MenuItem $p) => $p->tax?->name,
+                'On sale' => fn (MenuItem $p) => $p->is_active ? 'yes' : 'no',
             ]),
         ];
 

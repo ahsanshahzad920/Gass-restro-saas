@@ -4,13 +4,20 @@ declare(strict_types=1);
 
 use App\Actions\Tenants\CreateTenant;
 use App\Enums\MembershipStatus;
+use App\Enums\SubscriptionStatus;
 use App\Enums\TenantStatus;
 use App\Models\Customer;
 use App\Models\Membership;
+use App\Models\Plan;
+use App\Models\PlanPrice;
+use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Support\Modules\ModuleRegistry;
+use App\Support\Modules\TenantModules;
 use Database\Seeders\DatabaseSeeder;
 use Filament\Facades\Filament;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
 use Laravel\Fortify\Fortify;
@@ -119,4 +126,41 @@ function inPanel(Tenant $tenant, ?User $user = null): User
 function membership(Tenant $tenant, User $user): Membership
 {
     return $tenant->run(fn () => Membership::query()->where('user_id', $user->id)->firstOrFail());
+}
+
+/** Gives a restaurant a plan with every module on. */
+function withAllModules(Tenant $tenant): Tenant
+{
+    $features = [];
+    foreach (app(ModuleRegistry::class)->all() as $module) {
+        if ($module->feature !== null) {
+            $features[$module->feature] = true;
+        }
+    }
+    $price = PlanPrice::factory()->for(Plan::factory()->state(['features' => $features]))->create();
+    $tenant->run(fn () => Subscription::factory()->create(['plan_price_id' => $price->id, 'status' => SubscriptionStatus::Active]));
+    app(TenantModules::class)->forget();
+
+    return $tenant;
+}
+
+/**
+ * The per-module smoke test: the owner opens every screen, another restaurant's owner gets 404,
+ * and records of another restaurant never show in this restaurant's tables.
+ *
+ * @param  list<string>  $screens  paths under /manage/{restaurant}/
+ * @param  array<class-string, list<Model>>  $foreign  Livewire page => records of another restaurant
+ */
+function moduleSmoke(Tenant $tenant, Tenant $other, array $screens, array $foreign = []): void
+{
+    foreach ($screens as $screen) {
+        test()->actingAs($tenant->owner)->get(central("manage/{$tenant->slug}/{$screen}"))->assertOk();
+        test()->actingAs($other->owner)->get(central("manage/{$tenant->slug}/{$screen}"))->assertNotFound();
+    }
+
+    inPanel($tenant);
+    foreach ($foreign as $page => $records) {
+        Livewire\Livewire::test($page)->assertCanNotSeeTableRecords($records);
+    }
+    tenancy()->end();
 }

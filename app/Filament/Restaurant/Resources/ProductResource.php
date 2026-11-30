@@ -1,0 +1,159 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\Restaurant\Resources;
+
+use App\Filament\Restaurant\Concerns\Money;
+use App\Filament\Restaurant\Concerns\Translatable;
+use App\Filament\Restaurant\Resources\ProductResource\ManageProducts;
+use App\Filament\Restaurant\RestaurantResource;
+use App\Models\Branch;
+use App\Models\MenuItem;
+use App\Support\Branches\BusinessDay;
+use BackedEnum;
+use Carbon\CarbonImmutable;
+use Filament\Actions\Action;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\EditAction;
+use Filament\Actions\RestoreAction;
+use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Tabs;
+use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Schema;
+use Filament\Tables\Columns\IconColumn;
+use Filament\Tables\Columns\SpatieMediaLibraryImageColumn;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Columns\ToggleColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
+use Filament\Tables\Filters\TrashedFilter;
+use Filament\Tables\Table;
+use UnitEnum;
+
+class ProductResource extends RestaurantResource
+{
+    protected static ?string $model = MenuItem::class;
+
+    protected static string $permission = 'products';
+
+    protected static ?string $module = 'catalog';
+
+    protected static ?string $slug = 'products';
+
+    protected static string|BackedEnum|null $navigationIcon = 'lucide-utensils';
+
+    protected static string|UnitEnum|null $navigationGroup = 'Menu & Catalog';
+
+    protected static ?int $navigationSort = 3;
+
+    public static function getModelLabel(): string
+    {
+        return __('product');
+    }
+
+    public static function getPluralModelLabel(): string
+    {
+        return __('Products');
+    }
+
+    /** Sold out until the current business day ends at the main branch. */
+    public static function endOfBusinessDay(): CarbonImmutable
+    {
+        $branch = Branch::query()->where('is_default', true)->first() ?? Branch::query()->firstOrFail();
+        [$h, $m] = array_map(intval(...), explode(':', $branch->business_day_cutoff));
+
+        return BusinessDay::of($branch)->addDay()->setTime($h, $m)->utc();
+    }
+
+    public static function form(Schema $schema): Schema
+    {
+        return $schema->components([
+            Tabs::make()->columnSpanFull()->tabs([
+                Tab::make(__('Product'))->columns(3)->schema([
+                    Translatable::fields('name', 'Name'),
+                    Translatable::fields('description', 'Description', textarea: true, required: false),
+                    Select::make('menu_category_id')->label(__('Category'))->relationship('menuCategory', 'name')->required()->native(),
+                    TextInput::make('sku')->label(__('SKU'))->maxLength(64),
+                    TextInput::make('kitchen_station')->label(__('Kitchen station'))->maxLength(32)->placeholder(__('Grill, cold, bar…'))
+                        ->helperText(__('The kitchen screen can show one station at a time.')),
+                    SpatieMediaLibraryFileUpload::make('photo')->label(__('Photo'))->collection('photo')->image()->maxSize(5120)->imageEditor()->columnSpanFull(),
+                ]),
+                Tab::make(__('Price and tax'))->columns(3)->schema([
+                    Money::field('price_minor', 'Price')->required(),
+                    Money::field('compare_at_minor', 'Was'),
+                    Money::field('cost_minor', 'Cost'),
+                    Select::make('tax_id')->label(__('Tax'))->relationship('tax', 'name', fn ($q) => $q->where('is_active', true))->native()
+                        ->placeholder(__('No tax')),
+                    TextInput::make('prep_minutes')->label(__('Preparation minutes'))->integer()->minValue(0),
+                    Toggle::make('is_active')->label(__('On sale'))->default(true),
+                    Toggle::make('is_featured')->label(__('Featured')),
+                ]),
+                Tab::make(__('Sizes and options'))->schema([
+                    Repeater::make('variations')->label(__('Sizes'))->relationship('variations')->orderColumn('sort')->columns(3)->defaultItems(0)
+                        ->mutateRelationshipDataBeforeFillUsing(fn (array $data): array => [...$data, 'name' => is_array($data['name'] ?? null) ? $data['name'] : json_decode((string) ($data['name'] ?? '{}'), true)])
+                        ->schema([
+                            Translatable::fields('name', 'Size'),
+                            Money::field('price_minor', 'Price')->required(),
+                            Toggle::make('is_default')->label(__('Default')),
+                            Toggle::make('is_active')->label(__('Available'))->default(true),
+                        ]),
+                    CheckboxList::make('addonGroups')->label(__('Option groups'))->relationship('addonGroups', 'name')->columns(2),
+                ]),
+                Tab::make(__('Branches'))->schema([
+                    CheckboxList::make('branches')->label(__('Sold only at'))->relationship('branches', 'name')
+                        ->helperText(__('None ticked means every branch.')),
+                ]),
+            ]),
+        ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->reorderable('sort')
+            ->defaultSort('sort')
+            ->modifyQueryUsing(fn ($query) => $query->with(['menuCategory', 'tax', 'media']))
+            ->columns([
+                SpatieMediaLibraryImageColumn::make('photo')->label(__('Photo'))->collection('photo')->circular(),
+                TextColumn::make('name')->label(__('Name'))->searchable(query: fn ($query, string $search) => $query->where('search_name', 'like', '%'.mb_strtolower($search).'%')),
+                TextColumn::make('menuCategory.name')->label(__('Category'))->badge()->color('gray'),
+                Money::column('price_minor', 'Price'),
+                TextColumn::make('tax.name')->label(__('Tax'))->placeholder('—'),
+                IconColumn::make('sold_out')->label(__('Sold out'))->boolean()
+                    ->state(fn (MenuItem $r): bool => $r->sold_out_until !== null && $r->sold_out_until->isFuture()),
+                ToggleColumn::make('is_active')->label(__('On sale'))->disabled(fn (): bool => ! static::allowed('update')),
+            ])
+            ->filters([
+                SelectFilter::make('menu_category_id')->label(__('Category'))->relationship('menuCategory', 'name'),
+                TernaryFilter::make('is_active')->label(__('On sale')),
+                TrashedFilter::make(),
+            ])
+            ->recordActions([
+                Action::make('soldOut')
+                    ->label(fn (MenuItem $r): string => $r->sold_out_until?->isFuture() ? __('Back on sale') : __('Sold out today'))
+                    ->icon('lucide-ban')->color('warning')
+                    ->visible(fn (): bool => static::allowed('soldout'))
+                    ->action(function (MenuItem $r): void {
+                        $r->forceFill(['sold_out_until' => $r->sold_out_until?->isFuture() ? null : static::endOfBusinessDay()])->save();
+                        activity('menus')->causedBy(auth()->user())->performedOn($r)->event('product.sold_out')->withProperties(['until' => $r->sold_out_until?->toIso8601String()])->log('Sold out changed');
+                        Notification::make()->success()->title(__('Saved'))->send();
+                    }),
+                EditAction::make()->slideOver()->mutateRecordDataUsing(fn (array $data, MenuItem $record): array => Translatable::fill($data, $record, ['name', 'description']))
+                    ->mutateDataUsing(fn (array $data): array => Translatable::clean($data, ['name', 'description'])),
+                DeleteAction::make(),
+                RestoreAction::make(),
+            ]);
+    }
+
+    public static function getPages(): array
+    {
+        return ['index' => ManageProducts::route('/')];
+    }
+}
