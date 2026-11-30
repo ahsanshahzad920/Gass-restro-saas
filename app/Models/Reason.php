@@ -14,7 +14,7 @@ use Spatie\Translatable\HasTranslations;
  * @property int $id
  * @property int $tenant_id
  * @property ReasonType $type
- * @property array<string, string> $label
+ * @property string $label
  * @property bool $is_active
  * @property int $sort
  */

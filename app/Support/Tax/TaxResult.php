@@ -6,7 +6,7 @@ namespace App\Support\Tax;
 
 final readonly class TaxResult
 {
-    /** @param array<string, TaxedLine> $lines */
+    /** @param array<array-key, TaxedLine> $lines */
     public function __construct(public array $lines) {}
 
     public function net(): int

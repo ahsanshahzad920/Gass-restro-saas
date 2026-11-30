@@ -53,7 +53,10 @@ function registryFrom(array $manifests): ModuleRegistry
 }
 
 it('orders modules so dependencies come first', function (): void {
-    expect(array_keys(app(ModuleRegistry::class)->all()))->toBe(['core', 'alpha', 'beta']);
+    $keys = array_keys(app(ModuleRegistry::class)->all());
+
+    expect(array_search('core', $keys, true))->toBeLessThan(array_search('alpha', $keys, true))
+        ->and(array_search('alpha', $keys, true))->toBeLessThan(array_search('beta', $keys, true));
 });
 
 it('refuses missing dependencies, loops and duplicate keys', function (array $manifests, string $message): void {

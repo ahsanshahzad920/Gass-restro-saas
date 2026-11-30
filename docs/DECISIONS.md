@@ -8,3 +8,7 @@ Small choices made while building, so nobody has to guess later. Newest last.
 - Products are sold at every branch unless some are ticked; the per-branch price override in branch_menu_item is not edited yet.
 - Sold out lasts until the main branch's business day ends.
 - Zones are the existing dining areas, now linked to a floor. A drag-and-drop floor plan editor is left for later; tables already store x/y.
+- Orders keep the Phase 1 rule total + discount = subtotal + tax_minor + fees + tip. With GST included, tax sits in tax_included_minor and tax_minor is 0; reports add both.
+- Order discounts are spread over the lines before tax, so GST is charged on what the guest actually pays.
+- An order has a lifetime number (unique per restaurant), a daily number per branch (#08, resets at the business day cutoff) and a reference (ORD-XXXXXXXXXX).
+- Card payments are recorded from the restaurant's own terminal (no card data touches Dine In). Online payment is recorded as 'online'; gateways come later behind the same TakePayment action.

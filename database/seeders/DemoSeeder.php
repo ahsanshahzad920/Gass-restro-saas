@@ -57,6 +57,8 @@ class DemoSeeder extends Seeder
         $this->allModules($baobab);
         $baobab->run(function (): void {
             Demo\CatalogDemo::run();
+            Demo\FloorsDemo::run();
+            Demo\OrdersDemo::run();
             // more demo data per module below
         });
 

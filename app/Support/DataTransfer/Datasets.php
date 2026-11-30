@@ -7,6 +7,8 @@ namespace App\Support\DataTransfer;
 use App\Models\Branch;
 use App\Models\Membership;
 use App\Models\MenuItem;
+use App\Models\Order;
+use App\Models\OrderPayment;
 use App\Models\Tax;
 use App\Support\Modules\ModuleException;
 use Illuminate\Database\Eloquent\Builder;
@@ -49,6 +51,29 @@ final class Datasets
                 'Price' => fn (MenuItem $p) => $p->price_minor / 100,
                 'Tax' => fn (MenuItem $p) => $p->tax?->name,
                 'On sale' => fn (MenuItem $p) => $p->is_active ? 'yes' : 'no',
+            ]),
+            self::make('orders', 'Orders', 'orders', fn () => Order::query()->with(['branch', 'customer'])->latest('placed_at'), [
+                'Reference' => fn (Order $o) => $o->reference,
+                'Number' => fn (Order $o) => $o->daily_number,
+                'Business day' => fn (Order $o) => $o->business_date,
+                'Branch' => fn (Order $o) => $o->branch?->name,
+                'Type' => fn (Order $o) => $o->type->value,
+                'Channel' => fn (Order $o) => $o->channel->value,
+                'Status' => fn (Order $o) => $o->status->value,
+                'Payment' => fn (Order $o) => $o->payment_status->value,
+                'Customer' => fn (Order $o) => $o->customer->name ?? $o->customer_name,
+                'Subtotal' => fn (Order $o) => $o->subtotal_minor / 100,
+                'Discount' => fn (Order $o) => $o->discount_minor / 100,
+                'Tax' => fn (Order $o) => $o->tax_minor / 100,
+                'Total' => fn (Order $o) => $o->total_minor / 100,
+                'Placed' => fn (Order $o) => $o->placed_at?->toDateTimeString(),
+            ]),
+            self::make('payments', 'Payments', 'payments', fn () => OrderPayment::query()->with('order')->latest('paid_at'), [
+                'Order' => fn (OrderPayment $p) => $p->order?->reference,
+                'Method' => fn (OrderPayment $p) => $p->method,
+                'Status' => fn (OrderPayment $p) => $p->status->value,
+                'Amount' => fn (OrderPayment $p) => $p->amount_minor / 100,
+                'Paid' => fn (OrderPayment $p) => $p->paid_at?->toDateTimeString(),
             ]),
         ];
 
