@@ -81,7 +81,7 @@ Every model in `app/Models` has exactly one owner. `platform` is the central app
 | payments | OrderPayment, OrderRefund, TenantGateway |
 | discounts | Coupon, CouponRedemption |
 | customers | Customer, CustomerAddress, CustomerPasswordResetToken, Review |
-| reservations | Reservation |
+| reservations | Reservation, WaitlistEntry |
 | inventory | Unit, Ingredient, StockLevel, StockMovement, RecipeLine, Supplier, Purchase, PurchaseLine, StockTransfer, StockTransferLine |
 | online-menu | DeliveryZone |
 | site | TenantSite, TenantPage, GalleryImage |

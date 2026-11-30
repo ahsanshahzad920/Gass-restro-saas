@@ -16,3 +16,4 @@ Small choices made while building, so nobody has to guess later. Newest last.
 - Online and table orders are paid at the counter for now; the POS picks them up under "Take payment".
 - Recipes and purchases use the ingredient's own unit. Units store conversions for reference; converting purchase units automatically is left for later.
 - Sales always deduct stock, even below zero; the negative-stock setting only blocks manual changes and transfers.
+- Waitlist "Table ready" only records the time until the SMS/WhatsApp drivers exist; staff call or wave the guest over.

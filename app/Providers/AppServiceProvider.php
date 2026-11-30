@@ -21,9 +21,11 @@ use App\Http\Middleware\ScopeSessionToHost;
 use App\Listeners\Inventory\DeductStockOnCompletion;
 use App\Listeners\RecordAuthEvents;
 use App\Models\PersonalAccessToken;
+use App\Models\Reservation;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Notifications\TenantDatabaseChannel;
+use App\Observers\ReservationObserver;
 use App\Observers\SubscriptionObserver;
 use App\Support\Branches\CurrentBranch;
 use App\Support\Dns\DnsResolver;
@@ -58,6 +60,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Event::subscribe(RecordAuthEvents::class);
+        Reservation::observe(ReservationObserver::class);
         Event::listen([OrderCompleted::class, OrderRefunded::class], DeductStockOnCompletion::class);
         Date::use(CarbonImmutable::class);
 
