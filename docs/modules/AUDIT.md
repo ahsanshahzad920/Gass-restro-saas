@@ -75,7 +75,7 @@ Every model in `app/Models` has exactly one owner. `platform` is the central app
 | catalog | MenuCategory, MenuItem, MenuItemVariation, Allergen, DietaryTag, MenuImport |
 | options | AddonGroup, Addon |
 | menus | MenuSchedule, Menu, MenuHour |
-| floors | DiningArea, DiningTable |
+| floors | DiningArea, DiningTable, Floor, TableMerge, TableBlock |
 | registers | PosSession |
 | orders | Order, OrderItem, OrderItemAddon, OrderStatusHistory, OrderTax, OrderCounter |
 | payments | OrderPayment, OrderRefund, TenantGateway |

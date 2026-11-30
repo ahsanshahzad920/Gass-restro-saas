@@ -27,9 +27,16 @@ class DiningArea extends Model
 
     protected $fillable = [
         'branch_id',
+        'floor_id',
         'name',
         'sort',
     ];
+
+    /** @return BelongsTo<Floor, $this> */
+    public function floor(): BelongsTo
+    {
+        return $this->belongsTo(Floor::class);
+    }
 
     /** @return BelongsTo<Branch, $this> */
     public function branch(): BelongsTo

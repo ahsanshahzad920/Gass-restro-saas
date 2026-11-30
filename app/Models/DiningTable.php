@@ -27,6 +27,9 @@ use Illuminate\Support\Str;
  * @property DiningTableStatus $status
  * @property string $qr_token
  * @property bool $is_active
+ * @property string $shape
+ * @property int $pos_x
+ * @property int $pos_y
  * @property int $sort
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
@@ -38,6 +41,9 @@ class DiningTable extends Model
     use BelongsToTenant, HasFactory, HasPublicUlid, SoftDeletes;
 
     protected $fillable = [
+        'shape',
+        'pos_x',
+        'pos_y',
         'branch_id',
         'dining_area_id',
         'name',

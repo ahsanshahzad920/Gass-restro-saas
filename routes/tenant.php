@@ -3,9 +3,13 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Site\CustomerAuthController;
+use App\Http\Controllers\Site\TableMenuController;
+use App\Livewire\Site\OnlineOrderPage;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'tenant.home')->name('home');
+Route::get('t/{token}', TableMenuController::class)->middleware('throttle:60,1')->name('table');
+Route::get('order', OnlineOrderPage::class)->name('order');
 
 Route::middleware('guest:customer')->group(function (): void {
     Route::get('login', [CustomerAuthController::class, 'showLogin'])->name('login');
