@@ -49,3 +49,83 @@ How each module works, in our own words. UI: **F** = Filament, **L** = our own L
 
 - Tenant 1: an original African restaurant in Australia (AUD, GST 10% inclusive, 2 branches).
 - Tenant 2: a second restaurant to prove isolation.
+
+## Discounts and vouchers
+
+One `discounts` table (the Phase 1 `coupons` table, renamed) with a `kind` column:
+
+- `automatic`: applied by its rules, with no code.
+- `voucher`: needs a code. Codes live in `voucher_codes`, so one voucher can have one code or thousands from bulk generation.
+
+`coupon_redemptions` becomes `discount_redemptions`. Existing coupons migrate as vouchers with one code each.
+
+## Model ownership
+
+Every model in `app/Models` has exactly one owner. `platform` is the central app, not a tenant module.
+
+| Owner | Models |
+|---|---|
+| platform | Tenant, Domain, Plan, PlanPrice, Subscription, SubscriptionPayment, Invoice, InvoiceItem, PlatformGateway, UsageCounter, WebhookEvent, Currency, Language, TranslationOverride, Setting, Template, Post, PostCategory, Tag, Page, Faq, LandingSection, Testimonial, NewsletterSubscriber, ContactMessage, EmailTemplate, Ticket, TicketMessage, PersonalAccessToken |
+| branches | Branch, OpeningHour, SpecialHour |
+| staff | User, Membership, StaffInvitation |
+| logs | Activity |
+| media | Media |
+| taxes | Tax |
+| catalog | MenuCategory, MenuItem, MenuItemVariation, Allergen, DietaryTag, MenuImport |
+| options | AddonGroup, Addon |
+| menus | MenuSchedule |
+| floors | DiningArea, DiningTable |
+| registers | PosSession |
+| orders | Order, OrderItem, OrderItemAddon, OrderStatusHistory, OrderTax |
+| payments | OrderPayment, OrderRefund, TenantGateway |
+| discounts | Coupon, CouponRedemption |
+| customers | Customer, CustomerAddress, CustomerPasswordResetToken, Review |
+| online-menu | DeliveryZone |
+| site | TenantSite, TenantPage, GalleryImage |
+
+A test fails when a model is missing from this map.
+
+## Data is never deleted by switching off
+
+Disabling a module or moving to a smaller plan only hides it. Its rows, files and settings stay, and everything comes back when it is enabled again. Only the owner's explicit "delete restaurant" removes data.
+
+## POS PIN lock
+
+After 5 wrong tries a PIN is locked for 5 minutes. An Owner or Manager can unlock it at once, and every unlock is written to the activity log with who did it.
+
+## Milestones
+
+| Order | Content |
+|---|---|
+| M0 | Module infrastructure |
+| W1–W3 | Foundation, catalog, floors and registers |
+| W4 | Orders, payments, POS, KDS, customer display, printing, real-time, POS offline mode, Australian receipts |
+| **Client go-live** | QR table ordering (from W7) and Uber Eats intake on the test double |
+| W5 | Inventory |
+| W6 | Customers, discounts, vouchers, loyalty, gift cards |
+| W7 | Reservations, waitlist, Uber Eats menu and status sync |
+| W8 | Dashboard widgets and reports |
+
+## POS offline mode (W4)
+
+- The POS keeps the catalog, taxes and open orders in IndexedDB.
+- Offline orders get a client UUID and a temporary number such as `OFF-<register>-<n>`. On sync the server assigns the real daily number under its row lock. The UUID is the idempotency key, so a retry never creates a second order or number.
+- Cash and the external card terminal work offline. Online gateways and gift cards need a connection.
+- Price or tax changes made while a register was offline do not change its queued orders. The server keeps the offline totals and flags any difference.
+
+## Australian receipts (W4)
+
+- The heading "Tax Invoice", the business ABN, and the GST amount included in the total.
+- For sales of A$1,000 or more, the buyer's name or ABN, as the ATO requires.
+- An optional card surcharge (percent per tender), shown as its own line and taxed.
+
+## Integrations
+
+| Need | Interface | Drivers |
+|---|---|---|
+| Printing | `PrintDriver` | Pull agent (Node, Windows service, outbound only), Star CloudPRNT, Epson Server Direct Print |
+| SMS | `SmsDriver` | Twilio |
+| WhatsApp | `WhatsAppDriver` | WhatsApp Cloud API |
+| Push | `PushDriver` | FCM |
+| Card payments | `PaymentTerminal` | External card terminal (recorded only), then Stripe Terminal, Square later |
+| Delivery apps | `AggregatorInterface` | Test double now, Uber Eats when credentials arrive |

@@ -126,3 +126,21 @@ erDiagram
 ```
 
 Existing tables reused: `menu_items` (product), `menu_categories`, `addon_groups`/`addons` (become option groups/options), `coupons` (become discounts), `dining_areas` (zones), `dining_tables`, `pos_sessions`, `orders`, `order_*`, `reservations`, `taxes`, `customers`.
+
+## M0 scope
+
+M0 builds what every module needs from day one: manifests, the registry, plan entitlements and toggles, module middleware, permission sync, roles, branch access, the POS PIN, typed settings, reason codes, order numbering and the tax engine.
+
+Each remaining shared service is built once, in the wave that first uses it, so it is designed against a real consumer:
+
+| Service | Wave |
+|---|---|
+| Activity and auth logs, media limits, export and import | W1 |
+| Notification hub | W1 (mail, in-app); W7 for SMS and WhatsApp |
+| Printing, Reverb, payment terminals | W4 |
+| Widget and report frameworks | W8 (the dashboard tile from Phase 3 stays until then) |
+| Backup and tenant data export | W1 |
+
+## Roles
+
+Default roles have no team (`tenant_id` null), so every restaurant shares them and none can edit them. An Owner customises access by copying a default role into a role for that restaurant.
