@@ -29,6 +29,7 @@ use Laravel\Sanctum\Http\Middleware\CheckAbilities;
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         commands: __DIR__.'/../routes/console.php',
+        channels: __DIR__.'/../routes/channels.php',
         health: '/up',
         then: function (): void {
             $central = (string) config('dinein.central_domain');

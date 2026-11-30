@@ -12,3 +12,5 @@ Small choices made while building, so nobody has to guess later. Newest last.
 - Order discounts are spread over the lines before tax, so GST is charged on what the guest actually pays.
 - An order has a lifetime number (unique per restaurant), a daily number per branch (#08, resets at the business day cutoff) and a reference (ORD-XXXXXXXXXX).
 - Card payments are recorded from the restaurant's own terminal (no card data touches Dine In). Online payment is recorded as 'online'; gateways come later behind the same TakePayment action.
+- Live updates poll every 5 s on the KDS and every 15 s on the orders list. Events also broadcast on private channels (routes/channels.php), so installing Reverb later only needs Echo on the page.
+- Online and table orders are paid at the counter for now; the POS picks them up under "Take payment".

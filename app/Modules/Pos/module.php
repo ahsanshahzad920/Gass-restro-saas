@@ -1,0 +1,39 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'key' => 'pos',
+    'label' => 'Point of Sale',
+    'group' => 'POS',
+    'requires' => ['orders'],
+    'permissions' => [
+        'registers' => 'crud',
+        'register.open',
+        'register.close',
+        'cash.move',
+        'pos.discount.override',
+        'kds.use',
+        'kds.bump',
+    ],
+    'labels' => ['registers' => 'registers'],
+    'descriptions' => [
+        'register.open' => 'Open a register with a float',
+        'register.close' => 'Close a register with a cash count',
+        'cash.move' => 'Put cash in or take it out of a drawer',
+        'pos.discount.override' => 'Give a manual discount at the till',
+        'kds.use' => 'Use the kitchen screen',
+        'kds.bump' => 'Mark kitchen items and orders ready',
+    ],
+    'settings' => [
+        'kds.delay_minutes' => ['type' => 'int', 'default' => 15, 'min' => 1, 'max' => 120, 'scope' => 'branch', 'label' => 'Kitchen ticket is late after (minutes)'],
+        'kds.sound' => ['type' => 'bool', 'default' => true, 'scope' => 'branch', 'label' => 'Kitchen screen plays a sound for new orders'],
+        'pos.require_pin' => ['type' => 'bool', 'default' => true, 'scope' => 'branch', 'label' => 'Staff sign in to the POS with their PIN'],
+    ],
+    'grants' => [
+        'manager' => '*',
+        'cashier' => ['registers.viewAny', 'register.open', 'register.close', 'cash.move'],
+        'waiter' => ['registers.viewAny'],
+        'kitchen' => ['kds.use', 'kds.bump'],
+    ],
+];

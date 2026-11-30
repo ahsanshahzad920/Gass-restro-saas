@@ -4,22 +4,57 @@ declare(strict_types=1);
 
 namespace App\Livewire\Site;
 
+use App\Actions\Orders\PlaceOrder;
+use App\Enums\DiningTableStatus;
+use App\Enums\OrderChannel;
+use App\Enums\OrderType;
 use App\Models\Branch;
 use App\Models\DiningTable;
+use App\Models\Membership;
 use App\Models\Menu;
+use App\Models\MenuCategory;
 use App\Models\MenuItem;
+use App\Models\Order;
+use App\Models\User;
+use App\Support\Notifications\NotificationHub;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
-/** The online menu. From a table QR code it knows the table and its branch. */
+/**
+ * The online menu and ordering. From a table QR code it knows the table: the order goes straight
+ * to the kitchen screen and is paid at the counter. Without a table it is a pickup order.
+ */
 #[Layout('components.layouts.site')]
 class OnlineOrderPage extends Component
 {
     #[Url]
     public ?string $table = null;
+
+    /** @var list<array{item: int, name: string, variation: ?int, addons: array<int, int>, quantity: int, unit: int}> */
+    public array $cart = [];
+
+    public ?int $editingItem = null;
+
+    public ?int $editingVariation = null;
+
+    /** @var array<int, bool> */
+    public array $editingAddons = [];
+
+    public string $name = '';
+
+    public string $phone = '';
+
+    public string $notes = '';
+
+    public string $code = '';
+
+    public ?string $placed = null;
 
     public function diningTable(): ?DiningTable
     {
@@ -31,21 +66,130 @@ class OnlineOrderPage extends Component
         return $this->diningTable()->branch ?? Branch::query()->where('is_default', true)->firstOrFail();
     }
 
-    /** @return Collection<int, array<string, mixed>> */
-    public function sections(): Collection
+    /** @return Collection<int, MenuCategory> */
+    public function categories(): Collection
+    {
+        return Menu::openAt($this->branch(), 'online')->flatMap(fn (Menu $m) => $m->categories)->unique('id')->where('is_active', true)->values();
+    }
+
+    /** @return Collection<int|string, \Illuminate\Database\Eloquent\Collection<int, MenuItem>> */
+    public function items(): Collection
     {
         $branch = $this->branch();
-        $categories = Menu::openAt($branch, 'online')->flatMap(fn (Menu $m) => $m->categories)->unique('id')->where('is_active', true);
-        $items = MenuItem::query()->with(['media', 'addonGroups.addons', 'variations'])
-            ->whereIn('menu_category_id', $categories->pluck('id'))->where('is_active', true)
-            ->where(fn ($q) => $q->doesntHave('branches')->orWhereHas('branches', fn ($b) => $b->whereKey($branch->id)))
-            ->orderBy('sort')->get()->groupBy('menu_category_id');
 
-        return $categories->map(fn ($c) => ['category' => $c, 'items' => $items->get($c->id, collect())])->filter(fn ($s) => $s['items']->isNotEmpty())->values();
+        return MenuItem::query()->with(['addonGroups.addons', 'variations', 'branches'])
+            ->whereIn('menu_category_id', $this->categories()->pluck('id'))->where('is_active', true)->orderBy('sort')->get()
+            ->filter(fn (MenuItem $i) => $i->branches->isEmpty() || $i->branches->contains('id', $branch->id))
+            ->groupBy('menu_category_id')->toBase();
+    }
+
+    public function add(int $itemId): void
+    {
+        $item = MenuItem::query()->with(['addonGroups', 'variations'])->whereIn('menu_category_id', $this->categories()->pluck('id'))->findOrFail($itemId);
+
+        if ($item->addonGroups->isNotEmpty() || $item->variations->where('is_active', true)->isNotEmpty()) {
+            $this->editingItem = $item->id;
+            $this->editingVariation = $item->variations->firstWhere('is_default', true)?->id;
+            $this->editingAddons = [];
+
+            return;
+        }
+
+        $this->push($item, null, []);
+    }
+
+    public function editing(): ?MenuItem
+    {
+        return $this->editingItem === null ? null : MenuItem::query()->with(['addonGroups.addons', 'variations'])->find($this->editingItem);
+    }
+
+    public function confirmItem(): void
+    {
+        $item = $this->editing() ?? abort(404);
+        $addons = array_map(fn () => 1, array_filter($this->editingAddons));
+
+        foreach ($item->addonGroups as $group) {
+            $count = count(array_intersect_key($addons, array_flip($group->addons->modelKeys())));
+            if ($count < $group->min_select || $count > $group->max_select) {
+                throw ValidationException::withMessages(['editingAddons' => __('Choose :min to :max for :group.', ['min' => $group->min_select, 'max' => $group->max_select, 'group' => $group->name])]);
+            }
+        }
+
+        $this->push($item, $this->editingVariation, $addons);
+        $this->editingItem = null;
+    }
+
+    /** @param array<int, int> $addons */
+    private function push(MenuItem $item, ?int $variation, array $addons): void
+    {
+        $unit = $variation ? (int) $item->variations->firstWhere('id', $variation)?->price_minor : $item->price_minor;
+        $unit += (int) $item->addonGroups->flatMap->addons->whereIn('id', array_keys($addons))->sum('price_minor');
+        $this->cart[] = ['item' => $item->id, 'name' => $item->name, 'variation' => $variation, 'addons' => $addons, 'quantity' => 1, 'unit' => $unit];
+    }
+
+    public function remove(int $index): void
+    {
+        unset($this->cart[$index]);
+        $this->cart = array_values($this->cart);
+    }
+
+    public function total(): int
+    {
+        return array_sum(array_map(fn ($l) => $l['unit'] * $l['quantity'], $this->cart));
+    }
+
+    /**
+     * Hook for vouchers and discounts (Customers & Growth).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function discounts(): array
+    {
+        return [];
+    }
+
+    public function place(): void
+    {
+        $table = $this->diningTable();
+        $this->validate(['name' => [$table ? 'nullable' : 'required', 'string', 'max:80'], 'phone' => ['nullable', 'string', 'max:32'], 'notes' => ['nullable', 'string', 'max:200']]);
+
+        $key = 'online-order:'.tenant()?->getTenantKey().':'.request()->ip();
+        if (RateLimiter::tooManyAttempts($key, 6)) {
+            throw ValidationException::withMessages(['cart' => __('Too many orders from this device. Please ask a member of staff.')]);
+        }
+        RateLimiter::hit($key, 600);
+
+        $order = app(PlaceOrder::class)->handle($this->branch(), $table ? OrderType::DineIn : OrderType::Pickup, $table ? OrderChannel::TableQr : OrderChannel::Website,
+            array_map(fn ($l) => ['menu_item_id' => $l['item'], 'variation_id' => $l['variation'], 'quantity' => $l['quantity'], 'addons' => $l['addons']], $this->cart),
+            [
+                'table_id' => $table?->id, 'customer_name' => $this->name ?: null, 'customer_phone' => $this->phone ?: null, 'notes' => $this->notes ?: null,
+                'discounts' => $this->discounts(), 'idempotency_key' => 'web-'.Str::uuid()->toString(),
+            ]);
+
+        if ($table !== null) {
+            $table->forceFill(['status' => DiningTableStatus::Occupied])->save();
+        }
+
+        $this->notifyStaff($order);
+        $this->placed = $order->reference;
+        $this->cart = [];
+    }
+
+    private function notifyStaff(Order $order): void
+    {
+        $users = User::query()->whereIn('id', Membership::query()->where('status', 'active')->select('user_id'))->get()
+            ->filter(fn ($u) => $u->can('orders.viewAny'));
+        app(NotificationHub::class)->send($users, 'orders.new_online', __('New order #:n', ['n' => $order->daily_number]),
+            $order->table_name ? __('Table :name ordered online.', ['name' => $order->table_name]) : __(':name ordered for pickup.', ['name' => $order->customer_name]));
+    }
+
+    public function placedOrder(): ?Order
+    {
+        return $this->placed === null ? null : Order::query()->where('reference', $this->placed)->first();
     }
 
     public function render(): View
     {
-        return view('livewire.site.online-order-page', ['sections' => $this->sections(), 'diningTable' => $this->diningTable()]);
+        return view('livewire.site.online-order-page', ['diningTable' => $this->diningTable(), 'categories' => $this->categories(), 'items' => $this->items()]);
     }
 }

@@ -59,6 +59,7 @@ class DemoSeeder extends Seeder
             Demo\CatalogDemo::run();
             Demo\FloorsDemo::run();
             Demo\OrdersDemo::run();
+            Demo\PosDemo::run();
             // more demo data per module below
         });
 
