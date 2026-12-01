@@ -24,3 +24,9 @@ Small choices made while building, so nobody has to guess later. Newest last.
 - Report CSVs download straight away (they are small); table exports still run queued.
 - Restaurant "database backups" are the owner's full data export (zip of every table, secrets left out). Raw database dumps are platform-only and never downloadable by a restaurant, because one database holds every restaurant.
 - The library stores uploads on the restaurant's site record (collection "library"), so they count towards the same storage limit.
+- POS redesign: the till is a full-screen page (Filament base layout, no sidebar). Layout and flow follow the brief; colours, fonts and icons are ours (tokens, Lucide).
+- Order type tabs are Dine in, Takeaway and Delivery: the order model has three types, so a separate Pick-up tab would duplicate Takeaway.
+- Held orders are parked in the session of that device, not in the database; they show under Orders until resumed.
+- An open order loaded from Tables or Orders is shown read-only with Pay and Cancel; adding dishes to an order already sent is left for later.
+- Split payment is by amount (pay part, then the rest with any method). Split by item, Assign waiter and the customer-facing second screen are not built yet, so their buttons are hidden.
+- Receipts print from the browser (Tax invoice, ABN, GST included) after full payment; ESC/POS printers come with the printing work.
