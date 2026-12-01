@@ -12,6 +12,7 @@
     <div class="hx-container hx-about">
         @include('website.partials.img', ['src' => $aboutImage, 'alt' => __('Inside :name', ['name' => tenant()->name]), 'class' => 'hx-torn-right hx-about-img', 'w' => 640, 'h' => 820])
         <div>
+            <p class="hx-kicker">{{ __('Our story') }}</p>
             <h2 id="about-title" class="hx-h2">{{ $website->setting('about_title', $site) ?? __('Discover the Real Taste of the Desi Kitchen') }}</h2>
             <p class="mt-5 text-lg">{{ $website->setting('about_text', $site) ?? ($site->about ? \Illuminate\Support\Str::limit((string) $site->about, 320) : __('Every dish starts with spices we toast and grind ourselves, meat from trusted halal butchers and recipes handed down for generations.')) }}</p>
             <ul class="hx-about-cards">

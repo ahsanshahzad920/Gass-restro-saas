@@ -9,6 +9,7 @@
         'addUrl' => route('tenant.site.cart.add'),
         'addonUrl' => url('site/cart/__LINE__/addon'),
         'concierge' => url('api/v1/concierge'),
+        'qty' => (object) $cart->quantities(),
     ];
     $under = str_replace(['.00', ',00'], '', $money->format(1500));
     $chips = [__('Spicy'), __('Vegetarian'), __('Under :amount', ['amount' => $under]), __('For 2 people'), __('Surprise me')];

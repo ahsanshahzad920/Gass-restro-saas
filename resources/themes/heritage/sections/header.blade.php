@@ -38,8 +38,9 @@
         <div class="flex items-center gap-2">
             <a href="{{ route('tenant.site.menu') }}" class="hx-icon-btn relative" data-cart-target aria-label="{{ __('Cart') }}"><x-ui.icon name="shopping-bag" class="size-5" /><span class="hx-badge" data-cart-count>{{ $cart->count() }}</span></a>
             <a href="{{ auth('customer')->check() ? route('tenant.account') : route('tenant.login') }}" class="hx-icon-btn hidden sm:grid" aria-label="{{ __('Notifications') }}"><x-ui.icon name="bell" class="size-5" /></a>
+            <div class="hx-head-mode hidden lg:block">@include('website.partials.order-mode')</div>
             @include('website.partials.open-badge', ['class' => 'hidden 2xl:inline-flex'])
-            @if (\App\Filament\Restaurant\RestaurantResource::moduleOn('reservations'))<a href="{{ route('tenant.site.reservations') }}" class="hx-pill hidden md:inline-flex">{{ __('Reservation') }}</a>@endif
+            @if (\App\Filament\Restaurant\RestaurantResource::moduleOn('reservations'))<a href="{{ route('tenant.site.reservations') }}" class="hx-pill hidden 2xl:inline-flex">{{ __('Reservation') }}</a>@endif
             <button type="button" class="hx-icon-btn xl:hidden" @click="open = true" :aria-expanded="open.toString()" aria-controls="hx-drawer" aria-label="{{ __('Open menu') }}"><x-ui.icon name="menu" class="size-6" /></button>
         </div>
     </div>

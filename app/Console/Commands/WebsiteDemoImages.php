@@ -8,6 +8,7 @@ use App\Models\GalleryImage;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\SiteBlock;
+use App\Models\SitePost;
 use App\Models\Tenant;
 use App\Models\TenantSite;
 use App\Support\Website\ThemeRegistry;
@@ -20,29 +21,51 @@ use Throwable;
 
 /**
  * Demo photos for a theme's demo restaurant, saved through the media library (WebP conversions).
- * Each dish is searched by its own name on Unsplash (UNSPLASH_ACCESS_KEY) or Pexels (PEXELS_API_KEY),
- * both free licences that allow commercial use. Downloads are cached in storage/app/demo-images with
- * their credit, so running again costs no API calls. Credits go to docs/IMAGE_CREDITS.md.
- * Without a key, or when a search finds nothing, clean placeholders are drawn in the theme colours.
+ * Every dish, category, about card, blog post and the set-meal band gets its own search (explicit
+ * queries where the dish name alone finds the wrong food). One restaurant never shows the same
+ * photo twice (deduped by source id), and results about alcohol or pork are skipped. Downloads are
+ * cached with their credit; --fresh downloads again. Credits go to docs/IMAGE_CREDITS.md.
+ * Without UNSPLASH_ACCESS_KEY / PEXELS_API_KEY, or when the API limit is hit, placeholders are drawn.
  */
 class WebsiteDemoImages extends Command
 {
-    protected $signature = 'website:demo-images {theme : heritage, dessert or fastfood} {--restaurant= : Restaurant slug (default: the theme demo)}';
+    protected $signature = 'website:demo-images {theme : heritage, dessert or fastfood} {--restaurant= : Restaurant slug (default: the theme demo)} {--fresh : Download every photo again}';
 
     protected $description = 'Put free-licence demo photos (or drawn placeholders) on a theme demo restaurant';
 
-    /** @var array<string, array{restaurant: string, hint: string, subjects: list<string>}> */
+    private const array BANNED = ['alcohol', 'wine', 'beer', 'whisky', 'whiskey', 'cocktail', 'bar', 'pub', 'pork', 'bacon', 'ham', 'liquor', 'vodka', 'champagne'];
+
+    /** @var array<string, array{restaurant: string, hint: string, items: array<string, string>, categories: array<string, string>, about: list<string>, blog: list<string>, band: string|null}> */
     private const array THEMES = [
-        'heritage' => ['restaurant' => 'saffron-house', 'hint' => 'top view', 'subjects' => ['chicken biryani', 'indian curry', 'naan bread', 'kebab grill', 'masala chai', 'indian thali']],
-        'dessert' => ['restaurant' => 'sweet-swirl', 'hint' => 'dessert', 'subjects' => ['ice cream cone', 'waffles dessert', 'cake slice', 'milkshake', 'cookies', 'donuts']],
-        'fastfood' => ['restaurant' => 'stackd-burgers', 'hint' => 'food', 'subjects' => ['smash burger', 'pizza slice', 'french fries', 'wrap sandwich', 'fried chicken', 'soft drink']],
+        'heritage' => [
+            'restaurant' => 'saffron-house', 'hint' => 'top view',
+            'items' => [
+                'Chicken Dum Biryani' => 'chicken biryani bowl', 'Butter Chicken' => 'butter chicken curry bowl', 'Lamb Nihari' => 'nihari curry',
+                'Jollof Rice' => 'jollof rice plate', 'Suya Skewers' => 'suya beef skewers', 'Tandoori Lamb Chops' => 'tandoori lamb chops',
+                'Chana Masala' => 'chickpea curry bowl', 'Garlic Naan' => 'garlic naan bread indian', 'Cucumber Raita' => 'raita bowl', 'Mango Lassi' => 'mango lassi glass',
+                'Masala Chai' => 'masala chai tea glass', 'Vegetable Biryani' => 'vegetable biryani', 'Biryani Feast' => 'indian thali biryani',
+                'Nihari Night' => 'curry with naan dinner', 'Grill Platter for Two' => 'mixed grill platter kebab',
+            ],
+            'categories' => ['Biryani' => 'biryani', 'Curry' => 'chicken curry bowl', 'Grill' => 'tandoori chicken', 'Breads' => 'naan bread basket', 'Sides' => 'raita salad bowl', 'Drinks' => 'mango lassi', 'Set Meals' => 'indian thali'],
+            'about' => ['food delivery bag', 'indian spices market', 'restaurant table setting'],
+            'blog' => ['biryani pot', 'indian spices', 'catering buffet'],
+            'band' => 'indian food table top view dark',
+        ],
+        'dessert' => ['restaurant' => 'sweet-swirl', 'hint' => 'dessert', 'items' => [], 'categories' => [], 'about' => [], 'blog' => [], 'band' => null],
+        'fastfood' => ['restaurant' => 'stackd-burgers', 'hint' => 'food', 'items' => [], 'categories' => [], 'about' => [], 'blog' => [], 'band' => null],
     ];
 
-    /** @var array<string, array{subject: string, source: string, author: string, licence: string}> */
+    /** @var array<string, array<string, string>> */
     private array $credits = [];
+
+    /** @var array<string, true> source ids already used for this restaurant */
+    private array $used = [];
 
     /** @var array<string, string> */
     private array $colours = [];
+
+    /** @var list<array{0: string, 1: string, 2: string}> */
+    private array $table = [];
 
     public function handle(ThemeRegistry $themes): int
     {
@@ -59,23 +82,44 @@ class WebsiteDemoImages extends Command
         @mkdir(storage_path('app/demo-images'), 0775, true);
 
         $tenant->run(function () use ($config): void {
-            $items = MenuItem::query()->orderBy('menu_category_id')->orderBy('sort')->get();
             $attach = fn (HasMedia $model, string $file, string $collection) => $model->addMedia($file)->preservingOriginal()->toMediaCollection($collection);
+            $photo = fn (string $label, string $query, int $i, bool $portrait = false): string => $this->photo($label, $query) ?? $this->placeholder($label, $i, $portrait);
 
+            $items = MenuItem::query()->orderBy('menu_category_id')->orderBy('sort')->get();
             $photos = [];
             foreach ($items as $i => $item) {
-                $photos[$item->id] = $this->photo($item->getTranslation('name', 'en').' '.$config['hint'], $i) ?? $this->photo($config['subjects'][$i % count($config['subjects'])], $i) ?? $this->placeholder($item->getTranslation('name', 'en'), $i);
+                $name = $item->getTranslation('name', 'en');
+                $photos[$item->id] = $photo($name, $config['items'][$name] ?? $name.' '.$config['hint'], $i);
                 $attach($item, $photos[$item->id], 'photo');
             }
-            $all = array_values($photos) ?: [$this->placeholder('plate', 0)];
             foreach (MenuCategory::query()->orderBy('sort')->get() as $i => $category) {
-                $first = $items->firstWhere('menu_category_id', $category->id);
-                $attach($category, $first ? $photos[$first->id] : $all[$i % count($all)], 'image');
+                $name = $category->getTranslation('name', 'en');
+                $attach($category, $photo('Category: '.$name, $config['categories'][$name] ?? $name.' '.$config['hint'], 50 + $i), 'image');
             }
+
+            $site = TenantSite::query()->firstOrCreate([]);
+            if ($config['about'] !== []) {
+                $site->clearMediaCollection('about_cards');
+                foreach ($config['about'] as $i => $query) {
+                    $attach($site, $photo('About card '.($i + 1), $query, 70 + $i), 'about_cards');
+                }
+                $attach($site, $photo('About photo', 'indian restaurant interior', 75), 'about_image');
+            }
+            if ($config['band'] !== null) {
+                $attach($site, $photo('Set-meal band', $config['band'], 76), 'flex_bg');
+            }
+            foreach (SitePost::query()->published()->get() as $i => $post) {
+                if (isset($config['blog'][$i])) {
+                    $attach($post, $photo('Blog: '.$post->getTranslation('title', 'en'), $config['blog'][$i], 80 + $i), 'cover');
+                }
+            }
+
+            // Hero, banners, gallery and team may reuse dish photos (they are not dish or category tiles).
+            $all = array_values($photos) ?: [$this->placeholder('plate', 0)];
             foreach (SiteBlock::query()->whereIn('type', ['hero', 'promo'])->orderBy('sort')->get() as $i => $block) {
                 $attach($block, $all[$i % count($all)], 'image');
             }
-            $chef = $this->photo('chef portrait kitchen', 99) ?? $this->placeholder('team', 0, portrait: true);
+            $chef = $photo('Team', 'chef portrait kitchen', 99, true);
             foreach (SiteBlock::query()->where('type', 'team')->get() as $block) {
                 $attach($block, $chef, 'image');
             }
@@ -84,65 +128,92 @@ class WebsiteDemoImages extends Command
             }
             $featured = $items->firstWhere('is_featured', true) ?? $items->first();
             if ($featured !== null) {
-                $attach(TenantSite::query()->firstOrCreate([]), $photos[$featured->id], 'hero');
+                $attach($site, $photos[$featured->id], 'hero');
             }
             Website::bump();
         });
 
         $this->writeCredits($theme->key);
-        $drawn = count(array_filter($this->credits, fn ($c) => $c['source'] === 'placeholder'));
-        $this->info(count($this->credits).' images for '.$tenant->name.($drawn > 0 ? " ({$drawn} drawn placeholders)" : ' (all free-licence photos)').'.');
+        $this->table(['Used for', 'Source id', 'Description'], $this->table);
+        $drawn = count(array_filter($this->table, fn ($r) => $r[1] === 'placeholder'));
+        $this->info(count($this->table).' images for '.$tenant->name.($drawn > 0 ? " ({$drawn} drawn placeholders: API limit or no result; run again later)" : ' (all free-licence photos)').'.');
 
         return self::SUCCESS;
     }
 
-    /** A cached photo for the subject or a fresh download; null when neither is possible. */
-    private function photo(string $subject, int $i): ?string
+    /** A cached or freshly downloaded photo not used before for this restaurant; null when none. */
+    private function photo(string $label, string $query): ?string
     {
-        $file = storage_path('app/demo-images/'.Str::slug($subject).'.jpg');
+        $file = storage_path('app/demo-images/'.Str::slug($query).'.jpg');
         $meta = $file.'.json';
+        if ($this->option('fresh') && ! isset($this->credits['fresh:'.$query])) {
+            @unlink($file);
+            @unlink($meta);
+            $this->credits['fresh:'.$query] = [];
+        }
         if (is_file($file) && is_file($meta)) {
-            $this->credits[$subject] = (array) json_decode((string) file_get_contents($meta), true) + ['subject' => $subject];
-
-            return $file;
+            $credit = (array) json_decode((string) file_get_contents($meta), true);
+            if (isset($credit['id']) && ! isset($this->used[$credit['id']])) {
+                return $this->remember($label, $credit, $file);
+            }
         }
 
-        $credit = $this->download($subject, $file);
-        if ($credit !== null) {
-            file_put_contents($meta, (string) json_encode($credit));
-            $this->credits[$subject] = $credit;
-
-            return $file;
+        $credit = $this->download($query, $file);
+        if ($credit === null) {
+            return null;
         }
+        file_put_contents($meta, (string) json_encode($credit));
 
-        return null;
+        return $this->remember($label, $credit, $file);
     }
 
-    /** @return array{subject: string, source: string, author: string, licence: string}|null */
-    private function download(string $subject, string $file): ?array
+    /** @param array<string, string> $credit */
+    private function remember(string $label, array $credit, string $file): string
     {
+        $this->used[$credit['id']] = true;
+        $this->credits[$label] = ['subject' => $label] + $credit;
+        $this->table[] = [$label, $credit['id'], Str::limit($credit['about'] ?? '', 60)];
+
+        return $file;
+    }
+
+    /** @return array<string, string>|null */
+    private function download(string $query, string $file): ?array
+    {
+        $ok = function (string $id, string $text): bool {
+            $words = preg_split('/[^a-z]+/', mb_strtolower($text)) ?: [];
+
+            return ! isset($this->used[$id]) && array_intersect($words, self::BANNED) === [];
+        };
         try {
             if ($key = config('services.unsplash.key')) {
-                $hit = Http::timeout(20)->withHeaders(['Authorization' => 'Client-ID '.$key, 'Accept-Version' => 'v1'])
-                    ->get('https://api.unsplash.com/search/photos', ['query' => $subject, 'per_page' => 1, 'content_filter' => 'high'])->throw()->json('results.0');
-                if (is_array($hit)) {
+                $results = (array) Http::timeout(25)->withHeaders(['Authorization' => 'Client-ID '.$key, 'Accept-Version' => 'v1'])
+                    ->get('https://api.unsplash.com/search/photos', ['query' => $query, 'per_page' => 15, 'content_filter' => 'high'])->throw()->json('results');
+                foreach ($results as $hit) {
+                    $about = trim(($hit['alt_description'] ?? '').' '.($hit['description'] ?? '').' '.implode(' ', array_column((array) ($hit['tags'] ?? []), 'title')).' '.($hit['slug'] ?? ''));
+                    if (! $ok('unsplash:'.$hit['id'], $about)) {
+                        continue;
+                    }
                     // Unsplash asks API users to report each download.
                     Http::timeout(10)->withHeaders(['Authorization' => 'Client-ID '.$key])->get((string) $hit['links']['download_location']);
                     file_put_contents($file, Http::timeout(60)->get((string) $hit['urls']['regular'])->throw()->body());
 
-                    return ['subject' => $subject, 'source' => (string) $hit['links']['html'], 'author' => $hit['user']['name'].' ('.$hit['user']['links']['html'].')', 'licence' => 'Unsplash License, https://unsplash.com/license'];
+                    return ['id' => 'unsplash:'.$hit['id'], 'about' => (string) ($hit['alt_description'] ?? $query), 'source' => (string) $hit['links']['html'], 'author' => $hit['user']['name'].' ('.$hit['user']['links']['html'].')', 'licence' => 'Unsplash License, https://unsplash.com/license'];
                 }
             }
             if ($key = config('services.pexels.key')) {
-                $hit = Http::timeout(20)->withHeaders(['Authorization' => (string) $key])->get('https://api.pexels.com/v1/search', ['query' => $subject, 'per_page' => 1])->throw()->json('photos.0');
-                if (is_array($hit)) {
+                $results = (array) Http::timeout(25)->withHeaders(['Authorization' => (string) $key])->get('https://api.pexels.com/v1/search', ['query' => $query, 'per_page' => 15])->throw()->json('photos');
+                foreach ($results as $hit) {
+                    if (! $ok('pexels:'.$hit['id'], (string) ($hit['alt'] ?? ''))) {
+                        continue;
+                    }
                     file_put_contents($file, Http::timeout(60)->get((string) $hit['src']['large'])->throw()->body());
 
-                    return ['subject' => $subject, 'source' => (string) $hit['url'], 'author' => $hit['photographer'].' ('.$hit['photographer_url'].')', 'licence' => 'Pexels License, https://www.pexels.com/license/'];
+                    return ['id' => 'pexels:'.$hit['id'], 'about' => (string) ($hit['alt'] ?? $query), 'source' => (string) $hit['url'], 'author' => $hit['photographer'].' ('.$hit['photographer_url'].')', 'licence' => 'Pexels License, https://www.pexels.com/license/'];
                 }
             }
         } catch (Throwable $e) {
-            $this->warn("No photo for “{$subject}”: ".$e->getMessage());
+            $this->warn("No photo for “{$query}”: ".Str::limit($e->getMessage(), 120));
         }
 
         return null;
@@ -173,7 +244,8 @@ class WebsiteDemoImages extends Command
         }
         imagepng($img, $file);
         imagedestroy($img);
-        $this->credits[$subject] = ['subject' => $subject, 'source' => 'placeholder', 'author' => 'Drawn by website:demo-images', 'licence' => 'Project artwork, no third-party rights'];
+        $this->credits[$subject] = ['subject' => $subject, 'id' => 'placeholder', 'source' => 'placeholder', 'author' => 'Drawn by website:demo-images', 'licence' => 'Project artwork, no third-party rights'];
+        $this->table[] = [$subject, 'placeholder', 'drawn placeholder'];
 
         return $file;
     }
@@ -182,8 +254,9 @@ class WebsiteDemoImages extends Command
     {
         $file = base_path('docs/IMAGE_CREDITS.md');
         $doc = is_file($file) ? (string) file_get_contents($file) : "# Image credits\n\nDemo images for the website themes, made by `php artisan website:demo-images {theme}`. No images from other templates or demo sites are used.\n";
-        $rows = array_map(fn (array $c): string => '| '.$c['subject'].' | '.($c['source'] === 'placeholder' ? 'Drawn placeholder' : $c['source']).' | '.$c['author'].' | '.$c['licence'].' |', array_values($this->credits));
-        $section = "\n## ".ucfirst($theme)."\n\nGenerated ".now()->toDateString().".\n\n| Subject | Source | Author | Licence |\n|---|---|---|---|\n".implode("\n", $rows)."\n";
+        $credits = array_filter($this->credits, fn (array $c): bool => isset($c['source']));
+        $rows = array_map(fn (array $c): string => '| '.$c['subject'].' | '.($c['source'] === 'placeholder' ? 'Drawn placeholder' : $c['source']).' | '.$c['author'].' | '.$c['licence'].' |', array_values($credits));
+        $section = "\n## ".ucfirst($theme)."\n\nGenerated ".now()->toDateString().".\n\n| Used for | Source | Author | Licence |\n|---|---|---|---|\n".implode("\n", $rows)."\n";
         $doc = preg_replace('/\n## '.ucfirst($theme).'\n.*?(?=\n## |\z)/s', '', $doc) ?? $doc;
         file_put_contents($file, rtrim($doc)."\n".$section);
     }

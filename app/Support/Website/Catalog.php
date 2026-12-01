@@ -9,6 +9,7 @@ use App\Models\Branch;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\OnlineMenu;
+use App\Models\OrderItem;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 
@@ -36,7 +37,7 @@ final class Catalog
     /** @return Collection<int, MenuItem> */
     public function items(): Collection
     {
-        return $this->items ??= MenuItem::query()->with(['media', 'addonGroups.addons', 'variations', 'dietaryTags', 'allergens', 'menuCategory'])->withAvg(['reviews' => fn ($query) => $query->where('status', 'approved')], 'rating')
+        return $this->items ??= MenuItem::query()->with(['media', 'addonGroups.addons', 'variations', 'dietaryTags', 'allergens', 'menuCategory'])->withAvg(['reviews' => fn ($query) => $query->where('status', 'approved')], 'rating')->withCount(['reviews' => fn ($query) => $query->where('status', 'approved')])
             ->where('is_active', true)->whereHas('menuCategory', fn ($query) => $query->where('is_active', true))
             ->orderBy('sort')->orderBy('id')->limit(300)->get();
     }
@@ -171,11 +172,57 @@ final class Catalog
             'image' => $item->photoUrl(), 'glb' => $item->model_glb ? Storage::disk('public')->url($item->model_glb) : null,
             'tags' => array_column($this->tags($item), 'label'), 'note' => $item->contains_note,
             'sizes' => $item->variations->where('is_active', true)->map(fn ($v) => ['id' => $v->id, 'name' => $v->name, 'price' => (int) $v->price_minor])->values()->all(),
-            'groups' => $item->addonGroups->where('is_active', true)->map(fn ($g) => [
+            'groups' => $item->addonGroups->where('is_active', true)->reject(fn ($g) => SiteCart::isIncludes($g))->map(fn ($g) => [
                 'id' => $g->id, 'name' => $g->name, 'min' => (int) $g->min_select, 'max' => (int) $g->max_select,
                 'options' => $g->addons->where('is_active', true)->map(fn ($a) => ['id' => $a->id, 'name' => $a->name, 'price' => (int) $a->price_minor])->values()->all(),
             ])->values()->all(),
         ];
+    }
+
+    /** @var list<int>|null */
+    private ?array $bestsellers = null;
+
+    /**
+     * The 3 most-ordered dishes; when nothing has been ordered yet, the featured ones.
+     *
+     * @return list<int>
+     */
+    public function bestsellers(): array
+    {
+        return $this->bestsellers ??= ($top = OrderItem::query()->whereNotNull('menu_item_id')->selectRaw('menu_item_id, count(*) as n')
+            ->groupBy('menu_item_id')->orderByDesc('n')->limit(3)->pluck('menu_item_id')->map(intval(...))->all()) !== []
+            ? $top : $this->items()->where('is_featured', true)->take(3)->pluck('id')->map(intval(...))->values()->all();
+    }
+
+    /** The one badge a card shows: "-20%", "Bestseller", "New" or nothing. */
+    public function badge(MenuItem $item): ?string
+    {
+        if ((int) $item->compare_at_minor > $item->price_minor) {
+            return '-'.(int) round(100 - $item->price_minor * 100 / (int) $item->compare_at_minor).'%';
+        }
+        if (in_array($item->id, $this->bestsellers(), true)) {
+            return __('Bestseller');
+        }
+
+        return $item->created_at?->gt(now()->subDays(30)) ? __('New') : null;
+    }
+
+    /**
+     * What a set meal contains (an add-on group named "Includes…"), matched to catalog dishes for photos.
+     *
+     * @return array{parts: list<array{name: string, image: string|null}>, saving: int}
+     */
+    public function includes(MenuItem $item): array
+    {
+        $parts = [];
+        $full = 0;
+        foreach ($item->addonGroups->filter(fn ($g) => SiteCart::isIncludes($g))->take(1)->flatMap->addons as $addon) {
+            $dish = $this->items()->first(fn (MenuItem $i) => mb_strtolower($i->getTranslation('name', 'en', false)) === mb_strtolower($addon->getTranslation('name', 'en', false)));
+            $parts[] = ['name' => (string) $addon->name, 'image' => $dish?->photoUrl()];
+            $full += $dish instanceof MenuItem ? $dish->price_minor : 0;
+        }
+
+        return ['parts' => $parts, 'saving' => max(0, $full - $item->price_minor)];
     }
 
     public function branch(): ?Branch

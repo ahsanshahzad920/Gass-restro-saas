@@ -5,7 +5,7 @@
     if ($collage->isEmpty()) {
         $collage = $catalog->featured(6)->merge($catalog->items())->unique('id')->filter(fn ($i) => $i->photoUrl())->take(6)->map(fn ($i) => ['src' => $i->photoUrl(), 'alt' => $i->name]);
     }
-    $collage = $collage->values();
+    $collage = $collage->unique('src')->values();
     $rating = (float) $website->setting('google_rating', $site);
 @endphp
 @push('website-head')
@@ -27,10 +27,10 @@
             </ul>
         </div>
         <div class="hx-hero-art" aria-hidden="true">
-            <svg class="hx-blob" viewBox="0 0 600 560" preserveAspectRatio="xMidYMid slice">
+            <svg class="hx-blob" viewBox="0 0 600 560" preserveAspectRatio="xMidYMid meet">
                 <defs><pattern id="hx-mandala" width="90" height="90" patternUnits="userSpaceOnUse"><g fill="none" stroke="#fff" stroke-width="1.2"><circle cx="45" cy="45" r="30" /><circle cx="45" cy="45" r="18" /><path d="M45 5v80M5 45h80M17 17l56 56M73 17L17 73" /></g></pattern></defs>
-                <path d="M120 40C220-10 380 10 470 60s150 160 120 270-120 200-240 220S80 520 40 420 20 90 120 40z" fill="var(--hx-brand)" />
-                <path d="M120 40C220-10 380 10 470 60s150 160 120 270-120 200-240 220S80 520 40 420 20 90 120 40z" fill="url(#hx-mandala)" opacity=".08" />
+                <path d="M310 18C470 18 594 128 594 282S474 546 310 546 22 436 22 282 150 18 310 18z" fill="var(--hx-brand)" />
+                <path d="M310 18C470 18 594 128 594 282S474 546 310 546 22 436 22 282 150 18 310 18z" fill="url(#hx-mandala)" opacity=".08" />
             </svg>
             <div class="hx-collage">
                 @foreach ($collage as $i => $img)

@@ -245,7 +245,25 @@ final class ThemeDemo
         foreach (['Butter Chicken' => 2990, 'Suya Skewers' => 2490, 'Vegetable Biryani' => 2690, 'Mango Lassi' => 950] as $name => $old) {
             MenuItem::query()->where('name->en', $name)->update(['compare_at_minor' => $old]);
         }
-        MenuItem::query()->whereIn('name->en', ['Chicken Dum Biryani', 'Lamb Nihari', 'Tandoori Lamb Chops'])->update(['is_set_meal' => true]);
+        // Set meals: their own category, each with an "Includes" list (shown on the card, never a choice).
+        MenuItem::query()->whereIn('name->en', ['Chicken Dum Biryani', 'Lamb Nihari', 'Tandoori Lamb Chops'])->update(['is_set_meal' => false]);
+        if (MenuItem::query()->where('name->en', 'Biryani Feast')->doesntExist() && ($menu = Menu::query()->first()) !== null) {
+            $cat = MenuCategory::query()->create(['name' => ['en' => 'Set Meals'], 'is_active' => true, 'sort' => 99]);
+            $menu->categories()->syncWithoutDetaching([$cat->id]);
+            foreach ([
+                ['Biryani Feast', 'Chicken dum biryani with cucumber raita and a mango lassi', 3690, ['Chicken Dum Biryani', 'Cucumber Raita', 'Mango Lassi']],
+                ['Nihari Night', 'Overnight lamb nihari with garlic naan and masala chai', 3790, ['Lamb Nihari', 'Garlic Naan', 'Masala Chai']],
+                ['Grill Platter for Two', 'Tandoori lamb chops and suya skewers with jollof rice and naan', 6990, ['Tandoori Lamb Chops', 'Suya Skewers', 'Jollof Rice', 'Garlic Naan']],
+            ] as $i => [$name, $about, $price, $parts]) {
+                $item = MenuItem::query()->create(['menu_category_id' => $cat->id, 'name' => ['en' => $name], 'description' => ['en' => $about], 'price_minor' => $price,
+                    'is_active' => true, 'is_set_meal' => true, 'is_halal' => true, 'serves' => count($parts) > 3 ? 2 : 1, 'prep_minutes' => 20, 'sort' => $i]);
+                $group = AddonGroup::query()->create(['name' => ['en' => 'Includes'], 'internal_name' => 'Includes: '.$name, 'min_select' => 0, 'max_select' => 1, 'is_active' => true]);
+                foreach ($parts as $j => $part) {
+                    Addon::query()->create(['addon_group_id' => $group->id, 'name' => ['en' => $part], 'price_minor' => 0, 'max_quantity' => 1, 'is_active' => true, 'sort' => $j]);
+                }
+                $item->addonGroups()->sync([$group->id]);
+            }
+        }
 
         $site = TenantSite::query()->firstOrCreate([]);
         $site->update(['settings' => [...(array) $site->settings,

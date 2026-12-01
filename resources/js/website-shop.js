@@ -32,7 +32,72 @@ function updateCart(data) {
     document.querySelectorAll('[data-cart-count]').forEach((el) => (el.textContent = data.count));
     document.querySelectorAll('[data-cart-total]').forEach((el) => (el.textContent = data.total_label));
     document.querySelectorAll('[data-orderbar]').forEach((el) => (el.hidden = data.count === 0));
+    if (data.qty) syncQty(data.qty);
 }
+
+// Card steppers: every card of the same dish shows the same quantity as the cart.
+function syncQty(qty) {
+    document.querySelectorAll('[data-qty-for]').forEach((el) => {
+        const n = Number(qty[el.dataset.qtyFor] || 0);
+        el.dataset.qty = String(n);
+        const count = el.querySelector('[data-qty-count]');
+        if (count) count.textContent = n;
+    });
+}
+
+document.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-qty-inc], [data-qty-dec]');
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const box = btn.closest('[data-qty-for]');
+    const next = Math.max(0, Number(box.dataset.qty || 0) + (btn.hasAttribute('data-qty-inc') ? 1 : -1));
+    box.dataset.qty = String(next);
+    box.querySelector('[data-qty-count]').textContent = next;
+    try {
+        const data = await post(url('set'), { item: Number(box.dataset.qtyFor), quantity: next });
+        if (data) {
+            updateCart(data);
+            if (btn.hasAttribute('data-qty-inc')) window.dispatchEvent(new CustomEvent('ws:added', { detail: { ...data, source: btn } }));
+        }
+    } catch (err) {
+        announce(err.message);
+    }
+}, true);
+const url = (path) => shop().addUrl.replace(/\/?$/, '') + '/' + path;
+
+// Saved favourites (this device only).
+const favKey = 'ws-favourites';
+const favs = () => {
+    try { return JSON.parse(localStorage.getItem(favKey) || '[]'); } catch { return []; }
+};
+const paintFavs = () => document.querySelectorAll('[data-fav]').forEach((b) => b.setAttribute('aria-pressed', String(favs().includes(b.dataset.fav))));
+document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-fav]');
+    if (!b) return;
+    e.stopPropagation();
+    const list = favs();
+    const next = list.includes(b.dataset.fav) ? list.filter((x) => x !== b.dataset.fav) : [...list, b.dataset.fav];
+    try { localStorage.setItem(favKey, JSON.stringify(next)); } catch { /* storage blocked */ }
+    paintFavs();
+}, true);
+paintFavs();
+
+// Coupon chips: copy the code.
+document.addEventListener('click', async (e) => {
+    const chip = e.target.closest('[data-copy]');
+    if (!chip) return;
+    try {
+        await navigator.clipboard.writeText(chip.dataset.copy);
+        const label = chip.querySelector('[data-copy-label]');
+        if (label) {
+            const was = label.textContent;
+            label.textContent = chip.dataset.copied || 'Copied ✓';
+            setTimeout(() => (label.textContent = was), 2000);
+        }
+    } catch { /* clipboard blocked */ }
+});
+if (window.wsShop?.qty) queueMicrotask(() => syncQty(window.wsShop.qty));
 
 function announce(text) {
     let live = document.getElementById('ws-live');
@@ -126,6 +191,9 @@ function openItem(data, trigger) {
 document.addEventListener('click', (e) => {
     const link = e.target.closest('[data-open-item]');
     if (!link || e.metaKey || e.ctrlKey) return;
+    // Inside a clickable card, its own buttons and forms keep their job.
+    const control = e.target.closest('button, a, input, select, form, label');
+    if (control && control !== link && link.contains(control) && !control.hasAttribute('data-open-item')) return;
     try {
         if (openItem(JSON.parse(link.dataset.openItem), link)) e.preventDefault();
     } catch {

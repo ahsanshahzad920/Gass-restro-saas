@@ -95,16 +95,36 @@ Generated 2026-12-01.
 
 Generated 2026-12-01.
 
-| Subject | Source | Author | Licence |
+| Used for | Source | Author | Licence |
 |---|---|---|---|
-| Chicken Dum Biryani top view | https://unsplash.com/photos/fried-rice-bowl-with-crispy-chicken-K9OEnvrlGUQ | Zayed Ahmed Zadu (https://unsplash.com/@zayed_ahmed_zadu) | Unsplash License, https://unsplash.com/license |
-| Vegetable Biryani top view | https://unsplash.com/photos/a-colorful-pasta-dish-with-vegetables-and-olives-3yhkCoP0plE | Ionut Vlad (https://unsplash.com/@lessmondays) | Unsplash License, https://unsplash.com/license |
-| naan bread | https://unsplash.com/photos/a-bowl-filled-with-pita-bread-and-a-fork-h7cZs0aFicw | Rashpal Singh (https://unsplash.com/@rashpalsingh) | Unsplash License, https://unsplash.com/license |
-| Lamb Nihari top view | https://unsplash.com/photos/grilled-meat-and-vegetables-served-on-flatbread-TW1JjPTiwjA | Ionut Vlad (https://unsplash.com/@lessmondays) | Unsplash License, https://unsplash.com/license |
-| masala chai | https://unsplash.com/photos/a-glass-of-orange-juice-and-some-toast-on-a-plate-DPBWHb2X81w | Ananthan Chithiraikani (https://unsplash.com/@ananthan8110) | Unsplash License, https://unsplash.com/license |
-| indian thali | https://unsplash.com/photos/a-silver-plate-topped-with-rice-and-different-types-of-food-dncjnYtmWHo | Zoshua Colah (https://unsplash.com/@zoshuacolah) | Unsplash License, https://unsplash.com/license |
-| chicken biryani | https://unsplash.com/photos/cooked-food-on-white-ceramic-plate-0j4bisyPo3M | Shreyak Singh (https://unsplash.com/@shreyaksingh) | Unsplash License, https://unsplash.com/license |
-| Garlic Naan top view | https://unsplash.com/photos/five-bulbs-of-garlic-arranged-vertically-on-a-white-surface-D9v63WS5u0k | Anya Chernykh (https://unsplash.com/@anyachernykh) | Unsplash License, https://unsplash.com/license |
-| Cucumber Raita top view | https://unsplash.com/photos/green-cucumber-on-white-background-Saa2EM5rv30 | Mockup Graphics (https://unsplash.com/@mockupgraphics) | Unsplash License, https://unsplash.com/license |
-| Mango Lassi top view | https://unsplash.com/photos/a-piece-of-fruit-with-a-bite-taken-out-of-it-2BeAHd_Kmf8 | Mockup Graphics (https://unsplash.com/@mockupgraphics) | Unsplash License, https://unsplash.com/license |
-| chef portrait kitchen | https://unsplash.com/photos/chef-chopping-vegetables-in-restaurant-kitchen-y-XZf_TNRms | Pylyp Sukhenko (https://unsplash.com/@novokayn) | Unsplash License, https://unsplash.com/license |
+| Chicken Dum Biryani | https://unsplash.com/photos/a-white-bowl-filled-with-rice-and-meat-ysmeQt1dzcw | Mario Raj (https://unsplash.com/@chefmariii) | Unsplash License, https://unsplash.com/license |
+| Vegetable Biryani | https://unsplash.com/photos/a-pan-filled-with-rice-and-broccoli-on-top-of-a-stove-3tpobXvtAEw | Rashpal Singh (https://unsplash.com/@rashpalsingh) | Unsplash License, https://unsplash.com/license |
+| Butter Chicken | https://unsplash.com/photos/a-bowl-of-chicken-curry-next-to-a-bowl-of-rice-tsQhEvzU6MQ | Rimsha Noor (https://unsplash.com/@rimshaj123) | Unsplash License, https://unsplash.com/license |
+| Lamb Nihari | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
+| Chana Masala | https://unsplash.com/photos/a-large-pot-of-food-on-a-table-XCL-jHI4BTU | Nosh Caterers (https://unsplash.com/@noshcaterers) | Unsplash License, https://unsplash.com/license |
+| Suya Skewers | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
+| Tandoori Lamb Chops | https://unsplash.com/photos/a-wooden-plate-topped-with-meat-on-top-of-a-wooden-table-5UkRSsJFxYw | Mayumi Maciel (https://unsplash.com/@mayumimaciel) | Unsplash License, https://unsplash.com/license |
+| Garlic Naan | https://unsplash.com/photos/sliced-pizza-on-white-plate-Nt_wnMl7Siw | Dipesh Gurav (https://unsplash.com/@how_it_feel) | Unsplash License, https://unsplash.com/license |
+| Jollof Rice | https://unsplash.com/photos/jollof-rice-with-grilled-fish-dinner-PqG32DYCTM8 | Keesha's Kitchen (https://unsplash.com/@keeshasskitchen) | Unsplash License, https://unsplash.com/license |
+| Cucumber Raita | https://unsplash.com/photos/closeup-photo-of-white-bowl-on-white-surface-Mz__0nr1AM8 | Tom Crew (https://unsplash.com/@tomcrewceramics) | Unsplash License, https://unsplash.com/license |
+| Mango Lassi | https://unsplash.com/photos/mango-and-lemon-juice-lw8GflbJwLc | Sam Hojati (https://unsplash.com/@samhojati) | Unsplash License, https://unsplash.com/license |
+| Masala Chai | https://unsplash.com/photos/a-glass-of-orange-juice-and-some-toast-on-a-plate-DPBWHb2X81w | Ananthan Chithiraikani (https://unsplash.com/@ananthan8110) | Unsplash License, https://unsplash.com/license |
+| Biryani Feast | https://unsplash.com/photos/two-plates-of-food-on-a-black-table-o5XB6XwTb1I | Omkar Jadhav (https://unsplash.com/@jadhav24omkar) | Unsplash License, https://unsplash.com/license |
+| Nihari Night | https://unsplash.com/photos/roti-and-meat-slices-with-sauce-on-plate-ZSukCSw5VV4 | amirali mirhashemian (https://unsplash.com/@amir_v_ali) | Unsplash License, https://unsplash.com/license |
+| Grill Platter for Two | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
+| Category: Biryani | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
+| Category: Curry | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
+| Category: Grill | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
+| Category: Breads | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
+| Category: Sides | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
+| Category: Drinks | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
+| Category: Set Meals | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
+| About card 1 | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
+| About card 2 | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
+| About card 3 | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
+| About photo | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
+| Set-meal band | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
+| Blog: How we make our dum biryani | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
+| Blog: Five spices we grind every week | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
+| Blog: Planning a party menu for 50 | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
+| Team | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |

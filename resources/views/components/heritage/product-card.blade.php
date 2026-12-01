@@ -1,34 +1,62 @@
-{{-- Heritage product card: a tombstone frame (outer --softer, inner --soft) holding a round dish, an
-     "Add to Cart" pill half over the frame's bottom edge, then name and price. Diet tags and heat
-     level sit top-left. Items with required options open the item modal; others add at once. --}}
+{{-- Heritage product card. One white card: peach stage with a big round plate overlapping the top,
+     one badge (-20% / Bestseller / New), a save heart, category eyebrow, name, description, meta row
+     (heat, prep time, real rating), diet chips, then price and the add control: "+" that turns into a
+     stepper synced with the session cart, "Customise" for dishes with required options, or "Sold out".
+     The whole card opens the item modal; the name is the keyboard button for it. --}}
 @props(['item'])
 @php
     $catalog = app(\App\Support\Website\Catalog::class);
+    $cart = app(\App\Support\Website\SiteCart::class);
     $old = (int) $item->compare_at_minor > $item->price_minor ? (int) $item->compare_at_minor : null;
-    $tags = array_values(array_filter($catalog->tags($item), fn ($t) => in_array($t['key'], ['v', 'vg', 'gf', 'halal'], true)));
+    $badge = $catalog->badge($item);
+    $soldOut = (bool) $item->sold_out_until?->isFuture();
+    $needs = $cart->needsChoice($item);
+    $allTags = $catalog->tags($item);
+    $chips = array_values(array_filter($allTags, fn ($t) => in_array($t['key'], ['halal', 'v', 'vg', 'gf', 'has-nuts'], true)));
     $modal = json_encode($catalog->modalData($item), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
-    $open = $catalog->addUrl($item);
-    $bagIcon = (string) \App\Support\Design\Icon::svg('shopping-bag', 'size-4', null);
+    $rating = (float) ($item->reviews_avg_rating ?? 0);
+    $reviews = (int) ($item->reviews_count ?? 0);
 @endphp
-<article {{ $attributes->merge(['class' => 'hx-card']) }} data-tags="{{ implode(' ', array_column($catalog->tags($item), 'key')) }}" data-spice="{{ $item->spice_level }}">
-    <div class="hx-frame">
-        <div class="hx-frame-inner">
-            @if ($tags !== [] || $item->spice_level > 0)
-                <p class="hx-card-tags">
-                    @foreach ($tags as $tag)<span>{{ $tag['label'] }}</span>@endforeach
-                    @if ($item->spice_level > 0)<span class="hx-heat" aria-label="{{ __('Spice level :n of 3', ['n' => min(3, $item->spice_level)]) }}">@for ($i = 0; $i < min(3, $item->spice_level); $i++)<x-ui.icon name="flame" class="size-3.5" />@endfor</span>@endif
-                </p>
+<article {{ $attributes->merge(['class' => 'hc-card'.($soldOut ? ' is-out' : '')]) }} data-open-item="{{ $modal }}" data-tags="{{ implode(' ', array_column($allTags, 'key')) }}" data-cat="{{ $item->menu_category_id }}">
+    <div class="hc-stage">
+        <span class="hc-disc" aria-hidden="true"></span>
+        @include('website.partials.img', ['src' => $item->photoUrl(), 'alt' => $item->name, 'class' => 'hc-plate', 'w' => 400, 'h' => 400])
+        @if ($badge)<span class="hc-badge">{{ $badge }}</span>@endif
+        <button type="button" class="hc-heart" data-fav="{{ $item->id }}" aria-pressed="false" aria-label="{{ __('Save :name', ['name' => $item->name]) }}"><x-ui.icon name="heart" class="size-4" /></button>
+    </div>
+    <p class="hc-eyebrow">{{ $item->menuCategory?->name }}</p>
+    <h3 class="hc-name"><button type="button" data-open-item="{{ $modal }}">{{ $item->name }}</button></h3>
+    @if ($item->description)<p class="hc-desc">{{ $item->description }}</p>@endif
+    @if ($item->spice_level > 0 || $item->prep_minutes || $reviews > 0)
+        <p class="hc-meta">
+            @if ($item->spice_level > 0)
+                <span class="hc-heat" aria-label="{{ __('Spice level :n of 3', ['n' => min(3, $item->spice_level)]) }}">@for ($i = 1; $i <= 3; $i++)<x-ui.icon name="flame" @class(['size-3.5', 'is-on' => $i <= $item->spice_level]) />@endfor</span>
             @endif
-            <a href="{{ $open }}" data-open-item="{{ $modal }}" class="hx-dish-link" tabindex="-1" aria-hidden="true">
-                @include('website.partials.img', ['src' => $item->photoUrl(), 'alt' => $item->name, 'class' => 'hx-dish', 'w' => 320, 'h' => 320])
-            </a>
-        </div>
-        @if (app(\App\Support\Website\SiteCart::class)->needsChoice($item))
-            <a href="{{ $open }}" data-open-item="{{ $modal }}" class="hx-add" aria-label="{{ __('Choose options for :name', ['name' => $item->name]) }}"><x-ui.icon name="shopping-bag" class="size-4" />{{ __('Add to Cart') }}</a>
+            @if ($item->prep_minutes)<span class="inline-flex items-center gap-1"><x-ui.icon name="clock" class="size-3.5" />{{ __(':n min', ['n' => $item->prep_minutes]) }}</span>@endif
+            @if ($reviews > 0)<span class="inline-flex items-center gap-1"><x-ui.icon name="star" class="size-3.5 fill-current text-[#F59E0B]" />{{ number_format($rating, 1) }} ({{ $reviews }})</span>@endif
+        </p>
+    @endif
+    @if ($chips !== [])
+        <p class="hc-chips">
+            @foreach (array_slice($chips, 0, 3) as $chip)<span>{{ $chip['label'] }}</span>@endforeach
+            @if (count($chips) > 3)<span>+{{ count($chips) - 3 }}</span>@endif
+        </p>
+    @endif
+    <div class="hc-foot">
+        <p class="hc-price">{{ $catalog->price($item->price_minor) }}@if ($old)<s>{{ $catalog->price($old) }}</s>@endif</p>
+        @if ($soldOut)
+            <span class="hc-soldout">{{ __('Sold out') }}</span>
+        @elseif ($needs)
+            <button type="button" class="hc-custom" data-open-item="{{ $modal }}">{{ __('Customise') }}</button>
         @else
-            @include('website.partials.add-form', ['item' => $item, 'formClass' => 'hx-add-form', 'class' => 'hx-add', 'label' => $bagIcon.e(__('Add to Cart'))])
+            <div class="hc-qty" data-qty-for="{{ $item->id }}" data-qty="{{ $cart->quantities()[$item->id] ?? 0 }}">
+                <button type="button" class="hc-step" data-qty-dec aria-label="{{ __('Remove one :name', ['name' => $item->name]) }}"><x-ui.icon name="minus" class="size-4" /></button>
+                <span class="hc-count" data-qty-count aria-live="polite">{{ $cart->quantities()[$item->id] ?? 0 }}</span>
+                <form method="post" action="{{ route('tenant.site.cart.add') }}" class="contents">
+                    <input type="hidden" name="item" value="{{ $item->id }}">
+                    <button type="submit" class="hc-plus" data-qty-inc aria-label="{{ __('Add :name to cart', ['name' => $item->name]) }}"><x-ui.icon name="plus" class="size-5" /></button>
+                </form>
+            </div>
         @endif
     </div>
-    <h3 class="hx-card-name"><a href="{{ $open }}" data-open-item="{{ $modal }}" title="{{ $item->name }}">{{ $item->name }}</a></h3>
-    <p class="hx-card-price">{{ $catalog->price($item->price_minor) }}@if ($old)<s>{{ $catalog->price($old) }}</s>@endif</p>
 </article>

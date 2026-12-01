@@ -43,6 +43,7 @@ Route::prefix('site/cart')->name('site.cart.')->withoutMiddleware([ValidateCsrfT
     Route::post('/', [CartController::class, 'add'])->name('add');
     Route::post('{line}/addon', [CartController::class, 'addon'])->whereNumber('line')->name('addon');
     Route::post('reorder', [CartController::class, 'reorder'])->name('reorder');
+    Route::post('set', [CartController::class, 'set'])->name('set');
 });
 Route::get('t/{token}', TableMenuController::class)->middleware('throttle:60,1')->name('table');
 Route::get('order', OnlineOrderPage::class)->name('order');

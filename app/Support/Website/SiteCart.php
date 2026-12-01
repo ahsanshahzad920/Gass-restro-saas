@@ -43,7 +43,7 @@ final class SiteCart
     /** True when the item cannot go in without choosing options (the modal is needed). */
     public function needsChoice(MenuItem $item): bool
     {
-        return $item->variations->where('is_active', true)->isNotEmpty() || $item->addonGroups->contains(fn ($g) => $g->min_select > 0);
+        return $item->variations->where('is_active', true)->isNotEmpty() || $item->addonGroups->contains(fn ($g) => $g->min_select > 0 && ! self::isIncludes($g));
     }
 
     /**
@@ -104,6 +104,51 @@ final class SiteCart
             $lines[$index]['unit'] += (int) $addon->price_minor;
             $this->put($lines);
         }
+    }
+
+    /**
+     * Quantity per item for lines without options (what the card steppers show).
+     *
+     * @return array<int, int>
+     */
+    public function quantities(): array
+    {
+        $qty = [];
+        foreach ($this->lines() as $line) {
+            if ($line['addons'] === [] && $line['variation'] === null) {
+                $qty[$line['item']] = ($qty[$line['item']] ?? 0) + (int) $line['quantity'];
+            }
+        }
+
+        return $qty;
+    }
+
+    /** Stepper: set the quantity of an item's plain line (0 removes it). */
+    public function setQuantity(MenuItem $item, int $quantity): void
+    {
+        $quantity = max(0, min(99, $quantity));
+        $lines = $this->lines();
+        foreach ($lines as $i => $line) {
+            if ($line['item'] === $item->id && $line['addons'] === [] && $line['variation'] === null) {
+                if ($quantity === 0) {
+                    unset($lines[$i]);
+                } else {
+                    $lines[$i]['quantity'] = $quantity;
+                }
+                $this->put(array_values($lines));
+
+                return;
+            }
+        }
+        if ($quantity > 0) {
+            $this->add($item, null, [], $quantity);
+        }
+    }
+
+    /** A group named "Includes…" lists what a set meal contains; it is shown, never chosen. */
+    public static function isIncludes(object $group): bool
+    {
+        return str_starts_with(mb_strtolower((string) $group->getTranslation('name', 'en', false)), 'includes');
     }
 
     public function clear(): void

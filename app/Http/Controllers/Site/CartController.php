@@ -66,9 +66,20 @@ final class CartController
         return $request->wantsJson() ? response()->json($this->summary()) : redirect()->route('tenant.site.menu');
     }
 
-    /** @return array{count: int, total: int, total_label: string} */
+    /** Stepper on the website cards: set an item's quantity (0 removes it). */
+    public function set(Request $request): JsonResponse|RedirectResponse
+    {
+        $data = $request->validate(['item' => ['required', 'integer'], 'quantity' => ['required', 'integer', 'min:0', 'max:99']]);
+        $item = MenuItem::query()->with(['addonGroups.addons', 'variations'])->where('is_active', true)->findOrFail($data['item']);
+        abort_if($this->cart->needsChoice($item), 409);
+        $this->cart->setQuantity($item, (int) $data['quantity']);
+
+        return $request->wantsJson() ? response()->json($this->summary()) : back();
+    }
+
+    /** @return array{count: int, total: int, total_label: string, qty: object} */
     private function summary(): array
     {
-        return ['count' => $this->cart->count(), 'total' => $this->cart->total(), 'total_label' => MoneyFormat::for(tenant())->format($this->cart->total())];
+        return ['count' => $this->cart->count(), 'total' => $this->cart->total(), 'total_label' => MoneyFormat::for(tenant())->format($this->cart->total()), 'qty' => (object) $this->cart->quantities()];
     }
 }

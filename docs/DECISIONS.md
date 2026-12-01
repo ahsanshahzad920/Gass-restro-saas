@@ -127,3 +127,13 @@ Small choices made while building, so nobody has to guess later. Newest last.
 - Category clicks open the menu filtered by that category (the /menu redirect now keeps cat, q and add). Header "Cart" and "Checkout" link to the anchors #cart and #checkout on the order page.
 - Theme CSS lives in the `components` cascade layer, so Tailwind utilities (hidden, xl:hidden…) always win.
 - New settings keys: about_title, about_text, about_card_1/2/3, sale_title, footer_about, promo_bar_text (edited on the Website theme page). New media collections on tenant_sites: hero_images (up to 6), about_image, about_cards (3), flex_bg.
+
+## Heritage cards and polish (2026-12-01)
+- One product card everywhere (<x-heritage.product-card>): white card, peach stage, round plate overlapping the top, one badge (discount %, then Bestseller = top 3 by order count with featured as fallback, then New under 30 days), a heart saved in localStorage, category eyebrow, 2-line name and description, meta (heat, prep time, rating only from real approved reviews), up to 3 diet chips, price, then "+" that becomes a stepper, "Customise" (item modal) or "Sold out". The whole card opens the modal; the name is the keyboard button.
+- Stepper: POST /site/cart/set {item, quantity}. Every cart response now carries a qty map, so all cards for a dish, the header badge and the order bar stay in sync. The order page reads the same session cart.
+- Skeleton: card photos shimmer until the image paints. Cards are server-rendered, so there is no separate skeleton state.
+- Mobile list card (≤640 px) is the same markup restyled with CSS in the featured grid. The menu page (Livewire order page) keeps its own list.
+- Set meals: a "Set Meals" category whose items have an add-on group named "Includes…". Such groups are shown as thumbnails on the card and never offered as choices. "Save" = sum of the included dishes' catalog prices minus the meal price.
+- Offer: live countdown and a copy-to-clipboard coupon chip. The Pickup/Delivery/Dine-in toggle sits in the header (lg and up); on phones the order page has it.
+- Demo images: explicit query per dish, category, about card, blog post and band. Photos are deduped by source id per restaurant, and results mentioning alcohol or pork are skipped. `--fresh` re-downloads. Unsplash's demo limit is about 50 requests per hour, so a full fresh run needs two passes; slots that hit the limit get drawn placeholders until the command runs again.
+- Checks: tools/hx-images.mjs lists every card and category image (no duplicates, no alcohol words). tools/hx-mobile-grid.mjs screenshots the 390 px list cards.
