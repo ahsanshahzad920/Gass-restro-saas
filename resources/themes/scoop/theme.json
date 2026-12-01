@@ -1,24 +1,48 @@
 {
     "name": "Scoop",
-    "description": "Rich and sweet, for desserts and ice cream: dark chocolate hero with floating shaped treats, a drip divider, pastel sections, flavour chips and offer countdowns.",
+    "description": "Rich and sweet, for desserts and ice cream: a dark chocolate page with floating shaped treats, a drip into light bands, flavour chips and offer countdowns.",
     "preview": "preview.svg",
-    "sections": ["top_bar", "header", "hero", "categories", "about", "special_offers", "promo_banners", "featured_slider", "product_tabs", "price_list", "testimonials", "blog", "newsletter", "footer"],
+    "sections": [
+        "top_bar",
+        "header",
+        "hero",
+        "categories",
+        "about",
+        "special_offers",
+        "promo_banners",
+        "featured_slider",
+        "product_tabs",
+        "price_list",
+        "testimonials",
+        "blog",
+        "newsletter",
+        "footer"
+    ],
     "defaults": {
-        "primary": "#8B5A3C",
+        "primary": "#9E6247",
         "accent": "#F2B8C6",
-        "background": "#FFF7F2",
-        "ink": "#2A1A14",
+        "background": "#160801",
+        "alt": "#F8F8F8",
+        "text": "#BABABA",
+        "heading": "#FFFFFF",
+        "heading_light": "#160801",
+        "border": "#EAEAEA",
+        "ink": "#160801",
         "heading_font": "Playfair Display",
         "body_font": "Outfit",
-        "radius": "1.25rem"
+        "body_weight": "500",
+        "radius": "999px",
+        "radius_sm": "6px",
+        "radius_md": "8px",
+        "radius_lg": "12px"
     },
     "surfaces": {
         "card": "#FFFFFF",
-        "sunken": "#FBE9E4",
-        "line": "#F0D9D0",
+        "sunken": "#F8F8F8",
+        "line": "#EAEAEA",
         "line-strong": "#8F6F62",
-        "ink": "#2A1A14",
-        "ink-soft": "#6A5048"
+        "ink": "#160801",
+        "ink-soft": "#5C4A42"
     },
     "variants": {
         "header": "overlay",

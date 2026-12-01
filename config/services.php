@@ -37,4 +37,7 @@ return [
         ],
     ],
 
+    // Demo photos for website themes (php artisan website:demo-images). Optional.
+    'unsplash' => ['key' => env('UNSPLASH_ACCESS_KEY')],
+    'pexels' => ['key' => env('PEXELS_API_KEY')],
 ];

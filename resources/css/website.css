@@ -3,12 +3,25 @@
 
 .ws {
     background: var(--ws-bg);
-    color: var(--ws-ink);
+    color: var(--ws-text);
     font-family: var(--ws-font-body);
+    font-weight: var(--ws-body-weight, 400);
 }
 .ws :where(h1, h2, h3, .ws-h) {
+    color: var(--ws-heading);
     font-family: var(--ws-font-heading);
     letter-spacing: -0.01em;
+}
+/* A light band inside any page (dark themes switch their heading colour here). */
+.ws-alt {
+    --ws-heading: var(--ws-heading-light);
+    background: var(--ws-alt);
+}
+/* Dark bands: white headings, soft light text. */
+.ws-on-dark {
+    --ws-heading: #ffffff;
+    --ws-text: #d6d6d6;
+    color: var(--ws-text);
 }
 :lang(ur) .ws :where(h1, h2, h3, .ws-h),
 :lang(ar) .ws :where(h1, h2, h3, .ws-h) {
@@ -116,9 +129,12 @@
 
 /* Product card extras */
 .ws-card {
+    --ws-heading: var(--color-ink);
+    --ws-text: var(--color-ink-soft);
     background: var(--color-card, #fff);
-    border-radius: calc(var(--ws-radius) / 2 + 6px);
-    color: var(--ws-ink);
+    border: 1px solid var(--ws-border);
+    border-radius: var(--ws-radius-lg, 12px);
+    color: var(--ws-text);
     overflow: hidden;
 }
 .ws-img {
@@ -196,7 +212,7 @@
     border-radius: 1rem;
     bottom: 1rem;
     box-shadow: 0 10px 40px rgb(0 0 0 / 0.25);
-    color: var(--ws-ink);
+    color: var(--color-ink);
     inset-inline: 1rem;
     margin-inline: auto;
     max-width: 34rem;
@@ -218,8 +234,8 @@
 .ws-input {
     background: var(--color-card, #fff);
     border: 1px solid var(--color-line-strong);
-    border-radius: calc(var(--ws-radius) / 3 + 6px);
-    color: var(--ws-ink);
+    border-radius: var(--ws-radius-sm, 6px);
+    color: var(--color-ink);
     min-height: 2.875rem;
     padding: 0.55rem 0.85rem;
     width: 100%;

@@ -89,7 +89,7 @@ it('needs both the TXT record and the pointing record', function (): void {
     publish($domain);
     expect(check($domain))->isVerified()->toBeTrue()->is_primary->toBeTrue()->dns_error->toBeNull();
     Notification::assertSentTo($this->tenant->owner, CustomDomainStatusChanged::class, fn ($n): bool => $n->connected);
-    $this->get('http://menu.saffron.com/')->assertOk();
+    $this->get('http://menu.saffron.com/order')->assertOk();
 });
 
 it('accepts A and AAAA records only when all are ours', function (): void {
@@ -131,7 +131,7 @@ it('moves a domain only when the previous restaurant removed its record', functi
     $this->dns->txt[$next->txtName()] = [$next->verification_token];
     expect(check($next)->isVerified())->toBeTrue()
         ->and(Domain::withoutTenancy()->find($old->id))->isVerified()->toBeFalse()->dns_status->toBe(DomainDnsStatus::Failed);
-    $this->get('http://menu.saffron.com/')->assertSee('Harbour Grill');
+    $this->get('http://menu.saffron.com/order')->assertSee('Harbour Grill');
 });
 
 it('drops a live domain after repeated failures, not after one', function (): void {

@@ -34,7 +34,7 @@ final class Website
     /** Free Google Fonts a restaurant can pick for headings and body text. */
     public const array FONTS = [
         'Merriweather' => 'serif', 'Playfair Display' => 'serif', 'Lora' => 'serif', 'DM Serif Display' => 'serif',
-        'Outfit' => 'sans-serif', 'Poppins' => 'sans-serif', 'DM Sans' => 'sans-serif', 'Nunito' => 'sans-serif',
+        'Outfit' => 'sans-serif', 'Roboto' => 'sans-serif', 'Poppins' => 'sans-serif', 'DM Sans' => 'sans-serif', 'Nunito' => 'sans-serif',
     ];
 
     /** Keys of the website settings JSON. */
@@ -148,43 +148,59 @@ final class Website
         return $fallback;
     }
 
+    /** Colours a restaurant can change in Website › Appearance; the rest stays with the theme. */
+    public const array COLOURS = ['primary', 'accent', 'background', 'alt', 'text', 'heading', 'border'];
+
     /**
-     * Theme defaults with the restaurant's own choices on top.
+     * Theme defaults (theme.json) with the restaurant's own choices on top. "Reset to theme defaults"
+     * simply clears the choices.
      *
-     * @return array{primary: string, accent: string, background: string, ink: string, heading_font: string, body_font: string, radius: string}
+     * @return array<string, string>
      */
     public function branding(Theme $theme, ?TenantSite $site = null): array
     {
         $chosen = (array) (($site ?? $this->site())->branding ?? []);
-        $d = $theme->defaults;
-        $hex = fn (string $name, string $default): string => is_string($chosen[$name] ?? null) && Color::isHex($chosen[$name]) ? $chosen[$name] : $default;
-        $font = fn (string $name, string $default): string => array_key_exists((string) ($chosen[$name] ?? ''), self::FONTS) ? (string) $chosen[$name] : $default;
-
-        return [
-            'primary' => $hex('primary', $d['primary'] ?? '#c8a06a'),
-            'accent' => $hex('accent', $d['accent'] ?? '#d9692b'),
-            'background' => $hex('background', $d['background'] ?? '#ffffff'),
-            'ink' => $d['ink'] ?? '#1f1a17',
-            'heading_font' => $font('heading_font', $d['heading_font'] ?? 'Merriweather'),
-            'body_font' => $font('body_font', $d['body_font'] ?? 'Outfit'),
-            'radius' => $d['radius'] ?? '12px',
+        $d = $theme->defaults + [
+            'primary' => '#c8a06a', 'accent' => '#d9692b', 'background' => '#ffffff', 'alt' => '#f8f8f8', 'text' => '#555555',
+            'heading' => '#111111', 'border' => '#eaeaea', 'ink' => '#111111', 'heading_font' => 'Merriweather', 'body_font' => 'Outfit',
+            'body_weight' => '400', 'radius' => '8px', 'radius_sm' => '6px', 'radius_md' => '8px', 'radius_lg' => '12px',
         ];
+        $d['heading_light'] ??= $d['heading'];
+        $d['footer'] ??= $d['ink'];
+        $d['hero'] ??= $d['ink'];
+
+        foreach (self::COLOURS as $name) {
+            if (is_string($chosen[$name] ?? null) && Color::isHex($chosen[$name])) {
+                $d[$name] = $chosen[$name];
+            }
+        }
+        foreach (['heading_font', 'body_font'] as $name) {
+            if (array_key_exists((string) ($chosen[$name] ?? ''), self::FONTS)) {
+                $d[$name] = (string) $chosen[$name];
+            }
+        }
+
+        return array_map(strval(...), $d);
     }
 
-    /** CSS variables of the theme and brand. Safe to print: every value is a checked hex or a fixed name. */
+    /** CSS variables of the theme and brand. Safe to print: every value is a checked hex or comes from theme.json. */
     public function css(Theme $theme, ?TenantSite $site = null): string
     {
         $b = $this->branding($theme, $site);
-        $surfaces = $theme->surfaces + ['paper' => $b['background'], 'card' => '#ffffff', 'sunken' => '#f3f0ec', 'line' => '#e6e0d8', 'line-strong' => '#8a7f74', 'ink' => $b['ink'], 'ink-soft' => '#5b5149'];
-        $surfaces['paper'] = $b['background'];
+        $dark = Color::fromHex($b['background'])->contrastWith('#ffffff') > 4.5;
+        $surfaces = $theme->surfaces + ['card' => '#ffffff', 'sunken' => $b['alt'], 'line' => $b['border'], 'line-strong' => '#8a8a8a', 'ink' => $b['ink'], 'ink-soft' => $b['text']];
+        // The palette needs light grounds to pick readable text tokens; a dark page uses its light sections.
+        $surfaces['paper'] = $dark ? $b['alt'] : $b['background'];
         $palette = BrandPalette::build($b['primary'], $b['accent'], $surfaces);
+        $heading = "'{$b['heading_font']}', ".self::FONTS[$b['heading_font']];
+        $body = "'{$b['body_font']}', ".self::FONTS[$b['body_font']];
         $vars = [
-            '--ws-primary' => $b['primary'], '--ws-accent' => $b['accent'], '--ws-bg' => $b['background'], '--ws-ink' => $b['ink'],
-            '--ws-radius' => $b['radius'],
-            '--ws-font-heading' => "'{$b['heading_font']}', ".self::FONTS[$b['heading_font']],
-            '--ws-font-body' => "'{$b['body_font']}', ".self::FONTS[$b['body_font']],
-            '--font-display' => "'{$b['heading_font']}', ".self::FONTS[$b['heading_font']],
-            '--font-sans' => "'{$b['body_font']}', ".self::FONTS[$b['body_font']],
+            '--ws-primary' => $b['primary'], '--ws-accent' => $b['accent'], '--ws-bg' => $b['background'], '--ws-alt' => $b['alt'],
+            '--ws-text' => $b['text'], '--ws-heading' => $b['heading'], '--ws-heading-light' => $b['heading_light'], '--ws-border' => $b['border'],
+            '--ws-ink' => $b['ink'], '--ws-footer' => $b['footer'], '--ws-hero' => $b['hero'],
+            '--ws-radius' => $b['radius'], '--ws-radius-sm' => $b['radius_sm'], '--ws-radius-md' => $b['radius_md'], '--ws-radius-lg' => $b['radius_lg'],
+            '--ws-font-heading' => $heading, '--ws-font-body' => $body, '--ws-body-weight' => $b['body_weight'],
+            '--font-display' => $heading, '--font-sans' => $body,
         ];
         foreach ([...$surfaces, ...$palette->tokens] as $name => $value) {
             $vars["--color-{$name}"] = $value;
@@ -196,7 +212,7 @@ final class Website
     public function fontsHref(Theme $theme, ?TenantSite $site = null): string
     {
         $b = $this->branding($theme, $site);
-        $families = array_map(fn (string $f): string => 'family='.str_replace(' ', '+', $f).':wght@400;600;700', array_unique([$b['heading_font'], $b['body_font']]));
+        $families = array_map(fn (string $f): string => 'family='.str_replace(' ', '+', $f).':wght@400;500;600;700', array_unique([$b['heading_font'], $b['body_font']]));
 
         return 'https://fonts.googleapis.com/css2?'.implode('&', $families).'&display=swap';
     }

@@ -103,9 +103,8 @@ class WebsiteAppearance extends Page
             Section::make(__('Branding'))->description(__('Your logo, colours and fonts, on top of the theme defaults.'))->columns(2)->schema([
                 SpatieMediaLibraryFileUpload::make('logo')->label(__('Logo'))->collection('logo')->image()->maxSize(2048),
                 SpatieMediaLibraryFileUpload::make('favicon')->label(__('Favicon'))->collection('favicon')->acceptedFileTypes(['image/png', 'image/x-icon', 'image/svg+xml', 'image/vnd.microsoft.icon'])->maxSize(512),
-                ColorPicker::make('primary')->label(__('Primary colour'))->regex('/^#[0-9a-fA-F]{6}$/')->required(),
-                ColorPicker::make('accent')->label(__('Accent colour'))->regex('/^#[0-9a-fA-F]{6}$/')->required(),
-                ColorPicker::make('background')->label(__('Background colour'))->regex('/^#[0-9a-fA-F]{6}$/')->required(),
+                ...array_map(fn (string $name, string $label): ColorPicker => ColorPicker::make($name)->label(__($label))->regex('/^#[0-9a-fA-F]{6}$/')->required(), Website::COLOURS,
+                    ['Primary colour', 'Accent colour', 'Page background', 'Section background', 'Body text', 'Headings', 'Borders']),
                 Select::make('heading_font')->label(__('Heading font'))->options($fonts)->required()->native(false),
                 Select::make('body_font')->label(__('Body font'))->options($fonts)->required()->native(false),
             ]),
@@ -117,7 +116,7 @@ class WebsiteAppearance extends Page
         abort_unless(static::canAccess(), 403);
         $state = $this->form->getState();
         $site = $this->site();
-        $branding = array_intersect_key($state, array_flip(['primary', 'accent', 'background', 'heading_font', 'body_font']));
+        $branding = array_intersect_key($state, array_flip([...Website::COLOURS, 'heading_font', 'body_font']));
         $site->update(['branding' => $branding]);
         $this->form->model($site)->saveRelationships();
         activity('website')->causedBy(auth()->user())->performedOn($site)->event('website.branding')->withProperties($branding)->log('Website branding changed');
@@ -138,6 +137,6 @@ class WebsiteAppearance extends Page
     {
         $site = $this->site();
         $branding = app(Website::class)->branding(app(ThemeRegistry::class)->get($site->theme_key), $site);
-        $this->form->fill(array_intersect_key($branding, array_flip(['primary', 'accent', 'background', 'heading_font', 'body_font'])));
+        $this->form->fill(array_intersect_key($branding, array_flip([...Website::COLOURS, 'heading_font', 'body_font'])));
     }
 }
