@@ -47,7 +47,12 @@
         @if ($soldOut)
             <span class="hc-soldout">{{ __('Sold out') }}</span>
         @elseif ($needs)
-            <button type="button" class="hc-custom" data-open-item="{{ $modal }}">{{ __('Customise') }}</button>
+            {{-- "Customise" until it is in the cart; then a stepper whose "+" opens the options again. --}}
+            <div class="hc-qty is-choose" data-qty-for="{{ $item->id }}" data-qty="{{ $cart->quantities()[$item->id] ?? 0 }}">
+                <button type="button" class="hc-step" data-qty-dec aria-label="{{ __('Remove one :name', ['name' => $item->name]) }}"><x-ui.icon name="minus" class="size-4" /></button>
+                <span class="hc-count" data-qty-count aria-live="polite">{{ $cart->quantities()[$item->id] ?? 0 }}</span>
+                <button type="button" class="hc-plus" data-open-item="{{ $modal }}" aria-label="{{ __('Customise :name', ['name' => $item->name]) }}"><x-ui.icon name="plus" class="hc-plus-icon size-5" /><span class="hc-plus-text">{{ __('Customise') }}</span></button>
+            </div>
         @else
             <div class="hc-qty" data-qty-for="{{ $item->id }}" data-qty="{{ $cart->quantities()[$item->id] ?? 0 }}">
                 <button type="button" class="hc-step" data-qty-dec aria-label="{{ __('Remove one :name', ['name' => $item->name]) }}"><x-ui.icon name="minus" class="size-4" /></button>

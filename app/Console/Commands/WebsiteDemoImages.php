@@ -41,15 +41,17 @@ class WebsiteDemoImages extends Command
             'restaurant' => 'saffron-house', 'hint' => 'top view',
             'items' => [
                 'Chicken Dum Biryani' => 'chicken biryani bowl', 'Butter Chicken' => 'butter chicken curry bowl', 'Lamb Nihari' => 'nihari curry',
-                'Jollof Rice' => 'jollof rice plate', 'Suya Skewers' => 'suya beef skewers', 'Tandoori Lamb Chops' => 'tandoori lamb chops',
+                'Jollof Rice' => 'jollof rice plate', 'Suya Skewers' => 'beef skewers grill', 'Tandoori Lamb Chops' => 'tandoori lamb chops',
                 'Chana Masala' => 'chickpea curry bowl', 'Garlic Naan' => 'garlic naan bread indian', 'Cucumber Raita' => 'raita bowl', 'Mango Lassi' => 'mango lassi glass',
                 'Masala Chai' => 'masala chai tea glass', 'Vegetable Biryani' => 'vegetable biryani', 'Biryani Feast' => 'indian thali biryani',
                 'Nihari Night' => 'curry with naan dinner', 'Grill Platter for Two' => 'mixed grill platter kebab',
             ],
-            'categories' => ['Biryani' => 'biryani', 'Curry' => 'chicken curry bowl', 'Grill' => 'tandoori chicken', 'Breads' => 'naan bread basket', 'Sides' => 'raita salad bowl', 'Drinks' => 'mango lassi', 'Set Meals' => 'indian thali'],
+            'categories' => ['Biryani & Rice' => 'biryani', 'Biryani' => 'biryani', 'Curry' => 'chicken curry bowl', 'Grill' => 'tandoori chicken', 'Breads' => 'naan bread basket', 'Sides' => 'raita salad bowl', 'Drinks' => 'mango lassi', 'Set Meals' => 'indian thali'],
             'about' => ['food delivery bag', 'indian spices market', 'restaurant table setting'],
             'blog' => ['biryani pot', 'indian spices', 'catering buffet'],
-            'band' => 'indian food table top view dark',
+            'band' => 'indian food dark table',
+            // Exact photos chosen by hand where searches return the wrong food.
+            'pins' => ['Lamb Nihari' => 'RVWHhDVjBNI', 'Masala Chai' => 'gXYwwTQ_tZw', 'Category: Sides' => '_Uqj5BQb-mw', 'Category: Drinks' => 'MpKPq9sWYSM'],
         ],
         'dessert' => ['restaurant' => 'sweet-swirl', 'hint' => 'dessert', 'items' => [], 'categories' => [], 'about' => [], 'blog' => [], 'band' => null],
         'fastfood' => ['restaurant' => 'stackd-burgers', 'hint' => 'food', 'items' => [], 'categories' => [], 'about' => [], 'blog' => [], 'band' => null],
@@ -57,6 +59,9 @@ class WebsiteDemoImages extends Command
 
     /** @var array<string, array<string, string>> */
     private array $credits = [];
+
+    /** @var array<string, string> slot label => pinned Unsplash photo id */
+    private array $pins = [];
 
     /** @var array<string, true> source ids already used for this restaurant */
     private array $used = [];
@@ -79,6 +84,7 @@ class WebsiteDemoImages extends Command
             return self::FAILURE;
         }
         $this->colours = $theme->defaults;
+        $this->pins = (array) ($config['pins'] ?? []);
         @mkdir(storage_path('app/demo-images'), 0775, true);
 
         $tenant->run(function () use ($config): void {
@@ -144,6 +150,9 @@ class WebsiteDemoImages extends Command
     /** A cached or freshly downloaded photo not used before for this restaurant; null when none. */
     private function photo(string $label, string $query): ?string
     {
+        if (isset($this->pins[$label])) {
+            $query = 'pin '.$this->pins[$label];
+        }
         $file = storage_path('app/demo-images/'.Str::slug($query).'.jpg');
         $meta = $file.'.json';
         if ($this->option('fresh') && ! isset($this->credits['fresh:'.$query])) {
@@ -177,43 +186,73 @@ class WebsiteDemoImages extends Command
         return $file;
     }
 
-    /** @return array<string, string>|null */
+    /**
+     * Unsplash first, then Pexels (when PEXELS_API_KEY is set). On a rate limit (403/429) or a timeout
+     * it backs off 2 s, 5 s and 10 s before giving up on this slot.
+     *
+     * @return array<string, string>|null
+     */
     private function download(string $query, string $file): ?array
+    {
+        foreach ([0, 2, 5, 10] as $wait) {
+            if ($wait > 0) {
+                sleep($wait);
+            }
+            $limited = false;
+            foreach (['unsplash', 'pexels'] as $provider) {
+                try {
+                    $hit = $this->fromProvider($provider, $query, $file);
+                    if ($hit !== null) {
+                        return $hit;
+                    }
+                } catch (Throwable $e) {
+                    $limited = $limited || str_contains($e->getMessage(), '403') || str_contains($e->getMessage(), '429') || str_contains($e->getMessage(), 'timed out');
+                    $this->warn("{$provider}: “{$query}”: ".Str::limit($e->getMessage(), 90));
+                }
+            }
+            if (! $limited) {
+                return null;
+            }
+        }
+
+        return null;
+    }
+
+    /** @return array<string, string>|null */
+    private function fromProvider(string $provider, string $query, string $file): ?array
     {
         $ok = function (string $id, string $text): bool {
             $words = preg_split('/[^a-z]+/', mb_strtolower($text)) ?: [];
 
             return ! isset($this->used[$id]) && array_intersect($words, self::BANNED) === [];
         };
-        try {
-            if ($key = config('services.unsplash.key')) {
-                $results = (array) Http::timeout(25)->withHeaders(['Authorization' => 'Client-ID '.$key, 'Accept-Version' => 'v1'])
+        if ($provider === 'unsplash' && ($key = config('services.unsplash.key'))) {
+            $results = str_starts_with($query, 'pin ')
+                ? [Http::timeout(25)->withHeaders(['Authorization' => 'Client-ID '.$key, 'Accept-Version' => 'v1'])->get('https://api.unsplash.com/photos/'.substr($query, 4))->throw()->json()]
+                : (array) Http::timeout(25)->withHeaders(['Authorization' => 'Client-ID '.$key, 'Accept-Version' => 'v1'])
                     ->get('https://api.unsplash.com/search/photos', ['query' => $query, 'per_page' => 15, 'content_filter' => 'high'])->throw()->json('results');
-                foreach ($results as $hit) {
-                    $about = trim(($hit['alt_description'] ?? '').' '.($hit['description'] ?? '').' '.implode(' ', array_column((array) ($hit['tags'] ?? []), 'title')).' '.($hit['slug'] ?? ''));
-                    if (! $ok('unsplash:'.$hit['id'], $about)) {
-                        continue;
-                    }
-                    // Unsplash asks API users to report each download.
-                    Http::timeout(10)->withHeaders(['Authorization' => 'Client-ID '.$key])->get((string) $hit['links']['download_location']);
-                    file_put_contents($file, Http::timeout(60)->get((string) $hit['urls']['regular'])->throw()->body());
-
-                    return ['id' => 'unsplash:'.$hit['id'], 'about' => (string) ($hit['alt_description'] ?? $query), 'source' => (string) $hit['links']['html'], 'author' => $hit['user']['name'].' ('.$hit['user']['links']['html'].')', 'licence' => 'Unsplash License, https://unsplash.com/license'];
+            foreach ($results as $hit) {
+                $about = trim(($hit['alt_description'] ?? '').' '.($hit['description'] ?? '').' '.implode(' ', array_column((array) ($hit['tags'] ?? []), 'title')).' '.($hit['slug'] ?? ''));
+                if (! $ok('unsplash:'.$hit['id'], $about)) {
+                    continue;
                 }
-            }
-            if ($key = config('services.pexels.key')) {
-                $results = (array) Http::timeout(25)->withHeaders(['Authorization' => (string) $key])->get('https://api.pexels.com/v1/search', ['query' => $query, 'per_page' => 15])->throw()->json('photos');
-                foreach ($results as $hit) {
-                    if (! $ok('pexels:'.$hit['id'], (string) ($hit['alt'] ?? ''))) {
-                        continue;
-                    }
-                    file_put_contents($file, Http::timeout(60)->get((string) $hit['src']['large'])->throw()->body());
+                // Unsplash asks API users to report each download.
+                Http::timeout(10)->withHeaders(['Authorization' => 'Client-ID '.$key])->get((string) $hit['links']['download_location']);
+                file_put_contents($file, Http::timeout(60)->get((string) $hit['urls']['regular'])->throw()->body());
 
-                    return ['id' => 'pexels:'.$hit['id'], 'about' => (string) ($hit['alt'] ?? $query), 'source' => (string) $hit['url'], 'author' => $hit['photographer'].' ('.$hit['photographer_url'].')', 'licence' => 'Pexels License, https://www.pexels.com/license/'];
-                }
+                return ['id' => 'unsplash:'.$hit['id'], 'about' => (string) ($hit['alt_description'] ?? $query), 'source' => (string) $hit['links']['html'], 'author' => $hit['user']['name'].' ('.$hit['user']['links']['html'].')', 'licence' => 'Unsplash License, https://unsplash.com/license'];
             }
-        } catch (Throwable $e) {
-            $this->warn("No photo for “{$query}”: ".Str::limit($e->getMessage(), 120));
+        }
+        if ($provider === 'pexels' && ($key = config('services.pexels.key'))) {
+            $results = (array) Http::timeout(25)->withHeaders(['Authorization' => (string) $key])->get('https://api.pexels.com/v1/search', ['query' => $query, 'per_page' => 15])->throw()->json('photos');
+            foreach ($results as $hit) {
+                if (! $ok('pexels:'.$hit['id'], (string) ($hit['alt'] ?? ''))) {
+                    continue;
+                }
+                file_put_contents($file, Http::timeout(60)->get((string) $hit['src']['large'])->throw()->body());
+
+                return ['id' => 'pexels:'.$hit['id'], 'about' => (string) ($hit['alt'] ?? $query), 'source' => (string) $hit['url'], 'author' => $hit['photographer'].' ('.$hit['photographer_url'].')', 'licence' => 'Pexels License, https://www.pexels.com/license/'];
+            }
         }
 
         return null;

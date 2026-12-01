@@ -245,6 +245,35 @@ final class ThemeDemo
         foreach (['Butter Chicken' => 2990, 'Suya Skewers' => 2490, 'Vegetable Biryani' => 2690, 'Mango Lassi' => 950] as $name => $old) {
             MenuItem::query()->where('name->en', $name)->update(['compare_at_minor' => $old]);
         }
+        // Rice dishes live together; realistic prep times per dish.
+        if (($rice = MenuCategory::query()->where('name->en', 'Biryani')->first()) !== null) {
+            $rice->update(['name' => ['en' => 'Biryani & Rice']]);
+        }
+        $rice ??= MenuCategory::query()->where('name->en', 'Biryani & Rice')->first();
+        if ($rice !== null) {
+            MenuItem::query()->where('name->en', 'Jollof Rice')->update(['menu_category_id' => $rice->id]);
+        }
+        foreach (['Garlic Naan' => 8, 'Cucumber Raita' => 5, 'Mango Lassi' => 4, 'Masala Chai' => 6, 'Chana Masala' => 12, 'Butter Chicken' => 15, 'Lamb Nihari' => 15,
+            'Chicken Dum Biryani' => 20, 'Vegetable Biryani' => 18, 'Jollof Rice' => 15, 'Suya Skewers' => 18, 'Tandoori Lamb Chops' => 25] as $name => $minutes) {
+            MenuItem::query()->where('name->en', $name)->update(['prep_minutes' => $minutes]);
+        }
+
+        // Two dishes with a required choice, so their cards show "Customise" and use the item modal.
+        foreach ([
+            'Chicken Dum Biryani' => ['Size', [['Regular', 0], ['Family (serves 3–4)', 1800]]],
+            'Butter Chicken' => ['Spice', [['Mild', 0], ['Medium', 0], ['Hot', 0]]],
+        ] as $dish => [$groupName, $options]) {
+            $item = MenuItem::query()->where('name->en', $dish)->first();
+            if ($item === null || AddonGroup::query()->where('internal_name', $groupName.': '.$dish)->exists()) {
+                continue;
+            }
+            $group = AddonGroup::query()->create(['name' => ['en' => $groupName], 'internal_name' => $groupName.': '.$dish, 'min_select' => 1, 'max_select' => 1, 'is_active' => true]);
+            foreach ($options as $j => [$label, $price]) {
+                Addon::query()->create(['addon_group_id' => $group->id, 'name' => ['en' => $label], 'price_minor' => $price, 'max_quantity' => 1, 'is_active' => true, 'sort' => $j]);
+            }
+            $item->addonGroups()->syncWithoutDetaching([$group->id]);
+        }
+
         // Set meals: their own category, each with an "Includes" list (shown on the card, never a choice).
         MenuItem::query()->whereIn('name->en', ['Chicken Dum Biryani', 'Lamb Nihari', 'Tandoori Lamb Chops'])->update(['is_set_meal' => false]);
         if (MenuItem::query()->where('name->en', 'Biryani Feast')->doesntExist() && ($menu = Menu::query()->first()) !== null) {

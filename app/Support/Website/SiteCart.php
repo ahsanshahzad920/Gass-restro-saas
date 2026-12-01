@@ -107,7 +107,7 @@ final class SiteCart
     }
 
     /**
-     * Quantity per item for lines without options (what the card steppers show).
+     * Quantity per item across all its lines, customised or not (what the card steppers show).
      *
      * @return array<int, int>
      */
@@ -115,12 +115,28 @@ final class SiteCart
     {
         $qty = [];
         foreach ($this->lines() as $line) {
-            if ($line['addons'] === [] && $line['variation'] === null) {
-                $qty[$line['item']] = ($qty[$line['item']] ?? 0) + (int) $line['quantity'];
-            }
+            $qty[$line['item']] = ($qty[$line['item']] ?? 0) + (int) $line['quantity'];
         }
 
         return $qty;
+    }
+
+    /** Stepper "−" on a customised dish: one fewer of its most recent line. */
+    public function decrement(MenuItem $item): void
+    {
+        $lines = $this->lines();
+        for ($i = count($lines) - 1; $i >= 0; $i--) {
+            if ($lines[$i]['item'] === $item->id) {
+                if ($lines[$i]['quantity'] > 1) {
+                    $lines[$i]['quantity']--;
+                } else {
+                    unset($lines[$i]);
+                }
+                $this->put(array_values($lines));
+
+                return;
+            }
+        }
     }
 
     /** Stepper: set the quantity of an item's plain line (0 removes it). */

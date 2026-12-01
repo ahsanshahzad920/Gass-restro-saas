@@ -137,3 +137,10 @@ Small choices made while building, so nobody has to guess later. Newest last.
 - Offer: live countdown and a copy-to-clipboard coupon chip. The Pickup/Delivery/Dine-in toggle sits in the header (lg and up); on phones the order page has it.
 - Demo images: explicit query per dish, category, about card, blog post and band. Photos are deduped by source id per restaurant, and results mentioning alcohol or pork are skipped. `--fresh` re-downloads. Unsplash's demo limit is about 50 requests per hour, so a full fresh run needs two passes; slots that hit the limit get drawn placeholders until the command runs again.
 - Checks: tools/hx-images.mjs lists every card and category image (no duplicates, no alcohol words). tools/hx-mobile-grid.mjs screenshots the 390 px list cards.
+
+## Heritage leftovers (2026-12-01)
+- Demo photos: Unsplash first, Pexels fallback (only when PEXELS_API_KEY is set), retries at 2s/5s/10s, resumes from cache, `--fresh` refetches. Ids are deduped; alcohol/pork/bar words are banned. Wrong matches are fixed by pinned Unsplash ids in the command.
+- Header: Reservation pill is back from lg; the order-mode switch is pills at ≥1440 and a compact "Pickup ▾" dropdown below that. On mobile the switch sits above the featured grid. The choice is stored per device (localStorage ws-mode).
+- Customise: required choice groups are seeded (Biryani size, Butter Chicken spice). The modal add updates the card stepper, the badge and the order bar from the cart summary `qty` map. "−" on a customised dish removes its most recent line.
+- Jollof moved into "Biryani & Rice"; prep times vary per dish.
+- Checked by tools/hx-verify.mjs (Customise flow + 390 px overlap).

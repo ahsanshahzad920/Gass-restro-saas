@@ -153,7 +153,7 @@
 .ws-dock-ask { align-items: center; background: var(--ws-accent); border-radius: var(--ws-radius-md, 12px); color: var(--color-on-accent); display: inline-flex; flex: none; font-weight: 800; gap: .4rem; min-height: 3.25rem; padding: .4rem 1rem; }
 .ws-dock .ws-orderbar-link { box-shadow: none; flex: 1; min-height: 3.25rem; }
 .ws-dock .ws-orderbar-link[hidden] { display: none; }
-body:has(.ws-dock > :not([hidden])) { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
+body:has(.ws-dock > :not([hidden])) { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
 .ws-cookie-open .ws-dock { bottom: 72px; }
 .ws-concierge-fab { display: none; }
 @media (max-width: 1023px) {

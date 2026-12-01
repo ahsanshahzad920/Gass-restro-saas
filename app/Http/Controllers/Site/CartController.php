@@ -71,8 +71,13 @@ final class CartController
     {
         $data = $request->validate(['item' => ['required', 'integer'], 'quantity' => ['required', 'integer', 'min:0', 'max:99']]);
         $item = MenuItem::query()->with(['addonGroups.addons', 'variations'])->where('is_active', true)->findOrFail($data['item']);
-        abort_if($this->cart->needsChoice($item), 409);
-        $this->cart->setQuantity($item, (int) $data['quantity']);
+        if ($this->cart->needsChoice($item)) {
+            // Customised dishes only go down here; adding one more opens the item modal.
+            abort_unless((int) $data['quantity'] < ($this->cart->quantities()[$item->id] ?? 0), 409);
+            $this->cart->decrement($item);
+        } else {
+            $this->cart->setQuantity($item, (int) $data['quantity']);
+        }
 
         return $request->wantsJson() ? response()->json($this->summary()) : back();
     }
