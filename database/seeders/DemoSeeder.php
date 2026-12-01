@@ -103,6 +103,17 @@ class DemoSeeder extends Seeder
                 Menu::query()->create(['name' => ['en' => 'Menu'], 'is_active' => true])->categories()->sync([$category->id]);
             }
         });
+
+        // One demo restaurant per website theme (photos: php artisan website:demo-images {theme}).
+        foreach ([
+            ['saffron-house', 'Saffron House', 'saffron@example.com', 'Ravi Menon', 'AUD', 'Australia/Sydney', 'AU'],
+            ['sweet-swirl', 'Sweet Swirl', 'swirl@example.com', 'Nina Ortiz', 'USD', 'America/Los_Angeles', 'US'],
+            ['stackd-burgers', "Stack'd Burgers", 'stackd@example.com', 'Jay Brooks', 'USD', 'America/Chicago', 'US'],
+        ] as [$slug, $name, $email, $owner, $currency, $zone, $country]) {
+            $tenant = $this->restaurant($slug, $name, $email, $owner, $currency, $zone, $country);
+            $this->allModules($tenant);
+            $tenant->run(fn () => Demo\ThemeDemo::run(Demo\ThemeDemo::specs()[$slug]));
+        }
     }
 
     /** A demo plan with every module, so every screen can be tried. */

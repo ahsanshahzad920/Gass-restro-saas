@@ -2,8 +2,18 @@
 @php
     $cart = app(\App\Support\Website\SiteCart::class);
     $money = \App\Support\Money\MoneyFormat::for(tenant());
+    $shopConfig = [
+        'currency' => $money->forBrowser(),
+        'note' => \App\Support\Website\Website::priceNote(),
+        'cartUrl' => route('tenant.site.menu'),
+        'addUrl' => route('tenant.site.cart.add'),
+        'addonUrl' => url('site/cart/__LINE__/addon'),
+        'concierge' => url('api/v1/concierge'),
+    ];
+    $under = str_replace(['.00', ',00'], '', $money->format(1500));
+    $chips = [__('Spicy'), __('Vegetarian'), __('Under :amount', ['amount' => $under]), __('For 2 people'), __('Surprise me')];
 @endphp
-<script>window.wsShop = @json(['currency' => $money->forBrowser(), 'note' => \App\Support\Website\Website::priceNote(), 'cartUrl' => route('tenant.site.menu'), 'addUrl' => route('tenant.site.cart.add'), 'addonUrl' => url('site/cart/__LINE__/addon'), 'concierge' => url('api/v1/concierge')]);</script>
+<script>window.wsShop = {{ \Illuminate\Support\Js::from($shopConfig) }};</script>
 
 <dialog id="ws-item-modal" class="ws-modal" aria-labelledby="ws-item-title">
     <form method="dialog" class="ws-modal-close"><button class="ws-icon-btn" aria-label="{{ __('Close') }}"><x-ui.icon name="x" class="size-5" /></button></form>
@@ -31,7 +41,7 @@
         <h2 id="ws-concierge-title" class="ws-h text-2xl font-bold">{{ __('What should I eat?') }}</h2>
         <p class="mt-1 text-sm opacity-80">{{ __('Tell us what you feel like. Allergies? Please tell the staff too.') }}</p>
         <div class="mt-4 flex flex-wrap gap-2" role="group" aria-label="{{ __('Quick ideas') }}">
-            @foreach ([__('Spicy'), __('Vegetarian'), __('Under :amount', ['amount' => str_replace(['.00', ',00'], '', $money->format(1500))]), __('For 2 people'), __('Surprise me')] as $chip)
+            @foreach ($chips as $chip)
                 <button type="button" class="ws-chip-btn" data-concierge-chip>{{ $chip }}</button>
             @endforeach
         </div>

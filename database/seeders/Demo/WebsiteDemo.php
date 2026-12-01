@@ -28,7 +28,7 @@ final class WebsiteDemo
 
         TenantSite::query()->firstOrCreate([])->update([
             'is_published' => true,
-            'theme_key' => 'masala',
+            'theme_key' => 'heritage',
             'tagline' => ['en' => 'West, East and Southern African cooking, from the coals to your table'],
             'about' => ['en' => "Baobab Table started as a Sunday supper for friends in a Fitzroy backyard. Today two kitchens cook the dishes we grew up with: smoky jollof, slow doro wat, nyama choma straight off the coals.\n\nWe buy from local growers, grind our own spice blends and make every sauce in house."],
             'social_links' => ['instagram' => 'https://instagram.com/', 'facebook' => 'https://facebook.com/'],

@@ -44,3 +44,23 @@ Generated 2026-12-01.
 | masala chai | https://unsplash.com/photos/clear-drinking-glass-with-brown-liquid-zzJO0o4M184 | Shubham Dhage (https://unsplash.com/@theshubhamdhage) | Unsplash License, https://unsplash.com/license |
 | indian thali | https://unsplash.com/photos/a-tray-of-food-with-rice-sauces-and-pita-bread-yxZlyvmqORo | Jinish Shah (https://unsplash.com/@jinishshah_) | Unsplash License, https://unsplash.com/license |
 | chef portrait | https://unsplash.com/photos/man-in-white-button-up-shirt-and-black-vest-FMh5o5m5N9E | Rc Cf (https://unsplash.com/@rccf) | Unsplash License, https://unsplash.com/license |
+
+## Heritage
+
+Generated 2026-12-01.
+
+| Subject | Source | Author | Licence |
+|---|---|---|---|
+| Chicken Dum Biryani food | https://unsplash.com/photos/cooked-food-on-white-ceramic-plate-0j4bisyPo3M | Shreyak Singh (https://unsplash.com/@shreyaksingh) | Unsplash License, https://unsplash.com/license |
+| Vegetable Biryani food | https://unsplash.com/photos/cooked-food-on-white-ceramic-plate-0j4bisyPo3M | Shreyak Singh (https://unsplash.com/@shreyaksingh) | Unsplash License, https://unsplash.com/license |
+| Butter Chicken food | https://unsplash.com/photos/brown-and-green-dish-on-brown-wooden-bowl-sqcH2q7lkvo | Raman (https://unsplash.com/@potofgold07) | Unsplash License, https://unsplash.com/license |
+| Lamb Nihari food | https://unsplash.com/photos/a-bowl-of-food-sitting-on-top-of-a-table-zRZxs9tDha0 | Perspective Studio (https://unsplash.com/@perspectievstudio) | Unsplash License, https://unsplash.com/license |
+| Chana Masala food | https://unsplash.com/photos/steamed-rice-and-meat-dish-EdzsUFqHbaY | Dragne Marius (https://unsplash.com/@marius_dragne) | Unsplash License, https://unsplash.com/license |
+| indian thali | https://unsplash.com/photos/a-silver-plate-topped-with-rice-and-different-types-of-food-dncjnYtmWHo | Zoshua Colah (https://unsplash.com/@zoshuacolah) | Unsplash License, https://unsplash.com/license |
+| Tandoori Lamb Chops food | https://unsplash.com/photos/a-wooden-plate-topped-with-meat-on-top-of-a-wooden-table-5UkRSsJFxYw | Mayumi Maciel (https://unsplash.com/@mayumimaciel) | Unsplash License, https://unsplash.com/license |
+| Garlic Naan food | https://unsplash.com/photos/a-plate-of-food-on-a-black-surface-ZwLHILZ9ML0 | Ananthan Chithiraikani (https://unsplash.com/@ananthan8110) | Unsplash License, https://unsplash.com/license |
+| Jollof Rice food | https://unsplash.com/photos/jollof-rice-with-grilled-fish-dinner-PqG32DYCTM8 | Keesha's Kitchen (https://unsplash.com/@keeshasskitchen) | Unsplash License, https://unsplash.com/license |
+| Cucumber Raita food | https://unsplash.com/photos/cucumber-lot-2GiRcLP_jkI | Harshal S. Hirve (https://unsplash.com/@harshalhirve) | Unsplash License, https://unsplash.com/license |
+| Mango Lassi food | https://unsplash.com/photos/hand-holding-mango-juice-in-street-MpKPq9sWYSM | CR (https://unsplash.com/@cr029) | Unsplash License, https://unsplash.com/license |
+| Masala Chai food | https://unsplash.com/photos/a-glass-of-orange-juice-and-some-toast-on-a-plate-DPBWHb2X81w | Ananthan Chithiraikani (https://unsplash.com/@ananthan8110) | Unsplash License, https://unsplash.com/license |
+| chef portrait kitchen | https://unsplash.com/photos/chef-chopping-vegetables-in-restaurant-kitchen-y-XZf_TNRms | Pylyp Sukhenko (https://unsplash.com/@novokayn) | Unsplash License, https://unsplash.com/license |

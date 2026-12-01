@@ -1,0 +1,62 @@
+/* Spice & Heritage: warm modern luxury. Parchment, burnt saffron, deep teal, gold hairlines, Fraunces. */
+@import '../../../css/website.css';
+
+.ws-heritage {
+    --ws-gold: #d4a24c;
+    --ws-menu-cols: 3;
+    /* Paper grain: a tiny inline SVG noise, < 1 KB */
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .25 0 0 0 0 .15 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.ws-heritage :where(h1, h2, h3, .ws-h) { font-weight: 600; letter-spacing: -0.015em; }
+.ws-heritage .ws-eyebrow { color: var(--ws-accent); letter-spacing: .16em; }
+.ws-heritage .ws-btn { min-height: 3rem; padding-inline: 1.6rem; }
+.ws-heritage .ws-btn-outline { border-color: color-mix(in srgb, var(--ws-heading) 35%, transparent); color: var(--ws-heading); }
+.ws-heritage .ws-btn-outline:hover { border-color: var(--ws-primary); color: var(--ws-primary); }
+
+/* Header: over the hero, then solid + blur */
+.ws-heritage-header { inset-inline: 0; position: fixed; top: 0; transition: background-color .25s, box-shadow .25s; z-index: 40; }
+.ws-heritage-header.is-scrolled { backdrop-filter: blur(14px); background: color-mix(in srgb, var(--ws-bg) 86%, transparent); box-shadow: 0 1px 0 var(--ws-border); }
+.ws-heritage .ws-navlink { padding-block: .35rem; position: relative; }
+.ws-heritage .ws-navlink.is-active::after, .ws-heritage .ws-navlink:hover::after { background: var(--ws-gold); bottom: -2px; content: ''; height: 1px; inset-inline: 0; position: absolute; }
+.ws-heritage .ws-mobile-nav { background: var(--ws-bg); border-top: 1px solid var(--ws-border); }
+
+/* Hero */
+.ws-heritage-hero { background: radial-gradient(70rem 40rem at 80% 30%, color-mix(in srgb, var(--ws-primary) 10%, transparent), transparent 70%); position: relative; }
+.ws-heritage-h1 { font-size: clamp(2.25rem, 5.6vw, 4.5rem); line-height: 1.05; }
+.ws-hero-facts { display: flex; flex-wrap: wrap; gap: .6rem 1.4rem; font-size: .92rem; }
+.ws-hero-facts li { align-items: center; display: inline-flex; gap: .45rem; }
+.ws-heritage-scene { border-radius: 50% 50% var(--ws-radius-lg) var(--ws-radius-lg); max-width: 36rem; justify-self: center; overflow: hidden; background: radial-gradient(circle at 50% 60%, #3a2a20, #1c120c); }
+.ws-heritage-scene .ws-scene-img { mix-blend-mode: normal; }
+.ws-heritage-divider { color: var(--ws-gold); display: block; height: 1.5rem; margin: 0 auto; max-width: 18rem; width: 60%; }
+
+/* Signature cards: large, lift on hover */
+.ws-heritage .ws-hscroll { grid-auto-columns: min(82%, 24rem); }
+.ws-heritage .ws-item { border-radius: var(--ws-radius-lg); box-shadow: 0 1px 0 var(--ws-border); }
+.ws-heritage .ws-item-big .ws-item-name { font-size: 1.45rem; }
+.ws-heritage .ws-tag { border-color: color-mix(in srgb, var(--ws-gold) 55%, transparent); }
+
+/* Category rail */
+.ws-cat-rail { display: flex; gap: 1.5rem; justify-content: center; flex-wrap: wrap; }
+.ws-cat { display: grid; gap: .6rem; justify-items: center; text-align: center; }
+.ws-cat-ring { border: 2px solid transparent; border-radius: 999px; display: block; padding: 4px; transition: border-color .2s; }
+.ws-cat:hover .ws-cat-ring, .ws-cat.is-active .ws-cat-ring { border-color: var(--ws-primary); }
+.ws-cat-img { aspect-ratio: 1; border-radius: 999px; object-fit: cover; width: 6.5rem; }
+
+/* Menu */
+.ws-heritage .ws-menu-cat { border-bottom: 1px solid color-mix(in srgb, var(--ws-gold) 45%, transparent); padding-bottom: .5rem; }
+.ws-heritage .ws-chip-btn.is-active { background: var(--ws-accent); border-color: var(--ws-accent); color: var(--color-on-accent); }
+
+/* Story, reviews, catering, location */
+.ws-heritage .ws-story { background: var(--ws-alt); }
+.ws-heritage .ws-value-icon { border-color: var(--ws-gold); color: var(--ws-gold); }
+.ws-heritage .ws-rating strong { color: var(--ws-primary); }
+.ws-heritage .ws-catering { background: var(--ws-accent); color: #fff; --ws-heading: #fff; }
+.ws-heritage .ws-catering .ws-btn-solid { background: var(--ws-gold); color: #2a1a12; }
+
+/* Footer */
+.ws-heritage-footer { background: var(--ws-ink); color: #e9dccb; --ws-heading: #fff; padding-top: 2.5rem; }
+.ws-heritage-footer .ws-heritage-divider { color: var(--ws-gold); }
+.ws-heritage-footer a:hover { color: var(--ws-gold); }
+
+/* Order page and other inner pages sit below the fixed header */
+.ws-heritage .ws-page-header { padding-top: 5rem; }

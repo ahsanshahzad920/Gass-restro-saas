@@ -1,0 +1,37 @@
+{
+    "name": "Spice & Heritage",
+    "description": "Warm modern luxury for desi, African and heritage kitchens: parchment tones, burnt saffron and deep teal, Fraunces headings, gold line patterns and a 3D copper handi in the hero.",
+    "preview": "preview.svg",
+    "sections": ["header", "hero", "signature", "categories", "menu_grid", "story", "reviews", "catering", "location_hours", "footer"],
+    "defaults": {
+        "primary": "#C2410C",
+        "accent": "#0F766E",
+        "background": "#FBF6EE",
+        "alt": "#F5EBDD",
+        "text": "#4A3528",
+        "heading": "#2A1A12",
+        "border": "#E8D9C4",
+        "ink": "#2A1A12",
+        "gold": "#D4A24C",
+        "heading_font": "Fraunces",
+        "body_font": "Inter",
+        "body_weight": "400",
+        "radius": "999px",
+        "radius_sm": "10px",
+        "radius_md": "14px",
+        "radius_lg": "20px"
+    },
+    "surfaces": {
+        "card": "#FFFFFF",
+        "sunken": "#F5EBDD",
+        "line": "#E8D9C4",
+        "line-strong": "#8A6F58",
+        "ink": "#2A1A12",
+        "ink-soft": "#4A3528"
+    },
+    "variants": {
+        "card": "desi",
+        "catering": "Catering & events",
+        "catering_cta": "Get a catering quote"
+    }
+}
