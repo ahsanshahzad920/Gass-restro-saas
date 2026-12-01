@@ -40,9 +40,11 @@ use App\Support\Growth\Loyalty;
 use App\Support\Growth\Pricing;
 use App\Support\Settings\TenantSettings;
 use BackedEnum;
+use Carbon\CarbonImmutable;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use UnitEnum;
@@ -144,6 +146,13 @@ class Pos extends Page
     public string $cashNote = '';
 
     public ?int $cancelReason = null;
+
+    public ?int $waiterId = null;
+
+    public ?string $pickupAt = null;
+
+    /** @var list<int> Items chosen for "split by item" */
+    public array $splitItems = [];
 
     public static function getNavigationLabel(): string
     {
@@ -306,8 +315,6 @@ class Pos extends Page
 
             return;
         }
-
-        $this->orderId = null;
 
         if ($item->addonGroups->isNotEmpty() || $item->variations->where('is_active', true)->isNotEmpty()) {
             $this->editingItem = $item->id;
@@ -556,14 +563,23 @@ class Pos extends Page
             return null;
         }
 
+        // An order is open on screen: these dishes are a new round for it, with their own kitchen ticket.
+        if (($loaded = $this->order()) !== null) {
+            $order = app(PlaceOrder::class)->addItems($loaded, $this->lines(), $operator);
+            $this->cart = [];
+            $this->payAmount = $this->major($this->due($order));
+            Notification::make()->success()->title(__('New items for #:n sent to the kitchen', ['n' => $order->daily_number]))->send();
+
+            return $order;
+        }
+
         if ($type === OrderType::DineIn && $this->tableId === null) {
             $this->dispatch('pos-show', tab: 'tables');
             throw ValidationException::withMessages(['tableId' => __('Choose a table.')]);
         }
 
-        $order = app(PlaceOrder::class)->handle($this->branch() ?? abort(404), $type, OrderChannel::Pos, array_map(fn ($l) => [
-            'menu_item_id' => $l['item'], 'variation_id' => $l['variation'], 'quantity' => $l['quantity'], 'addons' => $l['addons'], 'notes' => $l['notes'] ?: null,
-        ], $this->cart), [
+        $order = app(PlaceOrder::class)->handle($this->branch() ?? abort(404), $type, OrderChannel::Pos, $this->lines(), [
+            'waiter_id' => $this->waiterId, 'scheduled_for' => $type === OrderType::Collection && $this->pickupAt ? CarbonImmutable::parse($this->pickupAt, tenant()->timezone ?? 'UTC')->utc() : null,
             'table_id' => $type === OrderType::DineIn ? $this->tableId : null, 'customer_name' => $this->customerName ?: $this->customer()?->name, 'customer_id' => $this->customerId,
             'pos_session_id' => $session->id, 'created_by_id' => $operator->id, 'discounts' => $this->discounts(),
             'notes' => trim(($this->guests > 0 ? __(':n guests', ['n' => $this->guests]).'. ' : '').$this->orderNote) ?: null,
@@ -582,8 +598,17 @@ class Pos extends Page
         return $order;
     }
 
+    /** @return list<array<string, mixed>> */
+    private function lines(): array
+    {
+        return array_map(fn ($l) => ['menu_item_id' => $l['item'], 'variation_id' => $l['variation'], 'quantity' => $l['quantity'], 'addons' => $l['addons'], 'notes' => $l['notes'] ?: null], $this->cart);
+    }
+
     private function resetOrder(): void
     {
+        $this->waiterId = null;
+        $this->pickupAt = null;
+        $this->splitItems = [];
         $this->cart = [];
         $this->code = '';
         $this->manualDiscountId = null;
@@ -616,6 +641,64 @@ class Pos extends Page
         $this->orderId = null;
         $this->paidReference = null;
         $this->dispatch('close-pos-modal');
+    }
+
+    /** @return array<int, string> */
+    public function staffOptions(): array
+    {
+        return User::query()->whereIn('id', Membership::query()->where('status', 'active')->select('user_id'))->orderBy('name')->pluck('name', 'id')->all();
+    }
+
+    public function assignWaiter(): void
+    {
+        $order = $this->order() ?? abort(404);
+        $order->forceFill(['waiter_id' => $this->waiterId])->save();
+        activity('orders')->causedBy($this->operator() ?? auth()->user())->performedOn($order)->event('order.waiter')->withProperties(['waiter_id' => $this->waiterId])->log('Waiter assigned');
+        Notification::make()->success()->title(__('Waiter assigned'))->send();
+    }
+
+    /** Moves an open dine-in order to another table. */
+    public function moveTable(int $tableId): void
+    {
+        $order = $this->order() ?? abort(404);
+        $table = DiningTable::query()->where('branch_id', $order->branch_id)->findOrFail($tableId);
+        $old = $order->dining_table_id;
+        $order->forceFill(['dining_table_id' => $table->id, 'table_name' => $table->name, 'type' => OrderType::DineIn])->save();
+        $table->forceFill(['status' => DiningTableStatus::Occupied])->save();
+
+        if ($old !== null && ! Order::query()->where('dining_table_id', $old)->whereNotIn('status', [OrderStatus::Completed, OrderStatus::Cancelled])->exists()) {
+            DiningTable::query()->whereKey($old)->update(['status' => DiningTableStatus::Available]);
+        }
+
+        activity('orders')->causedBy($this->operator() ?? auth()->user())->performedOn($order)->event('order.table_moved')->withProperties(['from' => $old, 'to' => $table->id])->log('Table moved');
+        Notification::make()->success()->title(__('Moved to :table', ['table' => $table->name]))->send();
+    }
+
+    /** Split by item: the amount becomes the total of the ticked items. */
+    public function updatedSplitItems(): void
+    {
+        $order = $this->order();
+        if ($order !== null && $this->splitItems !== []) {
+            $this->payAmount = $this->major(min($this->due($order), (int) $order->items->whereIn('id', array_map(intval(...), $this->splitItems))->sum('total_minor')));
+        }
+    }
+
+    /** What the customer-facing screen shows, refreshed on every change. */
+    public function dehydrate(): void
+    {
+        if ($this->registerId === null) {
+            return;
+        }
+
+        $order = $this->order();
+        Cache::put('pos-display.'.tenant()?->getTenantKey().'.'.$this->registerId, [
+            'lines' => array_map(fn ($l) => ['name' => $l['name'], 'options' => $l['options'], 'quantity' => $l['quantity'], 'total' => $l['unit'] * $l['quantity']], $this->cart),
+            'order' => $order === null ? null : ['number' => $order->daily_number, 'total' => $order->total_minor, 'due' => $this->due($order),
+                'items' => $order->items->map(fn ($i) => ['name' => $i->name, 'quantity' => $i->quantity, 'total' => $i->total_minor])->all()],
+            'estimate' => $this->cartTotal() - $this->preview(),
+            'paid' => $this->paidReference !== null, 'change' => $this->paidChange,
+            'at' => now()->toIso8601String(),
+        ], now()->addHours(12));
     }
 
     public function order(): ?Order

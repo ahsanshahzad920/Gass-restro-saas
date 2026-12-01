@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\URL;
  * @property string $format
  * @property string $status
  * @property string|null $path
+ * @property string|null $sha256
  * @property int $rows
  * @property string|null $error
  * @property CarbonImmutable|null $completed_at

@@ -45,7 +45,7 @@ final class RunDataExport implements ShouldQueue
             }
 
             $writer->close();
-            $export->forceFill(['status' => 'done', 'path' => $path, 'rows' => $rows, 'completed_at' => now(), 'expires_at' => now()->addDay()])->save();
+            $export->forceFill(['status' => 'done', 'path' => $path, 'sha256' => hash_file('sha256', Storage::disk('local')->path($path)) ?: null, 'rows' => $rows, 'completed_at' => now(), 'expires_at' => now()->addDay()])->save();
             $export->user?->notify(new ExportReady($export));
         } catch (Throwable $e) {
             $export->forceFill(['status' => 'failed', 'error' => mb_substr($e->getMessage(), 0, 250)])->save();

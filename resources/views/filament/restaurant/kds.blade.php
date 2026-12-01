@@ -22,10 +22,12 @@
         @forelse ($this->orders() as $order)
             @php($minutes = (int) $order->placed_at->diffInMinutes(now()))
             @php($late = $minutes >= $delay && ! in_array($order->status->value, ['ready', 'completed'], true))
-            <article @class(['panel grid content-start gap-3 p-4', 'ring-2 ring-danger' => $late]) aria-labelledby="ticket-{{ $order->id }}">
+            @foreach ($order->items->groupBy('batch') as $batch => $roundItems)
+            @php($order->setRelation('items', $roundItems))
+            <article @class(['panel grid content-start gap-3 p-4', 'ring-2 ring-danger' => $late]) aria-labelledby="ticket-{{ $order->id }}-{{ $batch }}">
                 <header class="flex items-start justify-between gap-2">
                     <div>
-                        <h2 id="ticket-{{ $order->id }}" class="text-2xl font-extrabold">#{{ str_pad((string) $order->daily_number, 2, '0', STR_PAD_LEFT) }}</h2>
+                        <h2 id="ticket-{{ $order->id }}-{{ $batch }}" class="text-2xl font-extrabold">#{{ str_pad((string) $order->daily_number, 2, '0', STR_PAD_LEFT) }}@if ($batch > 1) <span class="text-base font-semibold text-accent-ink">· {{ __('Round :n', ['n' => $batch]) }}</span>@endif</h2>
                         <p class="text-ink-soft">{{ __(ucfirst(str_replace('_', ' ', $order->type->value))) }} · {{ $order->table_name ? __('Table :name', ['name' => $order->table_name]) : $order->customer_name }}</p>
                     </div>
                     <p @class(['pill', 'font-bold' => $late])><time datetime="{{ $order->placed_at->toIso8601String() }}">{{ trans_choice(':count min|:count min', $minutes, ['count' => $minutes]) }}</time>@if ($late) · {{ __('Late') }}@endif</p>
@@ -57,6 +59,7 @@
                     @endif
                 @endcan
             </article>
+            @endforeach
         @empty
             <p class="text-ink-soft">{{ __('No tickets. New orders appear here by themselves.') }}</p>
         @endforelse

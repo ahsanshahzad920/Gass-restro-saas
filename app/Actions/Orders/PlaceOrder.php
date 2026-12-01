@@ -8,6 +8,7 @@ use App\Enums\OrderChannel;
 use App\Enums\OrderStatus;
 use App\Enums\OrderType;
 use App\Enums\PaymentStatus;
+use App\Events\Orders\KitchenItemChanged;
 use App\Events\Orders\OrderPlaced;
 use App\Models\Addon;
 use App\Models\Branch;
@@ -24,9 +25,11 @@ use App\Models\OrderStatusHistory;
 use App\Models\OrderTax;
 use App\Models\Tax;
 use App\Models\Tenant;
+use App\Models\User;
 use App\Models\VoucherCode;
 use App\Support\Branches\BusinessDay;
 use App\Support\Orders\OrderNumbers;
+use App\Support\Printing\Printing;
 use App\Support\Settings\TenantSettings;
 use App\Support\Tax\TaxEngine;
 use App\Support\Tax\TaxLine;
@@ -118,6 +121,8 @@ final readonly class PlaceOrder
                 'total_minor' => $total,
                 'refunded_minor' => 0,
                 'notes' => $context['notes'] ?? null,
+                'waiter_id' => $context['waiter_id'] ?? null,
+                'scheduled_for' => $context['scheduled_for'] ?? null,
                 'locale' => app()->getLocale(),
                 'placed_at' => now(),
             ])->save();
@@ -170,6 +175,78 @@ final readonly class PlaceOrder
 
             return $order;
         });
+    }
+
+    /**
+     * Adds a new round of items to an order already sent to the kitchen. The new items form their own
+     * kitchen ticket (batch), totals and tax are updated, and a paid order owes the difference.
+     *
+     * @param  list<array<string, mixed>>  $lines
+     */
+    public function addItems(Order $order, array $lines, ?User $by = null): Order
+    {
+        if ($lines === [] || in_array($order->status, [OrderStatus::Completed, OrderStatus::Cancelled], true)) {
+            throw ValidationException::withMessages(['lines' => __('Items can only be added to an open order.')]);
+        }
+
+        $branch = Branch::query()->findOrFail($order->branch_id);
+        $priced = array_map(fn (array $line): array => $this->price($branch, $line), $lines);
+        $inclusive = (bool) $this->settings->get('taxes.inclusive');
+        $taxed = $this->taxes->calculate(
+            array_map(fn (array $p, int $i): TaxLine => new TaxLine((string) $i, $p['total'], $p['tax'] ? [$p['tax']->id => TaxEngine::rate((string) $p['tax']->rate)] : []), $priced, array_keys($priced)),
+            $inclusive, (string) $this->settings->get('taxes.rounding'),
+        );
+
+        $added = DB::transaction(function () use ($order, $priced, $taxed, $inclusive, $by) {
+            $order = Order::query()->lockForUpdate()->findOrFail($order->id);
+            $batch = (int) OrderItem::query()->where('order_id', $order->id)->max('batch') + 1;
+            $ids = [];
+
+            foreach ($priced as $i => $p) {
+                $line = $taxed->lines[$i];
+                $item = new OrderItem;
+                $item->forceFill([
+                    'order_id' => $order->id, 'batch' => $batch, 'menu_item_id' => $p['item']->id, 'menu_item_variation_id' => $p['variation']?->id,
+                    'name' => $p['item']->name, 'variation_name' => $p['variation']?->name, 'category_name' => $p['item']->menuCategory?->name,
+                    'kitchen_station' => $p['item']->kitchen_station, 'kitchen_status' => 'new', 'quantity' => $p['quantity'], 'unit_price_minor' => $p['unit'],
+                    'addons_minor' => $p['addons_total'], 'discount_minor' => 0, 'tax_rate' => $p['tax'] ? (string) $p['tax']->rate : '0', 'tax_id' => $p['tax']?->id,
+                    'tax_minor' => $line->taxMinor, 'total_minor' => $line->grossMinor, 'notes' => $p['notes'],
+                ])->save();
+                foreach ($p['addons'] as $addon) {
+                    (new OrderItemAddon)->forceFill(['order_item_id' => $item->id, 'addon_id' => $addon['addon']->id, 'group_name' => $addon['addon']->addonGroup?->name,
+                        'name' => $addon['addon']->name, 'quantity' => $addon['quantity'], 'price_minor' => $addon['addon']->price_minor])->save();
+                }
+                $ids[] = $item->id;
+            }
+
+            foreach ($taxed->byTax() as $taxId => $amount) {
+                $tax = Tax::withTrashed()->find($taxId);
+                $taxable = array_sum(array_map(fn ($l) => isset($l->taxes[$taxId]) ? $l->netMinor : 0, $taxed->lines));
+                $row = OrderTax::query()->where('order_id', $order->id)->where('name', $tax->name ?? '?')->where('rate', $tax !== null ? (string) $tax->rate : '0')->first();
+                $row !== null
+                    ? $row->forceFill(['taxable_minor' => $row->taxable_minor + $taxable, 'amount_minor' => $row->amount_minor + $amount])->save()
+                    : (new OrderTax)->forceFill(['order_id' => $order->id, 'name' => $tax->name ?? '?', 'rate' => $tax !== null ? (string) $tax->rate : '0', 'is_inclusive' => $inclusive, 'taxable_minor' => $taxable, 'amount_minor' => $amount])->save();
+            }
+
+            $reopen = $order->status === OrderStatus::Ready;
+            $order->forceFill([
+                'subtotal_minor' => $order->subtotal_minor + array_sum(array_column($priced, 'total')),
+                'tax_minor' => $order->tax_minor + ($inclusive ? 0 : $taxed->tax()),
+                'tax_included_minor' => $order->tax_included_minor + ($inclusive ? $taxed->tax() : 0),
+                'total_minor' => $order->total_minor + $taxed->gross(),
+                'status' => $reopen ? OrderStatus::Preparing : $order->status,
+                'payment_status' => PaymentStatus::Pending,
+            ])->save();
+            (new OrderStatusHistory)->forceFill(['order_id' => $order->id, 'user_id' => $by?->id, 'from_status' => $reopen ? OrderStatus::Ready : $order->status, 'to_status' => $order->status, 'note' => __('Round :n added', ['n' => $batch])])->save();
+
+            return [$order, $ids];
+        });
+
+        [$order, $ids] = $added;
+        KitchenItemChanged::dispatch($order);
+        app(Printing::class)->kitchen($order, OrderItem::query()->with('addons')->whereKey($ids)->get());
+
+        return $order;
     }
 
     /**

@@ -40,3 +40,8 @@ Small choices made while building, so nobody has to guess later. Newest last.
 - Printers are reached through a print agent on the branch network (a browser or server cannot reach a LAN printer). The agent polls the API; jobs are plain text laid out for 58/80 mm and the agent turns them into ESC/POS. Without printers nothing is queued and the POS prints through the browser.
 - FCM uses the HTTP v1 API with an OAuth access token pasted in; turning a service-account key into tokens automatically is left for later.
 - A text to a guest goes by WhatsApp when it is on, otherwise SMS.
+- Database restore exists only on the platform admin side: one database holds every restaurant, so an owner can never restore it. Restore needs the super admin's password, typing RESTORE, a matching SHA-256, and makes a safety backup first; it pipes the dump into the mysql client.
+- "Pick-up" is a new order type (collection) with an optional pickup time; "Takeaway" stays the existing pickup type for orders collected straight away.
+- Adding dishes to a sent order creates a new round (batch) shown as its own kitchen ticket; an order that was Ready goes back to Preparing; a paid order becomes unpaid for the difference.
+- The customer display reads the till's state from the cache every second (no socket needed); broadcasting stays optional.
+- Split by item fills the amount from the ticked items; it does not track which items were paid.

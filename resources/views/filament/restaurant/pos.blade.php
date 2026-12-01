@@ -145,11 +145,31 @@
                         <h2 class="text-lg font-bold">{{ __('Order #:n', ['n' => $loaded->daily_number]) }} <span class="text-ink-soft">· {{ $loaded->table_name ?? $loaded->customer_name }}</span></h2>
                         <button type="button" class="btn btn-quiet min-h-11" wire:click="newOrder">{{ __('New order') }}</button>
                     </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <label class="grid gap-1"><span class="text-sm font-medium">{{ __('Waiter') }}</span>
+                            <select wire:model="waiterId" wire:change="assignWaiter" class="input min-h-11"><option value="">{{ $loaded->waiter_id ? \App\Models\User::query()->whereKey($loaded->waiter_id)->value('name') : __('None') }}</option>@foreach ($this->staffOptions() as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
+                        <label class="grid gap-1"><span class="text-sm font-medium">{{ __('Move to table') }}</span>
+                            <select wire:change="moveTable($event.target.value)" class="input min-h-11"><option value="">{{ $loaded->table_name ?? __('Choose…') }}</option>@foreach ($this->tables()->where('status', \App\Enums\DiningTableStatus::Available) as $t)<option value="{{ $t->id }}">{{ $t->name }}</option>@endforeach</select></label>
+                    </div>
                     <ul class="min-h-0 flex-1 divide-y divide-line overflow-y-auto">
-                        @foreach ($loaded->items as $item)
-                            <li class="flex justify-between gap-3 py-2"><span>{{ $item->quantity }} × {{ $item->name }}@foreach ($item->addons as $a)<span class="block text-sm text-ink-soft">+ {{ $a->name }}</span>@endforeach</span><span class="tabular-nums">{{ $money($item->total_minor) }}</span></li>
+                        @foreach ($loaded->items->groupBy('batch') as $batch => $items)
+                            @if ($loaded->items->max('batch') > 1)<li class="pt-2 text-sm font-semibold text-ink-soft">{{ __('Round :n', ['n' => $batch]) }}</li>@endif
+                            @foreach ($items as $item)
+                                <li class="flex justify-between gap-3 py-2"><span>{{ $item->quantity }} × {{ $item->name }}@foreach ($item->addons as $a)<span class="block text-sm text-ink-soft">+ {{ $a->name }}</span>@endforeach</span><span class="tabular-nums">{{ $money($item->total_minor) }}</span></li>
+                            @endforeach
                         @endforeach
+                        @if ($cart !== [])
+                            <li class="pt-2 text-sm font-semibold text-primary-ink">{{ __('New round, not sent yet') }}</li>
+                            @foreach ($cart as $i => $line)
+                                <li class="flex items-center justify-between gap-2 py-2" wire:key="new-{{ $i }}"><span>{{ $line['quantity'] }} × {{ $line['name'] }}</span>
+                                    <span class="flex items-center gap-1"><span class="tabular-nums">{{ $money($line['unit'] * $line['quantity']) }}</span>
+                                        <button type="button" class="grid size-11 place-items-center rounded-full text-danger" wire:click="remove({{ $i }})" aria-label="{{ __('Remove :item', ['item' => $line['name']]) }}"><x-ui.icon name="trash-2" class="size-4" /></button></span></li>
+                            @endforeach
+                        @else
+                            <li class="py-3 text-sm text-ink-soft">{{ __('Tap dishes to add a new round to this order.') }}</li>
+                        @endif
                     </ul>
+                    @if ($cart !== [])<button type="button" class="btn min-h-12 border border-primary bg-primary-soft text-on-primary-soft" wire:click="send">{{ __('Send new items to the kitchen') }}</button>@endif
                     <div class="rounded-xl bg-sunken p-3">
                         <p class="flex justify-between"><span>{{ __('Paid') }}</span><span class="tabular-nums">{{ $money($loaded->total_minor - $this->due($loaded)) }}</span></p>
                         <p class="flex justify-between text-2xl font-extrabold text-primary-ink"><span>{{ __('Due') }}</span><span class="tabular-nums">{{ $money($this->due($loaded)) }}</span></p>
@@ -159,13 +179,16 @@
                         <button type="button" class="btn btn-primary ms-auto min-h-14 flex-1 text-lg" wire:click="startPayment" @disabled($this->due($loaded) === 0)>{{ __('Pay') }} · {{ $money($this->due($loaded)) }}</button>
                     </div>
                 @else
-                    <div class="grid grid-cols-3 gap-2" role="radiogroup" aria-label="{{ __('Order type') }}">
-                        @foreach (['dine_in' => ['armchair', __('Dine in')], 'pickup' => ['shopping-bag', __('Takeaway')], 'delivery' => ['bike', __('Delivery')]] as $value => [$icon, $label])
+                    <div class="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="{{ __('Order type') }}">
+                        @foreach (['dine_in' => ['armchair', __('Dine in')], 'pickup' => ['shopping-bag', __('Takeaway')], 'delivery' => ['bike', __('Delivery')], 'collection' => ['clock', __('Pick-up')]] as $value => [$icon, $label])
                             <label @class([$tile, 'cursor-pointer grid-flow-col gap-2', $on => $orderType === $value, $off => $orderType !== $value])>
                                 <input type="radio" class="sr-only" wire:model.live="orderType" value="{{ $value }}"><x-ui.icon :name="$icon" class="size-4" />{{ $label }}
                             </label>
                         @endforeach
                     </div>
+                    @if ($orderType === 'collection')
+                        <label class="flex items-center gap-2"><span class="font-medium">{{ __('Pickup time') }}</span><input type="datetime-local" wire:model="pickupAt" class="input min-h-11 flex-1"></label>
+                    @endif
 
                     @if ($growth)
                         <div class="flex items-start gap-2">
@@ -309,7 +332,9 @@
 
                 <div class="grid grid-cols-2 gap-2">
                     <button type="button" class="{{ $tile }} {{ $off }} grid-flow-col gap-2" x-on:click="modal = 'table'" @disabled($tableId === null)><x-ui.icon name="info" class="size-4" />{{ __('Table details') }}</button>
+                    <button type="button" class="{{ $tile }} {{ $off }} grid-flow-col gap-2" x-on:click="modal = 'details'"><x-ui.icon name="user-check" class="size-4" />{{ __('Assign waiter') }}</button>
                     <button type="button" class="{{ $tile }} {{ $off }} grid-flow-col gap-2" x-on:click="tableTab = 'cash'"><x-ui.icon name="arrow-left-right" class="size-4" />{{ __('Cash movement') }}</button>
+                    <a href="{{ \App\Filament\Restaurant\Pages\CustomerDisplay::getUrl(['register' => $registerId]) }}" target="customer-display" class="{{ $tile }} {{ $off }} grid-flow-col gap-2"><x-ui.icon name="monitor" class="size-4" />{{ __('Customer display') }}</a>
                 </div>
             </section>
         </div>
@@ -368,6 +393,7 @@
                     <select wire:model.live="tableId" class="input min-h-11"><option value="">{{ __('Choose…') }}</option>@foreach ($this->tables() as $t)<option value="{{ $t->id }}">{{ $t->name }}</option>@endforeach</select></label>
             @endif
             <label class="grid gap-1"><span class="font-medium">{{ __('Customer name') }}</span><input type="text" wire:model="customerName" class="input min-h-11" maxlength="80"></label>
+            <label class="grid gap-1"><span class="font-medium">{{ __('Waiter') }}</span><select wire:model="waiterId" class="input min-h-11"><option value="">{{ __('None') }}</option>@foreach ($this->staffOptions() as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
             <label class="grid gap-1"><span class="font-medium">{{ __('Guests') }}</span><input type="number" min="0" max="99" wire:model="guests" class="input min-h-11"></label>
             <label class="grid gap-1"><span class="font-medium">{{ __('Order note') }}</span><textarea wire:model="orderNote" class="input" rows="2" maxlength="200"></textarea></label>
             <button type="button" class="btn btn-primary min-h-12" x-on:click="modal = null">{{ __('Done') }}</button>
@@ -468,6 +494,14 @@
                 <label class="grid gap-1"><span class="font-medium">{{ $payMethod === 'cash' ? __('Cash given') : __('Amount') }}</span>
                     <input type="text" inputmode="decimal" x-model="amount" class="input min-h-12 text-2xl font-bold tabular-nums"></label>
                 <p class="text-sm text-ink-soft">{{ __('Enter less than the amount due to split the bill; pay the rest next with any method.') }}</p>
+                @if ($payOrder->items->count() > 1)
+                    <details class="rounded-xl border border-line p-2"><summary class="cursor-pointer font-medium">{{ __('Split by item') }}</summary>
+                        <div class="mt-2 grid max-h-40 gap-1 overflow-y-auto">
+                            @foreach ($payOrder->items as $item)
+                                <label class="flex min-h-11 items-center justify-between gap-2 rounded-lg px-2 hover:bg-sunken"><span class="flex items-center gap-2"><input type="checkbox" wire:model.live="splitItems" value="{{ $item->id }}">{{ $item->quantity }} × {{ $item->name }}</span><span class="tabular-nums">{{ $money($item->total_minor) }}</span></label>
+                            @endforeach
+                        </div></details>
+                @endif
                 <div class="grid grid-cols-3 gap-2" aria-label="{{ __('Keypad') }}">
                     @foreach (['7', '8', '9', '4', '5', '6', '1', '2', '3', '.', '0', '⌫'] as $d)
                         <button type="button" class="btn btn-quiet min-h-12 text-xl" x-on:click="key('{{ $d }}')" aria-label="{{ $d === '⌫' ? __('Delete') : $d }}">{{ $d }}</button>
