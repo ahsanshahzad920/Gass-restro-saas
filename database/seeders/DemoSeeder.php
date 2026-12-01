@@ -9,6 +9,7 @@ use App\Enums\MembershipStatus;
 use App\Enums\TenantRole;
 use App\Enums\TenantStatus;
 use App\Models\Branch;
+use App\Models\Integration;
 use App\Models\Membership;
 use App\Models\Plan;
 use App\Models\PlanPrice;
@@ -63,6 +64,9 @@ class DemoSeeder extends Seeder
             Demo\InventoryDemo::run();
             Demo\ReservationsDemo::run();
             Demo\GrowthDemo::run();
+            if (! Integration::query()->exists()) {
+                Integration::query()->create(['provider' => 'uber_eats', 'driver' => 'fake', 'is_enabled' => true, 'branch_id' => Branch::query()->where('is_default', true)->value('id'), 'config' => ['store_id' => 'demo-store']]);
+            }
             // more demo data per module below
         });
 

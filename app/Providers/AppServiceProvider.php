@@ -6,6 +6,7 @@ namespace App\Providers;
 
 use App\Events\Orders\OrderCompleted;
 use App\Events\Orders\OrderRefunded;
+use App\Events\Orders\OrderStatusChanged;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsureCentralContext;
 use App\Http\Middleware\EnsureCustomerSessionIsCurrent;
@@ -18,6 +19,7 @@ use App\Http\Middleware\HandleImpersonation;
 use App\Http\Middleware\InitializePanelTenancy;
 use App\Http\Middleware\InitializeTenancyByHost;
 use App\Http\Middleware\ScopeSessionToHost;
+use App\Listeners\Delivery\PushDeliveryStatus;
 use App\Listeners\Growth\RewardCompletedOrders;
 use App\Listeners\Inventory\DeductStockOnCompletion;
 use App\Listeners\RecordAuthEvents;
@@ -64,6 +66,7 @@ class AppServiceProvider extends ServiceProvider
         Reservation::observe(ReservationObserver::class);
         Event::listen([OrderCompleted::class, OrderRefunded::class], DeductStockOnCompletion::class);
         Event::listen(OrderCompleted::class, RewardCompletedOrders::class);
+        Event::listen(OrderStatusChanged::class, PushDeliveryStatus::class);
         Date::use(CarbonImmutable::class);
 
         $strict = ! $this->app->isProduction();

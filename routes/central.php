@@ -8,10 +8,12 @@ use App\Http\Controllers\Account\SecurityController;
 use App\Http\Controllers\Admin\RestaurantController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\BrowserTestLoginController;
+use App\Http\Controllers\DeliveryWebhookController;
 use App\Http\Controllers\Panel\DashboardController;
 use App\Http\Controllers\Panel\DomainController;
 use App\Http\Controllers\Panel\StaffController;
 use App\Http\Controllers\StyleguideController;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
 use Laravel\Fortify\Http\Controllers\ConfirmablePasswordController;
@@ -116,3 +118,7 @@ Route::middleware(['auth:web', 'auth.session', 'account.active'])->group(functio
 if (config('dinein.browser_login') === true && app()->environment('local', 'testing')) {
     Route::middleware('throttle:60,1')->get('_browser/login', BrowserTestLoginController::class);
 }
+
+// Delivery apps post here. Signed per integration; no session or CSRF token.
+Route::post('webhooks/delivery/{integration}', DeliveryWebhookController::class)
+    ->withoutMiddleware([ValidateCsrfToken::class])->middleware('throttle:120,1')->name('webhooks.delivery');

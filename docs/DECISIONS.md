@@ -20,3 +20,5 @@ Small choices made while building, so nobody has to guess later. Newest last.
 - Discounts, vouchers and promotions share the coupons table (kind = manual, voucher, promotion). Manual and promotion rows get an internal code because the column is unique and required.
 - One coupon per order (a manual discount, otherwise the better of the voucher and the best promotion) plus at most one loyalty reward.
 - Points are earned on completed orders at 1 point per currency unit times the tier multiplier, on the total less tips and refunds. Gift cards are a payment method, not a discount.
+- Uber Eats is built against its documented API, but no partner credentials exist yet: the live driver is untested against the real service. The fake driver uses the same payloads and signatures.
+- Report CSVs download straight away (they are small); table exports still run queued.

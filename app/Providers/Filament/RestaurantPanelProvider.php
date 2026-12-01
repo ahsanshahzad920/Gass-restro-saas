@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Providers\Filament;
 
 use App\Filament\DineInTheme;
+use App\Filament\Restaurant\Pages\Hub;
 use App\Filament\Restaurant\Pages\MyNotifications;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsureCentralContext;
@@ -51,6 +52,7 @@ class RestaurantPanelProvider extends PanelProvider
                     'Hub', 'POS', 'KDS', 'Operations', 'Menu & Catalog', 'Inventory', 'Customers & Growth', 'Reports', 'Administration', 'Settings',
                 ]),
             ])
+            ->homeUrl(fn (): ?string => Hub::canAccess() ? Hub::getUrl() : null)
             ->databaseNotifications()
             ->userMenuItems([
                 Action::make('myNotifications')->label(fn (): string => __('My notifications'))->icon('lucide-bell')
