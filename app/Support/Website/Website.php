@@ -309,6 +309,9 @@ final class Website
     {
         $site ??= $this->site();
 
-        return 'website:'.$site->tenant_id.':'.$site->content_version.':'.$theme->key.':'.app()->getLocale().':'.sha1($path);
+        // The asset build is part of the key: a new deploy never serves pages pointing at old files.
+        $build = (string) @filemtime(public_path('build/manifest.json'));
+
+        return 'website:'.$site->tenant_id.':'.$site->content_version.':'.$build.':'.$theme->key.':'.app()->getLocale().':'.sha1($path);
     }
 }

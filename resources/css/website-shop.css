@@ -140,3 +140,8 @@
     .ws-marquee-track, .ws-open.is-open .ws-open-dot { animation: none; }
     .ws-tilt { transform: none !important; }
 }
+
+/* Never let a wide child push the page sideways on phones. */
+.ws { overflow-x: clip; }
+.ws :where(.ws-flavour-card, .ws-byo-card, .ws-menu-grid, .ws-hscroll, .grid) > * { min-width: 0; }
+.ws-byo-preview svg { max-height: 15rem; }

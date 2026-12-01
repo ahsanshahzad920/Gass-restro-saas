@@ -1,4 +1,4 @@
-@php($item = $catalog->find((int) $website->setting('flavour_item_id', $site)) ?? $catalog->featured(1)->first())
+@php($item = $catalog->find((int) $website->setting('flavour_item_id', $site)) ?? $catalog->featured(8)->first(fn ($i) => $i->addonGroups->isEmpty()) ?? $catalog->featured(1)->first())
 @if ($item)
     <section class="ws-section ws-flavour ws-reveal" aria-labelledby="flavour_week-title">
         <div class="ws-container">

@@ -1,0 +1,36 @@
+{
+    "name": "Dessert & Ice Cream",
+    "description": "Candy-pop meets premium gelato bar: vanilla cream, strawberry pink and blueberry violet, glossy pill buttons, glass header, a 3D waffle cone that changes flavour as you scroll, and a build-your-own cup.",
+    "preview": "preview.svg",
+    "sections": ["header", "hero", "flavour_week", "categories", "build_your_own", "menu_grid", "catering", "social_wall", "reviews", "location_hours", "footer"],
+    "defaults": {
+        "primary": "#E0346A",
+        "accent": "#7C5CFF",
+        "background": "#FFF7F2",
+        "alt": "#FFEFF4",
+        "text": "#5A3A47",
+        "heading": "#3B1F2B",
+        "border": "#F3DCE3",
+        "ink": "#3B1F2B",
+        "heading_font": "Fraunces",
+        "body_font": "DM Sans",
+        "body_weight": "400",
+        "radius": "999px",
+        "radius_sm": "14px",
+        "radius_md": "20px",
+        "radius_lg": "28px"
+    },
+    "surfaces": {
+        "card": "#FFFFFF",
+        "sunken": "#FFEFF4",
+        "line": "#F3DCE3",
+        "line-strong": "#9B6A7C",
+        "ink": "#3B1F2B",
+        "ink-soft": "#5A3A47"
+    },
+    "variants": {
+        "card": "dessert",
+        "catering": "Birthdays, offices, events",
+        "catering_cta": "Plan a party order"
+    }
+}

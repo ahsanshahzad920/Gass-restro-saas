@@ -1,0 +1,73 @@
+/* Dessert & Ice Cream: soft, glossy, joyful. Vanilla cream, strawberry pink, blueberry violet,
+   pastel bands, glass header and cart, coloured shadows. */
+@import '../../../css/website.css' layer(components);
+
+.ws-dessert {
+    --ws-tint: #ffd6e4;
+    --ws-menu-cols: 4;
+    --mint: #bff3e0;
+    --butter: #ffe9a8;
+    --sky: #cfe8ff;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--ws-tint) 35%, var(--ws-bg)) 0, var(--ws-bg) 38rem);
+    transition: background-color .6s;
+}
+.ws-dessert :where(h1, h2, h3, .ws-h) { font-weight: 700; }
+.ws-dessert .ws-eyebrow { color: var(--ws-accent); }
+
+/* Glossy pill buttons and glass */
+.ws-dessert .ws-btn { min-height: 3rem; padding-inline: 1.6rem; transition: transform .15s, box-shadow .2s; }
+.ws-dessert .ws-btn:active { transform: scale(.96); }
+.ws-dessert .ws-btn-solid { background: linear-gradient(180deg, color-mix(in srgb, var(--ws-primary) 80%, #fff), var(--ws-primary)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .45), 0 14px 30px color-mix(in srgb, var(--ws-primary) 35%, transparent); }
+.ws-btn-glass { backdrop-filter: blur(16px); background: rgb(255 255 255 / .6); border: 1px solid rgb(255 255 255 / .8); color: var(--ws-heading); }
+.ws-glass { backdrop-filter: blur(16px); background: rgb(255 255 255 / .6); border-bottom: 1px solid rgb(255 255 255 / .7); }
+.ws-dessert-header { inset-inline: 0; position: fixed; top: 0; z-index: 40; }
+.ws-cart-pill { align-items: center; backdrop-filter: blur(16px); background: rgb(255 255 255 / .7); border: 1px solid rgb(255 255 255 / .9); border-radius: 999px; box-shadow: 0 8px 20px rgb(255 92 138 / .18); color: var(--ws-heading); display: inline-flex; font-weight: 800; gap: .4rem; min-height: 2.75rem; padding: .3rem .9rem; }
+.ws-cart-pill.is-bump { animation: ws-bump .3s ease; }
+@keyframes ws-bump { 40% { transform: scale(1.15); } }
+.ws-fly { background: radial-gradient(circle at 35% 35%, #fff, var(--ws-primary) 60%); border-radius: 999px; height: 1.1rem; pointer-events: none; position: fixed; width: 1.1rem; z-index: 80; }
+
+/* Hero */
+.ws-dessert-hero { min-height: min(92vh, 52rem); overflow: hidden; position: relative; }
+.ws-dessert-scene { aspect-ratio: auto; inset: 0; position: absolute; }
+.ws-dessert-scene .ws-scene-img { inset-inline: 0; margin-inline: auto; max-width: 30rem; opacity: .35; position: absolute; bottom: 0; height: auto; border-radius: 50%; }
+.ws-dessert-scene.has-3d .ws-scene-img { opacity: 0; }
+.ws-dessert-h1 { font-size: clamp(2.6rem, 7vw, 5rem); line-height: 1.02; max-width: 15ch; text-wrap: balance; }
+
+/* Cards and sections */
+.ws-dessert .ws-item, .ws-dessert .ws-flavour-card, .ws-dessert .ws-card { border: 0; border-radius: var(--ws-radius-lg); box-shadow: 0 20px 40px rgb(255 92 138 / .14); }
+.ws-dessert .ws-menu-group:nth-of-type(4n + 1) .ws-item { background: #fff5f8; }
+.ws-dessert .ws-menu-group:nth-of-type(4n + 2) .ws-item { background: color-mix(in srgb, var(--mint) 35%, #fff); }
+.ws-dessert .ws-menu-group:nth-of-type(4n + 3) .ws-item { background: color-mix(in srgb, var(--butter) 40%, #fff); }
+.ws-dessert .ws-menu-group:nth-of-type(4n) .ws-item { background: color-mix(in srgb, var(--sky) 40%, #fff); }
+@media (max-width: 767px) { .ws-dessert .ws-menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ws-dessert .ws-item-about { display: none; } }
+.ws-dessert .ws-tag { background: rgb(255 255 255 / .8); border: 0; }
+.ws-dessert .ws-flavour { background: var(--butter); }
+.ws-dessert .ws-flavour-card { --ws-heading: var(--ws-ink); }
+
+.ws-bubble-cat { align-items: center; background: var(--blob); border-radius: var(--r); color: var(--ws-heading); display: grid; gap: .25rem; justify-items: center; padding: 1.2rem 1.4rem; text-align: center; transition: transform .2s; width: 10rem; }
+.ws-bubble-cat:hover { transform: translateY(-4px) rotate(-2deg); }
+.ws-bubble-cat span { font-size: .82rem; opacity: .75; }
+.ws-bubble-img { aspect-ratio: 1; border-radius: 999px; box-shadow: 0 8px 18px rgb(0 0 0 / .12); object-fit: cover; width: 5.5rem; }
+
+/* Build your own */
+.ws-byo { background: var(--sky); }
+.ws-byo-card { align-items: center; background: #fff; border-radius: var(--ws-radius-lg); box-shadow: 0 20px 40px rgb(124 92 255 / .18); color: var(--color-ink-soft); display: grid; gap: 2rem; padding: 1.5rem; --ws-heading: var(--ws-ink); }
+@media (min-width: 900px) { .ws-byo-card { grid-template-columns: 18rem 1fr; padding: 2.5rem; } }
+.ws-byo-preview { background: color-mix(in srgb, var(--ws-tint) 30%, #fff); border-radius: var(--ws-radius-lg); display: grid; justify-items: center; padding: 1.5rem; }
+.ws-byo-step legend { align-items: center; color: var(--ws-ink); display: flex; font-weight: 800; gap: .5rem; margin-bottom: .6rem; }
+.ws-byo-step legend small { font-weight: 500; opacity: .7; }
+.ws-byo-num { background: var(--ws-accent); border-radius: 999px; color: #fff; display: grid; height: 1.6rem; place-items: center; width: 1.6rem; }
+
+/* Bands */
+.ws-dessert .ws-catering { background: var(--ws-accent); color: #fff; }
+.ws-dessert .ws-social { background: var(--mint); }
+.ws-dessert .ws-reviews { background: color-mix(in srgb, var(--ws-tint) 30%, var(--ws-bg)); }
+.ws-dessert .ws-footer { background: var(--ws-ink); color: #f6dfe7; --ws-heading: #fff; }
+.ws-dessert .ws-orderbar-link, .ws-dessert .ws-concierge-fab { box-shadow: 0 14px 30px color-mix(in srgb, var(--ws-primary) 35%, transparent); }
+.ws-dessert .ws-page-header { padding-top: 5rem; }
+
+/* CSS-only confetti on the first order */
+.ws-dessert .ws-confetti { display: block; height: 0; overflow: visible; pointer-events: none; position: relative; }
+.ws-dessert .ws-confetti i { animation: ws-confetti 1.6s ease-out forwards; background: hsl(calc(var(--i) * 47) 90% 65%); border-radius: 2px; height: .6rem; left: calc(var(--i) * 4%); position: absolute; top: -2rem; width: .35rem; }
+@keyframes ws-confetti { to { opacity: 0; transform: translateY(16rem) rotate(calc(var(--i) * 60deg)); } }
+@media (prefers-reduced-motion: reduce) { .ws-dessert .ws-confetti, .ws-fly { display: none; } .ws-cart-pill.is-bump { animation: none; } }

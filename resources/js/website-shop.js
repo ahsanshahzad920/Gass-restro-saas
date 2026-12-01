@@ -5,8 +5,12 @@ const shop = () => window.wsShop || {};
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export const money = (minor) => {
-    const c = shop().currency || { symbol: '$', position: 'before', decimals: 2, thousands: ',' };
-    const n = (Math.abs(minor) / 100).toFixed(c.decimals).replace(/\B(?=(\d{3})+(?!\d))/g, c.thousands);
+    const fmt = shop().currency || {};
+    const c = fmt.style;
+    if (!c) {
+        return new Intl.NumberFormat(fmt.locale || 'en', { style: 'currency', currency: fmt.currency || 'USD' }).format(minor / 10 ** (fmt.exponent ?? 2));
+    }
+    const n = (Math.abs(minor) / 10 ** (fmt.exponent ?? 2)).toFixed(c.decimals).replace(/\B(?=(\d{3})+(?!\d))/g, c.thousands);
     const s = c.position === 'after' ? `${n} ${c.symbol}` : `${c.symbol}${/\p{L}$/u.test(c.symbol) ? ' ' : ''}${n}`;
     return (minor < 0 ? '-' : '') + s;
 };

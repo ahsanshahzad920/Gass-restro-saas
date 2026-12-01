@@ -47,7 +47,7 @@ class WebsiteDemoImages extends Command
     public function handle(ThemeRegistry $themes): int
     {
         $theme = $themes->find((string) $this->argument('theme'));
-        $config = self::THEMES[$theme?->key ?? ''] ?? null;
+        $config = $theme !== null ? (self::THEMES[$theme->key] ?? null) : null;
         $tenant = Tenant::query()->where('slug', (string) ($this->option('restaurant') ?: ($config['restaurant'] ?? '')))->first();
 
         if ($theme === null || $config === null || $tenant === null) {

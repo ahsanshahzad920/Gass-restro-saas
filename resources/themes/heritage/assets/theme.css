@@ -1,5 +1,5 @@
 /* Spice & Heritage: warm modern luxury. Parchment, burnt saffron, deep teal, gold hairlines, Fraunces. */
-@import '../../../css/website.css';
+@import '../../../css/website.css' layer(components);
 
 .ws-heritage {
     --ws-gold: #d4a24c;

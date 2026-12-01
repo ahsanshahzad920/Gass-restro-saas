@@ -1,6 +1,6 @@
 /* Bite: bold and dark. Near-black textured hero with white text, mustard/gold accent (primary) and a
    bright orange call to action (accent), strong display serif headings, square-ish buttons. */
-@import '../../../css/website.css';
+@import '../../../css/website.css' layer(components);
 
 .ws-bite {
     --bite-dark: var(--ws-hero);
