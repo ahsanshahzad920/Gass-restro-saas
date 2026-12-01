@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Site\CartController;
 use App\Http\Controllers\Site\CustomerAuthController;
 use App\Http\Controllers\Site\TableMenuController;
 use App\Http\Controllers\Site\WebsiteController;
@@ -35,6 +36,13 @@ Route::prefix('site')->name('site.')->withoutMiddleware([ValidateCsrfToken::clas
     Route::post('contact', [WebsiteFormController::class, 'contact'])->name('contact.store');
     Route::post('newsletter', [WebsiteFormController::class, 'subscribe'])->name('newsletter');
     Route::post('call-waiter', [WebsiteFormController::class, 'callWaiter'])->name('call-waiter');
+});
+
+// Website cart (session): one-tap add, build your own, make it a meal, reorder.
+Route::prefix('site/cart')->name('site.cart.')->withoutMiddleware([ValidateCsrfToken::class])->middleware('throttle:60,1')->group(function (): void {
+    Route::post('/', [CartController::class, 'add'])->name('add');
+    Route::post('{line}/addon', [CartController::class, 'addon'])->whereNumber('line')->name('addon');
+    Route::post('reorder', [CartController::class, 'reorder'])->name('reorder');
 });
 Route::get('t/{token}', TableMenuController::class)->middleware('throttle:60,1')->name('table');
 Route::get('order', OnlineOrderPage::class)->name('order');

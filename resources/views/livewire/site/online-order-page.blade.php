@@ -21,6 +21,8 @@
         <x-ui.alert tone="primary" :title="__('Thank you! Your order number is :n', ['n' => $order->daily_number])">
             {{ __('The kitchen has it. Total :total.', ['total' => $format->format($order->total_minor)]) }}
         </x-ui.alert>
+        <script>try{localStorage.setItem('ws-usual','1')}catch(e){}</script>
+        <div class="ws-confetti" aria-hidden="true">@for ($i = 0; $i < 24; $i++)<i style="--i: {{ $i }}"></i>@endfor</div>
     @endif
 
     <div class="grid gap-8 lg:grid-cols-[1fr_22rem]">
@@ -89,7 +91,13 @@
                         <li class="text-ink-soft">{{ __('Nothing yet.') }}</li>
                     @endforelse
                 </ul>
-                <p class="flex justify-between font-bold"><span>{{ __('Total') }}</span><x-money :minor="$this->total()" :format="$format" /></p>
+                @if (app(\App\Support\Website\Website::class)->tipsOn() && $this->cart !== [])
+                    <fieldset class="grid gap-2"><legend class="font-medium">{{ __('Add a tip for the team') }}</legend>
+                        <div class="flex flex-wrap gap-2">@foreach ([0, 10, 15, 20] as $pct)<label class="btn min-h-10 {{ $tipPercent === $pct ? 'btn-primary' : 'btn-quiet' }}"><input type="radio" class="sr-only" wire:model.live="tipPercent" value="{{ $pct }}">{{ $pct === 0 ? __('No tip') : $pct.'%' }}</label>@endforeach</div>
+                        @if ($this->tip() > 0)<p class="flex justify-between text-sm"><span>{{ __('Tip') }}</span><x-money :minor="$this->tip()" :format="$format" /></p>@endif
+                    </fieldset>
+                @endif
+                <p class="flex justify-between font-bold"><span>{{ __('Total') }}@if ($note = \App\Support\Website\Website::priceNote()) <small class="font-normal text-ink-soft">({{ $note }})</small>@endif</span><x-money :minor="$this->total() + $this->tip()" :format="$format" /></p>
                 <label class="grid gap-1"><span class="font-medium">{{ __('Your name') }}</span><input type="text" wire:model="name" class="input" maxlength="80" autocomplete="name"></label>
                 @error('name')<p role="alert">{{ $message }}</p>@enderror
                 @unless ($diningTable)

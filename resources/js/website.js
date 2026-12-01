@@ -107,3 +107,5 @@ window.wsBackTop = () => ({
         document.getElementById('main')?.focus({ preventScroll: true });
     },
 });
+
+import './website-shop.js';

@@ -43,6 +43,7 @@ use Spatie\Translatable\HasTranslations;
  * @property bool $is_halal
  * @property int|null $serves
  * @property string|null $contains_note
+ * @property string|null $model_glb
  * @property string|null $kitchen_station
  * @property bool $is_active
  * @property bool $is_featured
@@ -78,6 +79,7 @@ class MenuItem extends Model implements HasMedia
         'is_halal',
         'serves',
         'contains_note',
+        'model_glb',
         'kitchen_station',
         'is_active',
         'is_featured',

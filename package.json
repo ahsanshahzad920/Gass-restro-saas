@@ -25,5 +25,9 @@
     },
     "optionalDependencies": {
         "@laravel/multiplex": "^0.4.1"
+    },
+    "dependencies": {
+        "@google/model-viewer": "^4.0.0",
+        "three": "^0.169.0"
     }
 }

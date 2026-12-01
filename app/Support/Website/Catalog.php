@@ -10,6 +10,7 @@ use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\OnlineMenu;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Products for the website, straight from the catalog. The whole active menu is shown at any hour;
@@ -35,7 +36,7 @@ final class Catalog
     /** @return Collection<int, MenuItem> */
     public function items(): Collection
     {
-        return $this->items ??= MenuItem::query()->with(['media', 'addonGroups.addons', 'variations', 'dietaryTags'])->withAvg(['reviews' => fn ($query) => $query->where('status', 'approved')], 'rating')
+        return $this->items ??= MenuItem::query()->with(['media', 'addonGroups.addons', 'variations', 'dietaryTags', 'allergens', 'menuCategory'])->withAvg(['reviews' => fn ($query) => $query->where('status', 'approved')], 'rating')
             ->where('is_active', true)->whereHas('menuCategory', fn ($query) => $query->where('is_active', true))
             ->orderBy('sort')->orderBy('id')->limit(300)->get();
     }
@@ -95,6 +96,86 @@ final class Catalog
             ->merge($item->addonGroups->flatMap(fn ($group) => $group->addons->pluck('name')));
 
         return $names->filter()->map(fn ($n): string => (string) $n)->unique()->take($limit)->values()->all();
+    }
+
+    /** Website filter chips: diet keys (shown) and "free from" keys (exclude). */
+    public const array FILTERS = ['v' => 'V', 'vg' => 'VG', 'gf' => 'GF', 'halal' => 'Halal', 'no-nuts' => 'No nuts', 'no-dairy' => 'No dairy', 'mild' => 'Mild', 'hot' => 'Hot'];
+
+    /**
+     * Badges for one dish: V, VG, GF, Halal and the allergens it contains.
+     *
+     * @return list<array{key: string, label: string}>
+     */
+    public function tags(MenuItem $item): array
+    {
+        $diet = $item->dietaryTags->pluck('key')->all();
+        $tags = [];
+        if (in_array('vegan', $diet, true)) {
+            $tags[] = ['key' => 'vg', 'label' => 'VG'];
+        }
+        if (in_array('vegetarian', $diet, true) || in_array('vegan', $diet, true) || $item->is_veg === true) {
+            $tags[] = ['key' => 'v', 'label' => 'V'];
+        }
+        if (in_array('gluten_free', $diet, true)) {
+            $tags[] = ['key' => 'gf', 'label' => 'GF'];
+        }
+        if ($item->is_halal) {
+            $tags[] = ['key' => 'halal', 'label' => __('Halal')];
+        }
+        foreach ($item->allergens as $allergen) {
+            $tags[] = ['key' => 'has-'.$allergen->key, 'label' => match ($allergen->key) {
+                'nuts' => __('Contains nuts'), 'dairy' => __('Dairy'), 'gluten' => __('Gluten'), default => (string) $allergen->getTranslation('name', app()->getLocale(), true),
+            }];
+        }
+
+        return $tags;
+    }
+
+    /**
+     * Dishes matching the chosen filter chips (works without JavaScript through ?diet=).
+     *
+     * @param  list<string>  $filters
+     * @return Collection<int, MenuItem>
+     */
+    public function filtered(array $filters): Collection
+    {
+        return $this->items()->filter(function (MenuItem $item) use ($filters): bool {
+            $keys = array_column($this->tags($item), 'key');
+            foreach ($filters as $f) {
+                $ok = match ($f) {
+                    'v', 'vg', 'gf', 'halal' => in_array($f, $keys, true),
+                    'no-nuts' => ! in_array('has-nuts', $keys, true),
+                    'no-dairy' => ! in_array('has-dairy', $keys, true),
+                    'mild' => $item->spice_level <= 1,
+                    'hot' => $item->spice_level >= 2,
+                    default => true,
+                };
+                if (! $ok) {
+                    return false;
+                }
+            }
+
+            return true;
+        })->values();
+    }
+
+    /**
+     * What the item modal needs, as data on the card (the modal itself is drawn by website.js).
+     *
+     * @return array<string, mixed>
+     */
+    public function modalData(MenuItem $item): array
+    {
+        return [
+            'id' => $item->id, 'name' => $item->name, 'about' => (string) $item->description, 'price' => $item->price_minor,
+            'image' => $item->photoUrl(), 'glb' => $item->model_glb ? Storage::disk('public')->url($item->model_glb) : null,
+            'tags' => array_column($this->tags($item), 'label'), 'note' => $item->contains_note,
+            'sizes' => $item->variations->where('is_active', true)->map(fn ($v) => ['id' => $v->id, 'name' => $v->name, 'price' => (int) $v->price_minor])->values()->all(),
+            'groups' => $item->addonGroups->where('is_active', true)->map(fn ($g) => [
+                'id' => $g->id, 'name' => $g->name, 'min' => (int) $g->min_select, 'max' => (int) $g->max_select,
+                'options' => $g->addons->where('is_active', true)->map(fn ($a) => ['id' => $a->id, 'name' => $a->name, 'price' => (int) $a->price_minor])->values()->all(),
+            ])->values()->all(),
+        ];
     }
 
     public function branch(): ?Branch

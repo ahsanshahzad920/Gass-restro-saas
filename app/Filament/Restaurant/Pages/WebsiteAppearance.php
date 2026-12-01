@@ -13,6 +13,8 @@ use BackedEnum;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Section;
@@ -42,12 +44,12 @@ class WebsiteAppearance extends Page
 
     public static function getNavigationLabel(): string
     {
-        return __('Appearance');
+        return __('Website theme');
     }
 
     public function getTitle(): string
     {
-        return __('Website appearance');
+        return __('Website theme');
     }
 
     public static function canAccess(): bool
@@ -97,7 +99,7 @@ class WebsiteAppearance extends Page
 
     public function form(Schema $schema): Schema
     {
-        $fonts = array_combine(array_keys(Website::FONTS), array_keys(Website::FONTS));
+        $pairs = array_map(fn (array $p): string => $p[0].' + '.$p[1], Website::FONT_PAIRS);
 
         return $schema->statePath('data')->model($this->site())->components([
             Section::make(__('Branding'))->description(__('Your logo, colours and fonts, on top of the theme defaults.'))->columns(2)->schema([
@@ -105,8 +107,15 @@ class WebsiteAppearance extends Page
                 SpatieMediaLibraryFileUpload::make('favicon')->label(__('Favicon'))->collection('favicon')->acceptedFileTypes(['image/png', 'image/x-icon', 'image/svg+xml', 'image/vnd.microsoft.icon'])->maxSize(512),
                 ...array_map(fn (string $name, string $label): ColorPicker => ColorPicker::make($name)->label(__($label))->regex('/^#[0-9a-fA-F]{6}$/')->required(), Website::COLOURS,
                     ['Primary colour', 'Accent colour', 'Page background', 'Section background', 'Body text', 'Headings', 'Borders']),
-                Select::make('heading_font')->label(__('Heading font'))->options($fonts)->required()->native(false),
-                Select::make('body_font')->label(__('Body font'))->options($fonts)->required()->native(false),
+                Select::make('font_pair')->label(__('Fonts (headings + text)'))->options($pairs)->required()->native(false),
+            ]),
+            Section::make(__('Hero'))->description(__('The first thing visitors see.'))->columns(2)->schema([
+                TextInput::make('hero_headline')->label(__('Headline'))->maxLength(90)->placeholder(__('Leave empty for the theme’s headline')),
+                TextInput::make('hero_subtext')->label(__('Text under the headline'))->maxLength(200),
+                Select::make('hero_media')->label(__('Hero shows'))->options(['3d' => __('3D scene (image on slow phones)'), 'image' => __('Image only')])->default('3d')->selectablePlaceholder(false),
+                SpatieMediaLibraryFileUpload::make('hero')->label(__('Hero image (also the 3D fallback)'))->collection('hero')->image()->maxSize(5120),
+                Toggle::make('enable_3d')->label(__('Allow 3D on this website'))->default(true),
+                Toggle::make('enable_ai')->label(__('Show the “What should I eat?” helper'))->default(true),
             ]),
         ]);
     }
@@ -116,8 +125,10 @@ class WebsiteAppearance extends Page
         abort_unless(static::canAccess(), 403);
         $state = $this->form->getState();
         $site = $this->site();
-        $branding = array_intersect_key($state, array_flip([...Website::COLOURS, 'heading_font', 'body_font']));
-        $site->update(['branding' => $branding]);
+        [$heading, $body] = Website::FONT_PAIRS[$state['font_pair']] ?? Website::FONT_PAIRS['fraunces-inter'];
+        $branding = array_intersect_key($state, array_flip(Website::COLOURS)) + ['heading_font' => $heading, 'body_font' => $body];
+        $hero = ['hero_headline' => trim((string) ($state['hero_headline'] ?? '')), 'hero_subtext' => trim((string) ($state['hero_subtext'] ?? '')), 'hero_media' => $state['hero_media'] === 'image' ? 'image' : '3d', 'enable_3d' => $state['enable_3d'] ? '1' : '0', 'enable_ai' => $state['enable_ai'] ? '1' : '0'];
+        $site->update(['branding' => $branding, 'settings' => array_filter([...(array) ($site->settings ?? []), ...$hero], fn ($v) => $v !== '')]);
         $this->form->model($site)->saveRelationships();
         activity('website')->causedBy(auth()->user())->performedOn($site)->event('website.branding')->withProperties($branding)->log('Website branding changed');
         Notification::make()->success()->title(__('Saved'))->send();
@@ -137,6 +148,12 @@ class WebsiteAppearance extends Page
     {
         $site = $this->site();
         $branding = app(Website::class)->branding(app(ThemeRegistry::class)->get($site->theme_key), $site);
-        $this->form->fill(array_intersect_key($branding, array_flip([...Website::COLOURS, 'heading_font', 'body_font'])));
+        $pair = array_search([$branding['heading_font'], $branding['body_font']], Website::FONT_PAIRS, true);
+        $website = app(Website::class);
+        $this->form->fill(array_intersect_key($branding, array_flip(Website::COLOURS)) + [
+            'font_pair' => $pair === false ? 'fraunces-inter' : $pair,
+            'hero_headline' => $website->setting('hero_headline', $site), 'hero_subtext' => $website->setting('hero_subtext', $site),
+            'hero_media' => $website->setting('hero_media', $site) ?? '3d', 'enable_3d' => $website->flag('enable_3d', true, $site), 'enable_ai' => $website->flag('enable_ai', true, $site),
+        ]);
     }
 }

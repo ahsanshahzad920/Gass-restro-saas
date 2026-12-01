@@ -3,7 +3,11 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Api\V1\CustomerTokenController;
+use App\Http\Controllers\Site\ConciergeController;
 use Illuminate\Support\Facades\Route;
+
+// Website "What should I eat?" concierge (AI with a rule-based fallback).
+Route::post('concierge', ConciergeController::class)->middleware('throttle:concierge')->name('concierge');
 
 Route::post('customer/tokens', [CustomerTokenController::class, 'store'])->middleware('throttle:login')->name('tokens.store');
 

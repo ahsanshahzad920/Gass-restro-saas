@@ -23,8 +23,11 @@ use App\Support\Growth\GiftCards;
 use App\Support\Growth\Pricing;
 use App\Support\Modules\TenantModules;
 use App\Support\Notifications\NotificationHub;
+use App\Support\Website\SiteCart;
+use App\Support\Website\Website;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -58,6 +61,9 @@ class OnlineOrderPage extends Component
 
     public function mount(?string $slug = null): void
     {
+        // The cart lives in the session, shared with the website (one-tap add, build your own, concierge).
+        $this->cart = app(SiteCart::class)->lines();
+
         if ($slug !== null) {
             abort_unless(OnlineMenu::query()->where('slug', $slug)->where('is_active', true)->exists(), 404);
             $this->slug = $slug;
@@ -75,7 +81,15 @@ class OnlineOrderPage extends Component
     /** The website header shows how many items are in the cart. */
     public function dehydrate(): void
     {
-        session(['site.cart_count' => (int) array_sum(array_column($this->cart, 'quantity'))]);
+        app(SiteCart::class)->put($this->cart);
+    }
+
+    /** US checkout: optional tip as a percentage of the order. */
+    public int $tipPercent = 0;
+
+    public function tip(): int
+    {
+        return app(Website::class)->tipsOn() ? intdiv($this->total() * max(0, min(30, $this->tipPercent)), 100) : 0;
     }
 
     public function onlineMenu(): ?OnlineMenu
@@ -244,7 +258,7 @@ class OnlineOrderPage extends Component
             array_map(fn ($l) => ['menu_item_id' => $l['item'], 'variation_id' => $l['variation'], 'quantity' => $l['quantity'], 'addons' => $l['addons']], $this->cart),
             [
                 'table_id' => $table?->id, 'customer_name' => $this->name ?: null, 'customer_phone' => $this->phone ?: null, 'notes' => $this->notes ?: null,
-                'discounts' => $this->discounts(), 'idempotency_key' => 'web-'.Str::uuid()->toString(), 'customer_id' => $this->customer()?->id,
+                'discounts' => $this->discounts(), 'tip_minor' => $this->tip(), 'idempotency_key' => 'web-'.Str::uuid()->toString(), 'customer_id' => $this->customer()?->id,
             ]);
 
         if ($table !== null) {
@@ -256,6 +270,8 @@ class OnlineOrderPage extends Component
         }
 
         $this->notifyStaff($order);
+        // "Order your usual again" on the fast-food theme: item ids and quantities only, for 90 days.
+        Cookie::queue('site_usual', (string) json_encode(array_map(fn ($l) => [$l['item'], $l['quantity']], array_slice($this->cart, 0, 10))), 60 * 24 * 90);
         $this->placed = $order->reference;
         $this->cart = [];
     }

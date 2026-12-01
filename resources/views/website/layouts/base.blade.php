@@ -7,6 +7,7 @@
 <body class="ws ws-theme-{{ $theme->key }} @yield('body_class') min-h-dvh antialiased">
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 ws-btn ws-btn-solid">{{ __('Skip to content') }}</a>
     @yield('body')
+    @include('website.partials.essentials')
     @include('website.partials.end')
 </body>
 </html>

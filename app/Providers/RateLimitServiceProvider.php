@@ -16,6 +16,9 @@ class RateLimitServiceProvider extends ServiceProvider
     {
         // Two limits where an account is named: one stops guessing against a single account, the
         // other stops one address from trying many accounts.
+        // Website menu concierge: 20 questions per IP per hour, per restaurant.
+        RateLimiter::for('concierge', fn (Request $r): Limit => Limit::perHour(20)->by('concierge:'.tenant()?->getTenantKey().':'.$r->ip()));
+
         RateLimiter::for('login', fn (Request $r): array => [
             Limit::perMinute(5)->by('login:'.$this->account($r)),
             Limit::perMinute(20)->by('login-ip:'.$r->ip()),

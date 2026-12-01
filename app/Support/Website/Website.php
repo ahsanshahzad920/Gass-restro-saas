@@ -21,26 +21,43 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class Website
 {
-    public const string DEFAULT_THEME = 'masala';
+    public const string DEFAULT_THEME = 'heritage';
 
     public const array SECTIONS = [
-        'top_bar', 'header', 'hero', 'categories', 'about', 'featured_slider', 'promo_banners', 'product_slider',
-        'product_tabs', 'price_list', 'special_offers', 'team', 'testimonials', 'blog', 'reservation_map', 'newsletter', 'footer',
+        'promo_strip', 'top_bar', 'header', 'hero', 'reorder', 'signature', 'flavour_week', 'combos', 'categories', 'quick_menu', 'menu_grid',
+        'build_your_own', 'about', 'story', 'featured_slider', 'promo_banners', 'product_slider', 'product_tabs', 'price_list', 'special_offers',
+        'catering', 'marquee', 'team', 'testimonials', 'reviews', 'social_wall', 'blog', 'reservation_map', 'location_hours', 'newsletter', 'footer',
     ];
 
     /** Rendered by the layout, not in the page body; header and footer are always on. */
-    public const array LAYOUT_SECTIONS = ['top_bar', 'header', 'footer'];
+    public const array LAYOUT_SECTIONS = ['promo_strip', 'top_bar', 'header', 'footer'];
 
     /** Free Google Fonts a restaurant can pick for headings and body text. */
     public const array FONTS = [
-        'Merriweather' => 'serif', 'Playfair Display' => 'serif', 'Lora' => 'serif', 'DM Serif Display' => 'serif',
-        'Outfit' => 'sans-serif', 'Roboto' => 'sans-serif', 'Poppins' => 'sans-serif', 'DM Sans' => 'sans-serif', 'Nunito' => 'sans-serif',
+        'Fraunces' => 'serif', 'Merriweather' => 'serif', 'Playfair Display' => 'serif', 'Lora' => 'serif', 'DM Serif Display' => 'serif',
+        'Anton' => 'sans-serif', 'Bebas Neue' => 'sans-serif', 'Inter' => 'sans-serif', 'DM Sans' => 'sans-serif', 'Outfit' => 'sans-serif',
+        'Roboto' => 'sans-serif', 'Poppins' => 'sans-serif', 'Nunito' => 'sans-serif',
+    ];
+
+    /** Fonts Google serves in one weight only (asking for more fails). */
+    public const array SINGLE_WEIGHT = ['Anton', 'Bebas Neue', 'DM Serif Display'];
+
+    /** Heading + body pairs offered in Website › Theme. */
+    public const array FONT_PAIRS = [
+        'fraunces-inter' => ['Fraunces', 'Inter'], 'fraunces-dm-sans' => ['Fraunces', 'DM Sans'], 'anton-inter' => ['Anton', 'Inter'],
+        'bebas-inter' => ['Bebas Neue', 'Inter'], 'playfair-outfit' => ['Playfair Display', 'Outfit'], 'merriweather-outfit' => ['Merriweather', 'Outfit'],
     ];
 
     /** Keys of the website settings JSON. */
     public const array SETTINGS = [
         'email', 'phone', 'address', 'delivery_note', 'promo_text', 'whatsapp', 'maps_key', 'map_query',
         'analytics_id', 'seo_title', 'seo_description', 'years', 'video_url', 'storage_mb',
+        // Theme settings (Website › Theme)
+        'hero_headline', 'hero_subtext', 'hero_media', 'enable_3d', 'enable_ai',
+        // Conversion
+        'google_rating', 'google_reviews', 'google_url', 'ubereats_url', 'doordash_url', 'pickup_minutes', 'tips',
+        'promo_strip', 'catering_title', 'catering_text', 'story_title', 'story_1', 'story_2', 'story_3', 'instagram',
+        'flavour_item_id', 'flavour_label', 'combo_category_id', 'byo_item_id',
     ];
 
     public function __construct(private readonly ThemeRegistry $themes) {}
@@ -103,7 +120,8 @@ final class Website
             }
         }
 
-        foreach (self::SECTIONS as $key) {
+        $theme = app(ThemeRegistry::class)->get(($site ?? $this->site())->theme_key);
+        foreach ([...$theme->sections, ...self::SECTIONS] as $key) {
             $saved[$key] ??= ['key' => $key, 'visible' => true, 'heading' => [], 'subheading' => []];
         }
 
@@ -212,9 +230,29 @@ final class Website
     public function fontsHref(Theme $theme, ?TenantSite $site = null): string
     {
         $b = $this->branding($theme, $site);
-        $families = array_map(fn (string $f): string => 'family='.str_replace(' ', '+', $f).':wght@400;500;600;700', array_unique([$b['heading_font'], $b['body_font']]));
+        $families = array_map(fn (string $f): string => 'family='.str_replace(' ', '+', $f).(in_array($f, self::SINGLE_WEIGHT, true) ? '' : ':wght@400;500;600;700'), array_unique([$b['heading_font'], $b['body_font']]));
 
         return 'https://fonts.googleapis.com/css2?'.implode('&', $families).'&display=swap';
+    }
+
+    /** A yes/no website setting ('1'/'0'), with its default when never saved. */
+    public function flag(string $key, bool $default = true, ?TenantSite $site = null): bool
+    {
+        $value = (($site ?? $this->site())->settings ?? [])[$key] ?? null;
+
+        return $value === null ? $default : filter_var($value, FILTER_VALIDATE_BOOLEAN);
+    }
+
+    /** Australian restaurants show prices including GST. */
+    public static function priceNote(): ?string
+    {
+        return strtoupper((string) tenant()?->country_code) === 'AU' ? __('incl. GST') : null;
+    }
+
+    /** US restaurants offer a tip step at checkout by default; the owner can switch it either way. */
+    public function tipsOn(?TenantSite $site = null): bool
+    {
+        return $this->flag('tips', strtoupper((string) tenant()?->country_code) === 'US', $site);
     }
 
     public function setting(string $key, ?TenantSite $site = null): ?string

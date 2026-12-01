@@ -38,6 +38,9 @@ return [
     ],
 
     // Demo photos for website themes (php artisan website:demo-images). Optional.
+    // Website menu concierge (optional; rules answer without a key).
+    'anthropic' => ['key' => env('ANTHROPIC_API_KEY'), 'model' => env('ANTHROPIC_MODEL', 'claude-haiku-5-5')],
+
     'unsplash' => ['key' => env('UNSPLASH_ACCESS_KEY')],
     'pexels' => ['key' => env('PEXELS_API_KEY')],
 ];

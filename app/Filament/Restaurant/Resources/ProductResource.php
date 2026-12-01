@@ -18,6 +18,7 @@ use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\RestoreAction;
 use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
@@ -100,6 +101,8 @@ class ProductResource extends RestaurantResource
                     Select::make('is_veg')->label(__('Veg or non-veg'))->options([1 => __('Vegetarian'), 0 => __('Non-vegetarian')])->placeholder(__('Not shown')),
                     TextInput::make('serves')->label(__('Serves (people)'))->integer()->minValue(1)->maxValue(50),
                     Toggle::make('is_halal')->label(__('Show a Halal badge')),
+                    FileUpload::make('model_glb')->label(__('3D model (.glb, optional)'))->disk('public')->directory(fn () => 'models/'.tenant()?->getTenantKey())
+                        ->acceptedFileTypes(['model/gltf-binary', 'application/octet-stream'])->maxSize(5120)->helperText(__('Shown in the dish popup with rotate and AR on phones. Max 5 MB.'))->columnSpanFull(),
                     TextInput::make('contains_note')->label(__('Contains note'))->placeholder(__('e.g. Contains nuts and dairy'))->maxLength(160)->columnSpan(2),
                 ]),
                 Tab::make(__('Sizes and options'))->schema([

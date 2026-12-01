@@ -1,3 +1,4 @@
+@import './website-shop.css';
 /* Shared website styles. Every theme imports this, then sets its own look with the --ws-* variables
    (printed per restaurant) and its own rules. Logical properties keep RTL working everywhere. */
 
