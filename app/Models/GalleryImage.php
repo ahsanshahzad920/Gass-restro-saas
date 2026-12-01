@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToTenant;
+use App\Models\Concerns\LogsWebsiteActivity;
 use App\Models\Concerns\TouchesWebsite;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
@@ -24,7 +25,7 @@ use Spatie\Translatable\HasTranslations;
  */
 class GalleryImage extends Model implements HasMedia
 {
-    use BelongsToTenant, HasTranslations, InteractsWithMedia, TouchesWebsite;
+    use BelongsToTenant, HasTranslations, InteractsWithMedia, LogsWebsiteActivity, TouchesWebsite;
 
     /** @var list<string> */
     public array $translatable = ['caption'];

@@ -17,6 +17,7 @@ use App\Http\Middleware\InitializePanelTenancy;
 use App\Http\Middleware\InitializeTenancyByHost;
 use App\Http\Middleware\ScopeSessionToHost;
 use App\Http\Middleware\SetSiteLocale;
+use App\Support\Website\Website;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -26,6 +27,7 @@ use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
 use Laravel\Sanctum\Http\Middleware\CheckAbilities;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -89,4 +91,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        // A restaurant with its website on shows the 404 in its own theme.
+        $exceptions->render(fn (NotFoundHttpException $e, Request $request) => Website::notFound($request));
     })->create();

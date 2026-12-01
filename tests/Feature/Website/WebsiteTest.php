@@ -3,12 +3,16 @@
 declare(strict_types=1);
 
 use App\Models\Branch;
+use App\Models\ContactMessage;
+use App\Models\DiningTable;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\Reservation;
 use App\Models\SiteBlock;
+use App\Models\SitePost;
 use App\Models\SiteSubscriber;
 use App\Models\Tenant;
+use App\Models\TenantPage;
 use App\Models\TenantSite;
 use App\Support\Settings\TenantSettings;
 use App\Support\Website\ThemeRegistry;
@@ -83,9 +87,36 @@ it('takes a reservation and a newsletter signup from the website', function (): 
         ->and($tenant->run(fn () => SiteSubscriber::query()->pluck('email')->all()))->toBe(['guest@example.com']);
 });
 
+it('keeps posts and pages to their own restaurant', function (): void {
+    $mine = websiteOn(withAllModules(restaurant()));
+    $other = websiteOn(withAllModules(restaurant('second-place')));
+    $other->run(function (): void {
+        SitePost::query()->create(['title' => ['en' => 'Their news'], 'slug' => 'their-news', 'published_at' => now()->subDay()]);
+        TenantPage::query()->create(['title' => ['en' => 'Their terms'], 'slug' => 'their-terms', 'is_published' => true]);
+    });
+
+    $this->get(site($other, 'blog/their-news'))->assertOk()->assertSee('Their news');
+    $this->get(site($other, 'pages/their-terms'))->assertOk();
+    $this->get(site($mine, 'blog/their-news'))->assertNotFound();
+    $this->get(site($mine, 'pages/their-terms'))->assertNotFound()->assertSee('This plate is empty');
+});
+
+it('stores contact messages and lets a table call a waiter', function (): void {
+    $tenant = websiteOn(withAllModules(restaurant()));
+    $token = $tenant->run(fn () => DiningTable::query()->create(['branch_id' => Branch::query()->value('id'), 'name' => 'T9', 'seats' => 4])->qr_token);
+
+    $this->get(site($tenant, 'contact'))->assertOk();
+    $this->post(site($tenant, 'site/contact'), ['name' => 'Ama', 'email' => 'ama@example.com', 'message' => 'Do you cater?'])->assertSessionHas('contacted');
+    $this->post(site($tenant, 'site/call-waiter'), ['table' => $token])->assertSessionHas('called');
+    $this->post(site($tenant, 'site/call-waiter'), ['table' => 'nope'])->assertNotFound();
+
+    expect($tenant->run(fn () => ContactMessage::query()->value('message')))->toBe('Do you cater?')
+        ->and($tenant->run(fn () => $tenant->owner->fresh()->notifications()->count()))->toBeGreaterThanOrEqual(2);
+});
+
 it('opens every Website admin screen for the owner and hides it from another restaurant', function (): void {
     $tenant = withAllModules(restaurant());
     $other = withAllModules(restaurant('second-place'));
 
-    moduleSmoke($tenant, $other, ['website/appearance', 'website/sections', 'website/settings']);
+    moduleSmoke($tenant, $other, ['website/appearance', 'website/sections', 'website/settings', 'website/hero-slides', 'website/promo-banners', 'website/testimonials', 'website/team', 'website/gallery', 'website/posts', 'website/post-categories', 'website/pages', 'website/faq', 'website/messages', 'website/subscribers']);
 });

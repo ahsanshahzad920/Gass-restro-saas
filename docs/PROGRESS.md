@@ -35,3 +35,4 @@ Push warning banner + owner bell when Firebase has no service account; partial r
 - T2 done: Masala theme.
 - T3 done: Scoop theme.
 - T4 done: Bite theme.
+- T5 done: pages, blog, custom pages, contact, newsletter, call waiter, content admin, account page.

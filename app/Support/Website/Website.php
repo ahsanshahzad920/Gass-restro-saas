@@ -8,7 +8,11 @@ use App\Models\Tenant;
 use App\Models\TenantSite;
 use App\Support\Design\BrandPalette;
 use App\Support\Design\Color;
+use App\Support\Tenancy\HostResolver;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\View;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * The restaurant's public website: which theme is showing, which sections, in what order, with
@@ -202,6 +206,41 @@ final class Website
         $value = (($site ?? $this->site())->settings ?? [])[$key] ?? null;
 
         return is_scalar($value) && (string) $value !== '' ? (string) $value : null;
+    }
+
+    /**
+     * The themed "not found" page for a restaurant whose website is on; null leaves the default page.
+     * Unknown addresses never reach tenancy middleware, so the host is resolved here.
+     */
+    public static function notFound(Request $request): ?Response
+    {
+        if ($request->expectsJson() || $request->is('api/*', 'manage/*', 'livewire*')) {
+            return null;
+        }
+
+        $hosts = app(HostResolver::class);
+        $tenant = tenant() ?? ($hosts->isCentral($request->getHost()) ? null : $hosts->resolve($request->getHost()));
+        if (! $tenant instanceof Tenant) {
+            return null;
+        }
+
+        try {
+            return $tenant->run(function () use ($request): ?Response {
+                $website = app(self::class);
+                $site = TenantSite::query()->first();
+                if ($site === null || ! $site->is_published) {
+                    return null;
+                }
+                app()->setLocale(is_string($l = $request->hasSession() ? $request->session()->get('site.locale') : null) ? $l : app()->getLocale());
+                View::share(['site' => $site, 'theme' => $website->theme($site), 'website' => $website, 'catalog' => app(Catalog::class)]);
+
+                return response()->view('website.pages.404', ['pageTitle' => __('Page not found')], 404);
+            });
+        } catch (\Throwable $e) {
+            report($e);
+
+            return null;
+        }
     }
 
     /** Content changed: older cached pages of this restaurant are never served again. */

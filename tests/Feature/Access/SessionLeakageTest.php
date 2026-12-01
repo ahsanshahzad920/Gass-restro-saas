@@ -119,7 +119,7 @@ it('cannot gain platform rights through a restaurant role', function (): void {
 });
 
 it('leaves no restaurant active after a request', function (): void {
-    $this->get(site($this->a))->assertOk();
+    $this->get(site($this->a, 'order'))->assertOk();
     expect(tenant())->toBeNull();
     $this->actingAs($this->a->owner)->get(central('dashboard/saffron-table'))->assertOk();
     expect(tenant())->toBeNull();
