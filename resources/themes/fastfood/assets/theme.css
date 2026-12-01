@@ -1,0 +1,58 @@
+/* Fast Food: dark, bold, urgent. Mustard and flame red, Anton/Inter, chunky buttons with a hard
+   offset shadow, grain, rotated stickers. Goal: an order in under 30 seconds. */
+@import '../../../css/website.css' layer(components);
+
+.ws-fastfood {
+    --ws-menu-cols: 2;
+    --ws-header-h: 4.5rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .04 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.ws-fastfood :where(h1, h2, h3, .ws-h) { font-weight: 400; letter-spacing: .01em; line-height: 1; text-transform: uppercase; }
+.ws-fastfood .ws-eyebrow { color: var(--ws-primary); }
+.ws-fastfood .ws-btn { border-radius: 14px; font-weight: 800; letter-spacing: .03em; min-height: 3.5rem; padding-inline: 1.6rem; text-transform: uppercase; transition: transform .15s cubic-bezier(.3,1.6,.5,1), box-shadow .15s; }
+.ws-fastfood .ws-btn:active { transform: translate(2px, 2px); }
+.ws-fastfood .ws-btn-solid { background: var(--ws-primary); box-shadow: 4px 4px 0 var(--ws-accent); color: #0e0e0e; }
+.ws-fastfood .ws-btn-solid:hover { box-shadow: 6px 6px 0 var(--ws-accent); transform: translate(-2px, -2px); }
+.ws-fastfood .ws-btn-outline { border-color: #fff; color: #fff; }
+.ws-fastfood .ws-add { min-height: 2.75rem; padding-inline: 1rem; }
+
+.ws-fastfood .ws-promo-strip { background: var(--ws-accent); color: #fff; letter-spacing: .04em; text-transform: uppercase; }
+.ws-ff-header { backdrop-filter: blur(12px); background: rgb(14 14 14 / .88); border-bottom: 1px solid var(--ws-border); color: #fff; position: sticky; top: 0; z-index: 40; }
+.ws-fastfood .ws-mode-toggle { background: #1a1a1a; }
+.ws-fastfood .ws-mode-btn { color: #fff; }
+.ws-fastfood .ws-mode-btn.is-active { background: var(--ws-primary); color: #0e0e0e; }
+.ws-ff-cart { align-items: center; background: #1a1a1a; border: 1px solid var(--ws-border); border-radius: 14px; color: #fff; display: inline-flex; font-weight: 800; gap: .5rem; min-height: 2.75rem; padding: .3rem .9rem; }
+.ws-ff-cart.is-bump { animation: ws-ff-bounce .35s cubic-bezier(.3,1.6,.5,1); }
+@keyframes ws-ff-bounce { 40% { transform: translateY(-6px) scale(1.08); } }
+
+.ws-ff-hero { background: radial-gradient(50rem 30rem at 75% 50%, rgb(255 59 31 / .18), transparent 70%), radial-gradient(40rem 26rem at 70% 40%, rgb(255 194 26 / .12), transparent 70%); overflow: hidden; }
+.ws-ff-h1 { color: #fff; font-size: clamp(2.75rem, 8vw, 6rem); }
+.ws-ff-badge { align-items: center; background: rgb(255 194 26 / .14); border-radius: 999px; color: var(--ws-primary); display: inline-flex; font-size: .85rem; font-weight: 700; gap: .4rem; padding: .3rem .8rem; }
+.ws-fastfood .ws-open.is-open { background: rgb(43 182 115 / .16); color: #6ee7a8; }
+.ws-fastfood .ws-open.is-closed { background: rgb(255 59 31 / .16); color: #ff8a78; }
+.ws-ff-scene { max-width: 34rem; justify-self: center; }
+
+.ws-fastfood .ws-sticker { background: var(--ws-accent); color: #fff; font-family: var(--ws-font-heading); font-size: 1rem; font-weight: 400; }
+.ws-fastfood .ws-combo { background: #1a1a1a; border: 1px solid var(--ws-border); color: var(--ws-text); --ws-heading: #fff; }
+.ws-fastfood .ws-combo:nth-child(2) { border-color: var(--ws-primary); }
+.ws-fastfood .ws-item { background: #1a1a1a; border-color: var(--ws-border); color: var(--ws-text); --ws-heading: #fff; }
+.ws-fastfood .ws-item-name, .ws-fastfood .ws-price { color: #fff; font-family: var(--ws-font-body); text-transform: none; }
+.ws-fastfood .ws-item-row .ws-add { border-radius: 999px; font-size: 1.3rem; min-height: 2.75rem; min-width: 2.75rem; padding: 0; }
+.ws-fastfood .ws-tag { border-color: #3a3a3a; color: #e5e7eb; }
+.ws-fastfood .ws-quick-tabs { background: rgb(14 14 14 / .95); top: 4.5rem; }
+.ws-fastfood .ws-quick-tab { border-color: #333; color: #fff; text-transform: uppercase; }
+.ws-fastfood .ws-quick-tab.is-active { background: var(--ws-primary); color: #0e0e0e; }
+
+.ws-fastfood .ws-marquee { background: var(--ws-primary); color: #0e0e0e; font-family: var(--ws-font-heading); font-size: 2rem; text-transform: uppercase; transform: rotate(-1.5deg); }
+.ws-fastfood .ws-reorder { background: var(--ws-primary); color: #0e0e0e; --ws-heading: #0e0e0e; }
+.ws-fastfood .ws-reorder .ws-btn-solid { background: #0e0e0e; box-shadow: 4px 4px 0 var(--ws-accent); color: #fff; }
+.ws-fastfood .ws-review { background: #1a1a1a; border-color: var(--ws-border); color: var(--ws-text); --ws-heading: #fff; }
+.ws-fastfood .ws-review blockquote { color: #fff; font-family: var(--ws-font-heading); font-size: 1.5rem; text-transform: uppercase; }
+.ws-fastfood .ws-hours tr { border-color: #2a2a2a; }
+.ws-fastfood .ws-footer { background: var(--ws-footer); border-top: 1px solid var(--ws-border); color: var(--ws-text); }
+.ws-fastfood .ws-sheet, .ws-fastfood .ws-modal { background: #1a1a1a; color: var(--ws-text); --ws-heading: #fff; }
+.ws-fastfood .ws-opt legend, .ws-fastfood .ws-sheet { color: #fff; }
+.ws-fastfood .ws-orderbar-link { background: var(--ws-primary); color: #0e0e0e; }
+.ws-fastfood .ws-input { background: #111; border-color: #333; color: #fff; }
+
+@media (prefers-reduced-motion: reduce) { .ws-fastfood .ws-marquee { transform: none; } .ws-ff-cart.is-bump { animation: none; } }

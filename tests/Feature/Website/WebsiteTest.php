@@ -18,7 +18,7 @@ use App\Support\Settings\TenantSettings;
 use App\Support\Website\ThemeRegistry;
 use App\Support\Website\Website;
 
-function websiteOn(Tenant $tenant, string $theme = 'masala'): Tenant
+function websiteOn(Tenant $tenant, string $theme = 'heritage'): Tenant
 {
     $tenant->run(function () use ($theme): void {
         TenantSite::query()->firstOrCreate([])->update(['is_published' => true, 'theme_key' => $theme, 'tagline' => ['en' => 'Fire and spice']]);
@@ -33,11 +33,11 @@ function websiteOn(Tenant $tenant, string $theme = 'masala'): Tenant
 
 it('shows the home page in each of the three themes, with the shared content', function (): void {
     $tenant = websiteOn(withAllModules(restaurant()));
-    expect(array_keys(app(ThemeRegistry::class)->all()))->toContain('masala', 'scoop', 'bite');
+    expect(array_keys(app(ThemeRegistry::class)->all()))->toContain('heritage', 'dessert', 'fastfood');
 
-    foreach (['masala', 'scoop', 'bite'] as $key) {
+    foreach (['heritage', 'dessert', 'fastfood'] as $key) {
         $tenant->run(fn () => TenantSite::query()->first()?->update(['theme_key' => $key]));
-        $this->get(site($tenant))->assertOk()->assertSee('ws-theme-'.$key, false)->assertSee('Hello from the grill')->assertSee('Suya skewer')->assertSee('"@type":"Restaurant"', false);
+        $this->get(site($tenant))->assertOk()->assertSee('ws-theme-'.$key, false)->assertSee('Suya skewer')->assertSee('"@type":"Restaurant"', false);
     }
 });
 
@@ -45,19 +45,19 @@ it('keeps every piece of content when the theme changes', function (): void {
     $tenant = websiteOn(withAllModules(restaurant()));
     $before = $tenant->run(fn () => [SiteBlock::query()->count(), TenantSite::query()->first()?->getTranslations('tagline')]);
 
-    $this->artisan('website:theme', ['restaurant' => $tenant->slug, 'key' => 'bite'])->assertSuccessful();
+    $this->artisan('website:theme', ['restaurant' => $tenant->slug, 'key' => 'fastfood'])->assertSuccessful();
 
     expect($tenant->run(fn () => [SiteBlock::query()->count(), TenantSite::query()->first()?->getTranslations('tagline')]))->toBe($before)
-        ->and($tenant->run(fn () => TenantSite::query()->value('theme_key')))->toBe('bite');
+        ->and($tenant->run(fn () => TenantSite::query()->value('theme_key')))->toBe('fastfood');
 });
 
 it('ignores preview_theme for guests and honours a signed staff preview link', function (): void {
-    $tenant = websiteOn(withAllModules(restaurant()), 'masala');
+    $tenant = websiteOn(withAllModules(restaurant()), 'heritage');
 
-    $this->get(site($tenant, '?preview_theme=bite'))->assertOk()->assertSee('ws-theme-masala', false)->assertDontSee('ws-theme-bite', false);
+    $this->get(site($tenant, '?preview_theme=fastfood'))->assertOk()->assertSee('ws-theme-heritage', false)->assertDontSee('ws-theme-fastfood', false);
 
-    $link = $tenant->run(fn () => app(Website::class)->previewLink($tenant, app(ThemeRegistry::class)->get('bite')));
-    $this->get($link)->assertOk()->assertSee('ws-theme-bite', false)->assertSee('noindex', false);
+    $link = $tenant->run(fn () => app(Website::class)->previewLink($tenant, app(ThemeRegistry::class)->get('fastfood')));
+    $this->get($link)->assertOk()->assertSee('ws-theme-fastfood', false)->assertSee('noindex', false);
 });
 
 it('sends visitors to the online menu while the website is off', function (): void {

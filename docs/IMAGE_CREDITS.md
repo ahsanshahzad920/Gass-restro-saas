@@ -86,3 +86,27 @@ Generated 2026-12-01.
 | Iced Matcha Latte | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
 | Sparkling Lemonade | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
 | chef portrait kitchen | https://unsplash.com/photos/chef-chopping-vegetables-in-restaurant-kitchen-y-XZf_TNRms | Pylyp Sukhenko (https://unsplash.com/@novokayn) | Unsplash License, https://unsplash.com/license |
+
+## Fastfood
+
+Generated 2026-12-01.
+
+| Subject | Source | Author | Licence |
+|---|---|---|---|
+| Solo Combo | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
+| Duo Combo | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
+| Family Box | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
+| Double Smash Burger | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
+| Triple Stack | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
+| Smoky BBQ Burger | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
+| Mushroom Swiss Burger | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
+| Nashville Hot Chicken | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
+| Chicken Tenders | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
+| Crispy Chicken Wrap | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
+| Falafel Wrap | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
+| Loaded Fries | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
+| Classic Fries | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
+| Thick Shake | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
+| Fresh Lemonade | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
+| Cinnamon Churro Bites | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
+| chef portrait kitchen | https://unsplash.com/photos/chef-chopping-vegetables-in-restaurant-kitchen-y-XZf_TNRms | Pylyp Sukhenko (https://unsplash.com/@novokayn) | Unsplash License, https://unsplash.com/license |

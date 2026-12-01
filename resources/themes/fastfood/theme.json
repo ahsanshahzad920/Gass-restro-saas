@@ -1,0 +1,37 @@
+{
+    "name": "Fast Food",
+    "description": "High-energy street-food brand, order first: dark and punchy with mustard and flame red, huge Anton headlines, a 3D burger that stacks as you scroll, combo deals, one-tap add and a meal upsell.",
+    "preview": "preview.svg",
+    "sections": ["promo_strip", "header", "hero", "reorder", "combos", "marquee", "quick_menu", "reviews", "location_hours", "footer"],
+    "defaults": {
+        "primary": "#FFC21A",
+        "accent": "#FF3B1F",
+        "background": "#0E0E0E",
+        "alt": "#1A1A1A",
+        "text": "#D1D5DB",
+        "heading": "#FFFFFF",
+        "heading_light": "#0E0E0E",
+        "border": "#2A2A2A",
+        "ink": "#0E0E0E",
+        "footer": "#080808",
+        "hero": "#0E0E0E",
+        "heading_font": "Anton",
+        "body_font": "Inter",
+        "body_weight": "400",
+        "radius": "14px",
+        "radius_sm": "10px",
+        "radius_md": "12px",
+        "radius_lg": "16px"
+    },
+    "surfaces": {
+        "card": "#1A1A1A",
+        "sunken": "#232323",
+        "line": "#2A2A2A",
+        "line-strong": "#9CA3AF",
+        "ink": "#FFFFFF",
+        "ink-soft": "#D1D5DB"
+    },
+    "variants": {
+        "card": "plain"
+    }
+}
