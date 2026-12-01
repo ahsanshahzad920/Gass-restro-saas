@@ -8,6 +8,7 @@ use App\Actions\Orders\TakePayment;
 use App\Enums\OrderChannel;
 use App\Enums\OrderStatus;
 use App\Enums\OrderType;
+use App\Enums\PaymentStatus;
 use App\Models\Branch;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
@@ -61,5 +62,24 @@ it('a round added after payment leaves a balance due that blocks closing and sho
         $rows = ($report->rows)(new ReportFilters(CarbonImmutable::now()->subDays(2), CarbonImmutable::now()->addDays(2), null));
         expect(array_sum(array_column($rows, 'count')))->toBe(2)
             ->and(array_sum(array_column($rows, 'amount')))->toBe($order->refresh()->total_minor);
+    });
+});
+
+it('a partial refund returns money but keeps the lines paid and the amount due unchanged', function (): void {
+    restaurant()->run(function (): void {
+        [$order] = splitOrder();
+        $pay = app(TakePayment::class);
+        $curry = $order->items()->orderBy('id')->firstOrFail();
+        $payment = $pay->pay($order, 'card', $curry->total_minor, items: [$curry->id => 2]);
+        $dueBefore = $order->total_minor - $pay->paid($order);
+
+        $pay->refund($payment, 500, 'Cold');
+        $order->refresh();
+
+        expect($order->total_minor - $pay->paid($order))->toBe($dueBefore)
+            ->and($pay->paidItems($order))->toBe([$curry->id => 2])
+            ->and($order->refunded_minor)->toBe(500)
+            ->and($order->payment_status)->toBe(PaymentStatus::PartiallyRefunded);
+        expect(fn () => $pay->pay($order, 'card', 1000, items: [$curry->id => 1]))->toThrow(ValidationException::class);
     });
 });

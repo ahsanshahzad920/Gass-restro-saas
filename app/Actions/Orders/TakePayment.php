@@ -110,7 +110,8 @@ final class TakePayment
 
     /**
      * Lines already covered by split-by-item payments: order item id => quantity.
-     * Same rule as paid(): a refunded payment no longer counts, so its lines (and their amount) are due again.
+     * Refunds never change this or paid(): a refund returns money but the payment row stays Paid,
+     * so its lines stay paid and the amount due does not go up (the order shows Partially refunded).
      *
      * @return array<int, int>
      */

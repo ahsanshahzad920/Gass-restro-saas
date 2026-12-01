@@ -1,4 +1,7 @@
 <x-filament-panels::page>
+    @if ($this->pushMissingAccount())
+        <div role="alert" class="panel flex items-center gap-3 border-l-4 border-danger p-4"><x-ui.icon name="triangle-alert" class="size-5 text-danger" /><p><strong>{{ __('Push is off – upload a service account file') }}</strong> <span class="text-ink-soft">{{ __('Firebase is selected, but no service-account JSON is saved, so push messages are only logged.') }}</span></p></div>
+    @endif
     <div class="grid gap-4 lg:grid-cols-2">
         @foreach ($this->cards() as $channel => $card)
             <section class="panel grid content-start gap-4 p-5" aria-labelledby="ch-{{ $channel }}" wire:key="ch-{{ $channel }}">

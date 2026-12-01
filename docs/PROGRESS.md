@@ -26,3 +26,6 @@ Next session: read this file and DECISIONS.md, then continue from the first unti
 
 ## Post-P8 fixes — done 2026-12-01
 Split-by-item allocation, balance due, FCM service account, /print-agent, DemoSeeder production guard, customer display polling, backups:verify (fresh backup: 138 tables, 0 missing, 9,902 rows restored, temp DB dropped). Tests: SplitPaymentTest (2), plus 54 touched-area tests passing.
+
+## Follow-ups (2026-12-01)
+Push warning banner + owner bell when Firebase has no service account; partial refunds keep lines paid and due unchanged (test); lang sync; baseline 439.

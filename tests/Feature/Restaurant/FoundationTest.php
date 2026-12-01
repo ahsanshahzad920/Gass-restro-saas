@@ -208,3 +208,14 @@ it('keeps a saved mail password when the field is left empty, and sends a test',
     Livewire::test(NotificationSettings::class)->call('test', 'mail');
     expect($channel->fresh()->tested_at)->not->toBeNull();
 });
+
+it('warns on the page and in the owner bell when Firebase push has no service-account file', function (): void {
+    $tenant = restaurant();
+    inPanel($tenant);
+
+    Livewire::test(NotificationSettings::class)->assertDontSee('Push is off')
+        ->set('channels.push.enabled', true)->set('channels.push.driver', 'fcm')->call('save', 'push')
+        ->assertSee('Push is off – upload a service account file');
+
+    expect($tenant->owner->fresh()->notifications()->get()->pluck('data.title'))->toContain('Push is off – upload a service account file');
+});

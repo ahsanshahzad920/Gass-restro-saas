@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Filament\Restaurant\Pages;
 
+use App\Enums\TenantRole;
 use App\Models\NotificationChannel;
+use App\Models\User;
 use App\Support\Notifications\Drivers\FcmPush;
 use App\Support\Notifications\NotificationHub;
 use BackedEnum;
@@ -101,6 +103,24 @@ class NotificationSettings extends Page
         return (NotificationHub::catalogue()[$channel][$this->channels[$channel]['driver']] ?? null)?->fields() ?? [];
     }
 
+    /** Firebase chosen for push but no service-account file saved: push cannot send. */
+    public function pushMissingAccount(): bool
+    {
+        $push = NotificationChannel::query()->where('channel', 'push')->first();
+
+        return $push !== null && $push->driver === 'fcm' && blank($push->config['service_account'] ?? null);
+    }
+
+    private function warnOwners(): void
+    {
+        $bell = Notification::make()->warning()->title(__('Push is off – upload a service account file'))
+            ->body(__('Firebase is selected for push, but no service-account JSON is saved. Upload it in Services & integrations.'));
+
+        foreach (User::query()->role(TenantRole::Owner->value)->get() as $owner) {
+            $owner->notify($bell->toDatabase());
+        }
+    }
+
     public function hasSecret(string $channel, string $field): bool
     {
         return filled(NotificationChannel::query()->where('channel', $channel)->first()?->config[$field] ?? null);
@@ -133,6 +153,9 @@ class NotificationSettings extends Page
         NotificationChannel::query()->updateOrCreate(['channel' => $channel], [
             'driver' => $channel === 'database' ? 'database' : $state['driver'], 'is_enabled' => (bool) $state['enabled'], 'config' => $config,
         ]);
+        if ($this->pushMissingAccount()) {
+            $this->warnOwners();
+        }
         activity('settings')->causedBy(auth()->user())->event('notifications.saved')->withProperties(['channel' => $channel, 'driver' => $state['driver']])->log('Notification channel saved');
         Notification::make()->success()->title(__(':channel saved', ['channel' => $this->cards()[$channel]['label']]))->send();
     }
