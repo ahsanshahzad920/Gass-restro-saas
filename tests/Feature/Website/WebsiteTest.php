@@ -120,3 +120,16 @@ it('opens every Website admin screen for the owner and hides it from another res
 
     moduleSmoke($tenant, $other, ['website/appearance', 'website/sections', 'website/settings', 'website/hero-slides', 'website/promo-banners', 'website/testimonials', 'website/team', 'website/gallery', 'website/posts', 'website/post-categories', 'website/pages', 'website/faq', 'website/messages', 'website/subscribers']);
 });
+
+it('serves a sitemap and robots.txt, and caches pages until the content changes', function (): void {
+    $tenant = websiteOn(withAllModules(restaurant()));
+    $tenant->run(fn () => SitePost::query()->create(['title' => ['en' => 'Grill night'], 'slug' => 'grill-night', 'published_at' => now()->subHour()]));
+
+    $this->get(site($tenant, 'sitemap.xml'))->assertOk()->assertSee('blog/grill-night', false);
+    $this->get(site($tenant, 'robots.txt'))->assertOk()->assertSee('Sitemap:');
+
+    $this->get(site($tenant))->assertHeader('X-Website-Cache', 'miss');
+    $this->get(site($tenant))->assertHeader('X-Website-Cache', 'hit');
+    $tenant->run(fn () => SiteBlock::query()->where('type', 'hero')->first()?->update(['title' => ['en' => 'New headline']]));
+    $this->get(site($tenant))->assertHeader('X-Website-Cache', 'miss')->assertSee('New headline');
+});

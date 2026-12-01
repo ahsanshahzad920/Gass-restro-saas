@@ -77,6 +77,7 @@ class DemoSeeder extends Seeder
             Demo\HistoryDemo::run();
             Demo\LoyaltyExtrasDemo::run();
             Demo\SettingsDemo::run();
+            Demo\WebsiteDemo::run();
             if (! OnlineMenu::query()->exists()) {
                 foreach (Menu::query()->orderBy('sort')->get() as $i => $menu) {
                     OnlineMenu::query()->create(['menu_id' => $menu->id, 'name' => $menu->getTranslation('name', 'en'), 'slug' => Str::slug($menu->getTranslation('name', 'en')), 'is_active' => true, 'is_default' => $i === 0]);

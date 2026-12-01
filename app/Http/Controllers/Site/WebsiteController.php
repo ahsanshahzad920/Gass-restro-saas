@@ -83,14 +83,14 @@ final class WebsiteController
 
     public function post(string $slug): View
     {
-        $post = SitePost::query()->published()->where('slug', $slug)->firstOrFail();
+        $post = SitePost::query()->published()->with(['media', 'category'])->where('slug', $slug)->firstOrFail();
 
         return $this->page('post', (string) (($post->seo['title'] ?? null) ?: $post->title), [
             'post' => $post,
             'pageDescription' => ($post->seo['description'] ?? null) ?: $post->excerpt,
             'ogImage' => $post->image(),
             'ogType' => 'article',
-            'related' => SitePost::query()->published()->whereKeyNot($post->id)->with('media')->limit(3)->get(),
+            'related' => SitePost::query()->published()->whereKeyNot($post->id)->with(['media', 'category'])->limit(3)->get(),
         ]);
     }
 
