@@ -23,6 +23,7 @@ use App\Models\Coupon;
 use App\Models\Customer;
 use App\Models\DiningArea;
 use App\Models\DiningTable;
+use App\Models\LoyaltyGift;
 use App\Models\LoyaltyReward;
 use App\Models\Membership;
 use App\Models\Menu;
@@ -35,6 +36,7 @@ use App\Models\Register;
 use App\Models\TableMerge;
 use App\Models\User;
 use App\Support\Growth\GiftCards;
+use App\Support\Growth\Loyalty;
 use App\Support\Growth\Pricing;
 use App\Support\Settings\TenantSettings;
 use BackedEnum;
@@ -100,7 +102,9 @@ class Pos extends Page
 
     public ?int $manualDiscountId = null;
 
-    public ?int $rewardId = null;
+    public ?int $giftId = null;
+
+    public ?int $redeemReward = null;
 
     public string $giftCode = '';
 
@@ -405,7 +409,7 @@ class Pos extends Page
         return app(Pricing::class)->discounts(
             $this->branch() ?? abort(404), OrderType::from($this->orderType),
             array_map(fn ($l) => ['menu_item_id' => $l['item'], 'quantity' => $l['quantity'], 'unit' => $l['unit']], $this->cart),
-            $this->customer(), $this->code !== '' ? $this->code : null, $this->manualDiscountId, $this->rewardId,
+            $this->customer(), $this->code !== '' ? $this->code : null, $this->manualDiscountId, $this->giftId,
         );
     }
 
@@ -449,7 +453,7 @@ class Pos extends Page
     {
         $this->customerId = Customer::query()->findOrFail($id)->id;
         $this->customerSearch = '';
-        $this->rewardId = null;
+        $this->giftId = null;
     }
 
     public function addCustomer(): void
@@ -466,6 +470,26 @@ class Pos extends Page
     {
         return RestaurantResource::moduleOn('growth') && (auth()->user()?->can('pos.discount.override') ?? false)
             ? Coupon::query()->where('kind', 'manual')->where('is_active', true)->pluck('name', 'id')->all() : [];
+    }
+
+    /** @return array<int, string> Gifts this customer can use now. */
+    public function gifts(): array
+    {
+        return $this->customerId === null ? [] : LoyaltyGift::query()->with('reward')->where('customer_id', $this->customerId)->where('status', 'available')
+            ->where(fn ($q) => $q->whereNull('valid_until')->orWhere('valid_until', '>', now()))->get()
+            ->mapWithKeys(fn (LoyaltyGift $g) => [$g->id => $g->reward?->name.($g->valid_until ? ' · '.__('until :date', ['date' => $g->valid_until->format('j M')]) : '')])->all();
+    }
+
+    /** Spend points on a reward now; it becomes a gift the customer can use on this order or later. */
+    public function redeem(): void
+    {
+        $customer = $this->customer() ?? throw ValidationException::withMessages(['giftId' => __('Choose a customer first.')]);
+        $gift = app(Loyalty::class)->redeemToGift($customer, LoyaltyReward::query()->findOrFail($this->redeemReward), $this->operator() ?? auth()->user());
+        $this->redeemReward = null;
+        if ($gift->status === 'available') {
+            $this->giftId = $gift->id;
+        }
+        Notification::make()->success()->title(__('Reward redeemed'))->send();
     }
 
     /** @return array<int, string> */
@@ -563,7 +587,7 @@ class Pos extends Page
         $this->cart = [];
         $this->code = '';
         $this->manualDiscountId = null;
-        $this->rewardId = null;
+        $this->giftId = null;
         $this->customerId = null;
         $this->customerName = '';
         $this->tableId = null;

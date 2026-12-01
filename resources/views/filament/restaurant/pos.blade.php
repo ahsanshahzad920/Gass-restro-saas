@@ -384,15 +384,23 @@
                         <select wire:model.live="manualDiscountId" class="input min-h-11"><option value="">{{ __('None') }}</option>@foreach ($this->manualDiscounts() as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
                 @endif
                 <label class="grid gap-1"><span class="font-medium">{{ __('Voucher code') }}</span><input type="text" wire:model.live.debounce.500ms="code" class="input min-h-11 uppercase" maxlength="40"></label>
-                @if ($this->rewards() !== [])
-                    <label class="grid gap-1"><span class="font-medium">{{ __('Use a reward') }}</span>
-                        <select wire:model.live="rewardId" class="input min-h-11"><option value="">{{ __('None') }}</option>@foreach ($this->rewards() as $id => $label)<option value="{{ $id }}">{{ $label }}</option>@endforeach</select></label>
-                @elseif ($this->customer() === null)
+                @if ($this->customer() !== null)
+                    @if ($this->gifts() !== [])
+                        <label class="grid gap-1"><span class="font-medium">{{ __('Use a gift') }}</span>
+                            <select wire:model.live="giftId" class="input min-h-11"><option value="">{{ __('None') }}</option>@foreach ($this->gifts() as $id => $label)<option value="{{ $id }}">{{ $label }}</option>@endforeach</select></label>
+                    @endif
+                    @if ($this->rewards() !== [])
+                        <div class="flex items-end gap-2"><label class="grid flex-1 gap-1"><span class="font-medium">{{ __('Redeem points for') }}</span>
+                            <select wire:model="redeemReward" class="input min-h-11"><option value="">{{ __('Choose a reward') }}</option>@foreach ($this->rewards() as $id => $label)<option value="{{ $id }}">{{ $label }}</option>@endforeach</select></label>
+                            <button type="button" class="btn btn-quiet min-h-11" wire:click="redeem">{{ __('Redeem') }}</button></div>
+                    @endif
+                    @error('reward')<p class="text-danger" role="alert">{{ $message }}</p>@enderror
+                    @error('giftId')<p class="text-danger" role="alert">{{ $message }}</p>@enderror
+                @else
                     <p class="text-sm text-ink-soft">{{ __('Choose a customer to use loyalty rewards.') }}</p>
                 @endif
                 @error('code')<p class="text-danger" role="alert">{{ $message }}</p>@enderror
-                @error('rewardId')<p class="text-danger" role="alert">{{ $message }}</p>@enderror
-                <p class="flex justify-between font-semibold"><span>{{ __('Discount') }}</span><span class="tabular-nums">−{{ $money($this->preview()) }}</span></p>
+                                <p class="flex justify-between font-semibold"><span>{{ __('Discount') }}</span><span class="tabular-nums">−{{ $money($this->preview()) }}</span></p>
                 <button type="button" class="btn btn-primary min-h-12" x-on:click="modal = null">{{ __('Done') }}</button>
             </div>
         </div>

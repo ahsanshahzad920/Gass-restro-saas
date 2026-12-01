@@ -19,6 +19,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int|null $menu_item_id
  * @property int $points_cost
  * @property int|null $min_tier_id
+ * @property int|null $target_tier_id
+ * @property int|null $validity_days
  * @property bool $is_active
  */
 class LoyaltyReward extends Model
@@ -43,6 +45,12 @@ class LoyaltyReward extends Model
     public function menuItem(): BelongsTo
     {
         return $this->belongsTo(MenuItem::class);
+    }
+
+    /** @return BelongsTo<LoyaltyTier, $this> */
+    public function targetTier(): BelongsTo
+    {
+        return $this->belongsTo(LoyaltyTier::class, 'target_tier_id');
     }
 
     /** @return BelongsTo<LoyaltyTier, $this> */

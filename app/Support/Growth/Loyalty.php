@@ -6,13 +6,18 @@ namespace App\Support\Growth;
 
 use App\Enums\OrderStatus;
 use App\Models\Customer;
+use App\Models\LoyaltyGift;
 use App\Models\LoyaltyProgram;
+use App\Models\LoyaltyPromotion;
 use App\Models\LoyaltyReward;
 use App\Models\LoyaltyTier;
 use App\Models\LoyaltyTransaction;
+use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Points: earned on completed orders (tier multiplier applied), spent on rewards, expired after
@@ -38,7 +43,7 @@ final class Loyalty
             $customer = Customer::query()->lockForUpdate()->findOrFail($order->customer_id);
             $tier = LoyaltyTier::query()->find($customer->getAttribute('loyalty_tier_id'));
             $spent = ($order->total_minor - $order->tip_minor - $order->refunded_minor) / 100;
-            $points = (int) floor($spent * (float) $program->points_per_unit * (float) ($tier->multiplier ?? 1));
+            $points = $this->withPromotions($order, $customer, $program, $spent * (float) $program->points_per_unit * (float) ($tier->multiplier ?? 1));
 
             if ($points <= 0) {
                 return null;
@@ -52,6 +57,91 @@ final class Loyalty
 
             return $txn;
         });
+    }
+
+    /** Active loyalty promotions raise the points of an order. */
+    private function withPromotions(Order $order, Customer $customer, LoyaltyProgram $program, float $base): int
+    {
+        $promotions = LoyaltyPromotion::query()->where('loyalty_program_id', $program->id)->where('is_active', true)
+            ->where(fn ($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', now()))
+            ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>=', now()))->get();
+        $points = $base;
+
+        foreach ($promotions->where('type', 'multiplier') as $p) {
+            $points = max($points, $base * (float) $p->value);
+        }
+
+        foreach ($promotions->where('type', 'category_boost') as $p) {
+            $inCategory = (int) $order->items()->whereIn('menu_item_id', MenuItem::query()->where('menu_category_id', $p->menu_category_id)->select('id'))->sum('total_minor');
+            $points += $inCategory / 100 * (float) $program->points_per_unit * max(0, (float) $p->value - 1);
+        }
+
+        foreach ($promotions->where('type', 'bonus_points') as $p) {
+            $points += (float) $p->value;
+        }
+
+        if (! LoyaltyTransaction::query()->where('customer_id', $customer->id)->where('type', 'earn')->exists()) {
+            foreach ($promotions->where('type', 'new_member') as $p) {
+                $points += (float) $p->value;
+            }
+        }
+
+        return (int) floor($points);
+    }
+
+    /**
+     * Spends points on a reward and gives the customer a gift to use later. A tier upgrade applies at once.
+     */
+    public function redeemToGift(Customer $customer, LoyaltyReward $reward, ?User $by = null): LoyaltyGift
+    {
+        return DB::transaction(function () use ($customer, $reward, $by): LoyaltyGift {
+            $customer = Customer::query()->lockForUpdate()->findOrFail($customer->id);
+            $reward = LoyaltyReward::query()->with(['minTier', 'program'])->findOrFail($reward->id);
+
+            if (! $reward->is_active || ($reward->program !== null && ! $reward->program->is_active)) {
+                throw ValidationException::withMessages(['reward' => __('This reward is not available.')]);
+            }
+            if ((int) $customer->getAttribute('points_balance') < $reward->points_cost) {
+                throw ValidationException::withMessages(['reward' => __(':name has :points points; this reward needs :cost.', ['name' => $customer->name, 'points' => $customer->getAttribute('points_balance'), 'cost' => $reward->points_cost])]);
+            }
+            if ($reward->minTier !== null && (int) $customer->getAttribute('lifetime_points') < $reward->minTier->min_points) {
+                throw ValidationException::withMessages(['reward' => __('This reward is for :tier members.', ['tier' => $reward->minTier->name])]);
+            }
+
+            LoyaltyTransaction::query()->create([
+                'customer_id' => $customer->id, 'loyalty_program_id' => $reward->loyalty_program_id, 'type' => 'redeem', 'points' => -$reward->points_cost,
+                'loyalty_reward_id' => $reward->id, 'note' => $reward->name, 'user_id' => $by?->id,
+            ]);
+            $this->apply($customer, -$reward->points_cost, 0);
+
+            $upgrade = $reward->type === 'tier_upgrade' && $reward->target_tier_id !== null;
+            if ($upgrade) {
+                $customer->forceFill(['loyalty_tier_id' => $reward->target_tier_id])->save();
+            }
+
+            return LoyaltyGift::query()->create([
+                'customer_id' => $customer->id, 'loyalty_reward_id' => $reward->id, 'points_spent' => $reward->points_cost,
+                'status' => $upgrade ? 'used' : 'available', 'used_at' => $upgrade ? now() : null,
+                'code' => $reward->type === 'voucher_code' ? strtoupper(Str::random(4).'-'.Str::random(4)) : null,
+                'valid_until' => $reward->validity_days ? now()->addDays($reward->validity_days) : null,
+            ]);
+        });
+    }
+
+    /** Gifts past their date expire; every customer's tier follows their lifetime points. */
+    public function upkeep(): int
+    {
+        $expired = LoyaltyGift::query()->where('status', 'available')->whereNotNull('valid_until')->where('valid_until', '<', now())->update(['status' => 'expired']);
+
+        Customer::query()->where('lifetime_points', '>', 0)->each(function (Customer $c): void {
+            $program = $this->program();
+            $tier = $program === null ? null : LoyaltyTier::query()->where('loyalty_program_id', $program->id)->where('min_points', '<=', (int) $c->getAttribute('lifetime_points'))->orderByDesc('min_points')->first();
+            if ((int) $c->getAttribute('loyalty_tier_id') !== (int) $tier?->id) {
+                $c->forceFill(['loyalty_tier_id' => $tier?->id])->save();
+            }
+        });
+
+        return $expired;
     }
 
     public function redeem(Customer $customer, LoyaltyReward $reward, ?Order $order = null): LoyaltyTransaction

@@ -80,7 +80,7 @@ Every model in `app/Models` has exactly one owner. `platform` is the central app
 | orders | Order, OrderItem, OrderItemAddon, OrderStatusHistory, OrderTax, OrderCounter, DayClose |
 | payments | OrderPayment, OrderRefund, TenantGateway |
 | discounts | Coupon, CouponRedemption, VoucherCode |
-| loyalty | LoyaltyProgram, LoyaltyTier, LoyaltyReward, LoyaltyTransaction |
+| loyalty | LoyaltyProgram, LoyaltyTier, LoyaltyReward, LoyaltyTransaction, LoyaltyPromotion, LoyaltyGift |
 | gift-cards | GiftCard, GiftCardBatch, GiftCardTransaction |
 | customers | Customer, CustomerAddress, CustomerPasswordResetToken, Review |
 | reservations | Reservation, WaitlistEntry |

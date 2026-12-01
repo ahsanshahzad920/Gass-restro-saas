@@ -13,9 +13,8 @@ use App\Models\Addon;
 use App\Models\Branch;
 use App\Models\Coupon;
 use App\Models\CouponRedemption;
-use App\Models\Customer;
 use App\Models\DiningTable;
-use App\Models\LoyaltyReward;
+use App\Models\LoyaltyGift;
 use App\Models\MenuItem;
 use App\Models\MenuItemVariation;
 use App\Models\Order;
@@ -27,7 +26,6 @@ use App\Models\Tax;
 use App\Models\Tenant;
 use App\Models\VoucherCode;
 use App\Support\Branches\BusinessDay;
-use App\Support\Growth\Loyalty;
 use App\Support\Orders\OrderNumbers;
 use App\Support\Settings\TenantSettings;
 use App\Support\Tax\TaxEngine;
@@ -245,8 +243,8 @@ final readonly class PlaceOrder
                 }
             }
 
-            if (isset($discount['reward_id'], $discount['customer_id'])) {
-                app(Loyalty::class)->redeem(Customer::query()->findOrFail($discount['customer_id']), LoyaltyReward::query()->findOrFail($discount['reward_id']), $order);
+            if (isset($discount['gift_id'])) {
+                LoyaltyGift::query()->whereKey($discount['gift_id'])->where('status', 'available')->update(['status' => 'used', 'used_at' => now(), 'order_id' => $order->id]);
             }
         }
     }

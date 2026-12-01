@@ -8,6 +8,7 @@ use App\Filament\Restaurant\Concerns\Money;
 use App\Filament\Restaurant\Resources\CustomerResource\ManageCustomers;
 use App\Filament\Restaurant\RestaurantResource;
 use App\Models\Customer;
+use App\Models\LoyaltyReward;
 use App\Models\LoyaltyTier;
 use App\Models\LoyaltyTransaction;
 use App\Support\Growth\Loyalty;
@@ -16,6 +17,7 @@ use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -85,6 +87,14 @@ class CustomerResource extends RestaurantResource
                         'points' => LoyaltyTransaction::query()->where('customer_id', $c->id)->latest()->limit(30)->get(),
                     ])->render())),
                 ActionGroup::make([
+                    Action::make('redeem')->label(__('Redeem a reward'))->icon('lucide-gift')
+                        ->visible(fn (Customer $c): bool => static::allowed('update') && (int) $c->points_balance > 0)
+                        ->schema(fn (Customer $c): array => [Select::make('reward')->label(__('Reward'))->required()->native()
+                            ->options(LoyaltyReward::query()->where('is_active', true)->where('points_cost', '<=', (int) $c->points_balance)->get()->mapWithKeys(fn ($r) => [$r->id => $r->name.' · '.$r->points_cost.' '.__('points')])->all())])
+                        ->action(function (Customer $c, array $data): void {
+                            $gift = app(Loyalty::class)->redeemToGift($c, LoyaltyReward::query()->findOrFail($data['reward']), auth()->user());
+                            Notification::make()->success()->title(__('Reward redeemed'))->body($gift->code ? __('Code: :code', ['code' => $gift->code]) : null)->send();
+                        }),
                     Action::make('points')->label(__('Adjust points'))->icon('lucide-diff')
                         ->visible(fn (): bool => static::moduleOn('growth') && (auth()->user()?->can('loyalty.adjust') ?? false))
                         ->schema([

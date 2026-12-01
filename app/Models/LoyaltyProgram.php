@@ -40,4 +40,10 @@ class LoyaltyProgram extends Model
     {
         return $this->hasMany(LoyaltyReward::class);
     }
+
+    /** @return HasMany<LoyaltyPromotion, $this> */
+    public function promotions(): HasMany
+    {
+        return $this->hasMany(LoyaltyPromotion::class);
+    }
 }

@@ -11,7 +11,7 @@ use App\Models\Coupon;
 use App\Models\CouponRedemption;
 use App\Models\Customer;
 use App\Models\GiftCard;
-use App\Models\LoyaltyReward;
+use App\Models\LoyaltyGift;
 use App\Models\MenuItem;
 use App\Models\VoucherCode;
 use App\Support\Branches\BusinessDay;
@@ -30,7 +30,7 @@ final class Pricing
      * @param  list<array{menu_item_id: int, quantity: int, unit: int}>  $lines
      * @return list<array<string, mixed>>
      */
-    public function discounts(Branch $branch, OrderType $type, array $lines, ?Customer $customer = null, ?string $code = null, ?int $manualId = null, ?int $rewardId = null): array
+    public function discounts(Branch $branch, OrderType $type, array $lines, ?Customer $customer = null, ?string $code = null, ?int $manualId = null, ?int $giftId = null): array
     {
         $code = $code !== null ? strtoupper(trim($code)) : null;
         $subtotal = array_sum(array_map(fn ($l) => $l['unit'] * $l['quantity'], $lines));
@@ -53,8 +53,8 @@ final class Pricing
             $discounts[] = $coupon;
         }
 
-        if ($rewardId !== null) {
-            $discounts[] = $this->reward($rewardId, $customer, $lines, $subtotal - ($coupon['amount_minor'] ?? 0));
+        if ($giftId !== null) {
+            $discounts[] = $this->gift($giftId, $customer, $lines, $subtotal - ($coupon['amount_minor'] ?? 0));
         }
 
         return $discounts;
@@ -199,25 +199,23 @@ final class Pricing
      * @param  list<array{menu_item_id: int, quantity: int, unit: int}>  $lines
      * @return array<string, mixed>
      */
-    private function reward(int $rewardId, ?Customer $customer, array $lines, int $remaining): array
+    private function gift(int $giftId, ?Customer $customer, array $lines, int $remaining): array
     {
-        $reward = LoyaltyReward::query()->with('minTier')->where('is_active', true)->find($rewardId);
-        $fail = fn (string $m) => throw ValidationException::withMessages(['rewardId' => $m]);
+        $gift = LoyaltyGift::query()->with('reward.menuItem')->where('status', 'available')->find($giftId);
+        $fail = fn (string $m) => throw ValidationException::withMessages(['giftId' => $m]);
 
-        if ($reward === null || $customer === null) {
-            $fail(__('Choose a customer and a reward.'));
+        if ($gift === null || $customer === null || $gift->customer_id !== $customer->id || $gift->reward === null) {
+            $fail(__('That gift cannot be used.'));
         }
 
-        if ((int) $customer->getAttribute('points_balance') < $reward->points_cost) {
-            $fail(__(':name has :points points; this reward needs :cost.', ['name' => $customer->name, 'points' => $customer->getAttribute('points_balance'), 'cost' => $reward->points_cost]));
+        if ($gift->valid_until !== null && $gift->valid_until->isPast()) {
+            $fail(__('That gift has expired.'));
         }
 
-        if ($reward->minTier !== null && (int) $customer->getAttribute('lifetime_points') < $reward->minTier->min_points) {
-            $fail(__('This reward is for :tier members.', ['tier' => $reward->minTier->name]));
-        }
+        $reward = $gift->reward;
 
         $amount = match ($reward->type) {
-            'amount' => $reward->value,
+            'amount', 'voucher_code' => $reward->value,
             'percent' => intdiv($remaining * $reward->value, 100),
             default => (int) (collect($lines)->firstWhere('menu_item_id', $reward->menu_item_id)['unit'] ?? 0),
         };
@@ -226,6 +224,6 @@ final class Pricing
             $fail(__('Add :item to use this reward.', ['item' => $reward->menuItem->name ?? __('the free item')]));
         }
 
-        return ['label' => $reward->name, 'amount_minor' => min($amount, $remaining), 'reward_id' => $reward->id, 'customer_id' => $customer->id];
+        return ['label' => $reward->name, 'amount_minor' => min($amount, $remaining), 'gift_id' => $gift->id, 'customer_id' => $customer->id];
     }
 }
