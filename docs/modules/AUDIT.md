@@ -88,6 +88,7 @@ Every model in `app/Models` has exactly one owner. `platform` is the central app
 | delivery | Integration |
 | online-menu | DeliveryZone |
 | site | TenantSite, TenantPage, GalleryImage |
+| website | SiteBlock, SitePost, SitePostCategory, SiteSubscriber |
 
 A test fails when a model is missing from this map.
 

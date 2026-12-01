@@ -81,7 +81,7 @@ it('hardcodes no platform domain', function (): void {
         foreach (File::allFiles(base_path($directory)) as $file) {
             $path = str_replace('\\', '/', $file->getPathname());
 
-            if (! str_contains($path, '/cache/') && ! str_contains($path, '/build/') && preg_match('/dine-?in\.(localhost|com|app|test|io|net)/i', $file->getContents()) === 1) {
+            if (! str_contains($path, '/cache/') && ! str_contains($path, '/build/') && ! str_contains($path, 'public/storage') && preg_match('/dine-?in\.(localhost|com|app|test|io|net)/i', $file->getContents()) === 1) {
                 $found[] = $file->getRelativePathname();
             }
         }

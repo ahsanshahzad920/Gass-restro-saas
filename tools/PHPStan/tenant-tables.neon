@@ -76,6 +76,10 @@ parameters:
         - registers
         - reservations
         - reviews
+        - site_blocks
+        - site_post_categories
+        - site_posts
+        - site_subscribers
         - special_hours
         - staff_invitations
         - stock_levels
