@@ -26,12 +26,12 @@ export function initScenes() {
         const io = new IntersectionObserver((entries) => {
             if (!entries[0].isIntersecting) return;
             io.disconnect();
-            const go = () => load().then(({ mount }) => {
+            const go = () => load().then(async ({ mount }) => {
                 const canvas = document.createElement('canvas');
                 canvas.className = 'ws-scene-canvas';
                 canvas.setAttribute('aria-hidden', 'true');
                 host.append(canvas);
-                mount(canvas, host);
+                await mount(canvas, host);
                 host.classList.add('has-3d');
             }).catch(() => host.classList.remove('has-3d'));
             'requestIdleCallback' in window ? requestIdleCallback(go, { timeout: 1500 }) : setTimeout(go, 200);

@@ -7,7 +7,7 @@
 @endphp
 <section class="ws-section ws-menu" aria-labelledby="menu_grid-title" id="menu">
     <div class="ws-container">
-        @include('website.partials.heading', ['key' => 'menu_grid', 'eyebrow' => __('Our menu'), 'title' => __('Something for everyone')])
+        @include('website.partials.heading', ['key' => 'menu_grid', 'eyebrow' => __('Our menu'), 'title' => __('Order your favourites')])
         @include('website.partials.order-mode')
         <nav class="ws-chips" aria-label="{{ __('Filter the menu') }}" data-filters>
             <a href="{{ request()->fullUrlWithoutQuery('diet') }}#menu" class="ws-chip-btn {{ $active === [] ? 'is-active' : '' }}" data-filter="" @if ($active === []) aria-current="true" @endif>{{ __('All') }}</a>

@@ -2,7 +2,7 @@
 // Scrolling through the hero morphs the scoop flavour (strawberry → pistachio → chocolate → mango);
 // the page tint follows through a 'ws:flavour' event. Studio light, clearcoat materials.
 import * as THREE from 'three';
-import { animateWhileVisible, heroProgress, tiltFromPointer } from './common.js';
+import { animateWhileVisible, contactShadow, heroProgress, setup, tiltFromPointer, tryGlb, viewSize } from './common.js';
 
 const FLAVOURS = [0xff8fb1, 0xa8d88f, 0x6b3a2a, 0xffb547].map((c) => new THREE.Color(c));
 const TINTS = ['#ffd6e4', '#d8f3e0', '#ead8cf', '#ffe6b8'];
@@ -30,17 +30,12 @@ function waffleTexture() {
     return t;
 }
 
-export function mount(canvas, host) {
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-
-    const scene = new THREE.Scene();
+export async function mount(canvas, host) {
+    const { renderer, scene } = setup(canvas, { exposure: 1 });
     const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
     camera.position.set(0, 0.4, 9);
 
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xffd6e4, 1.1));
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xffd6e4, 0.45));
     const key = new THREE.DirectionalLight(0xffffff, 2);
     key.position.set(3, 4, 5);
     scene.add(key);
@@ -53,7 +48,7 @@ export function mount(canvas, host) {
     scene.add(world);
     const cone = new THREE.Group();
     world.add(cone);
-    const coneMesh = new THREE.Mesh(new THREE.ConeGeometry(0.95, 2.6, 32, 1, true), new THREE.MeshStandardMaterial({ map: waffleTexture(), roughness: 0.75, side: THREE.DoubleSide }));
+    const coneMesh = new THREE.Mesh(new THREE.ConeGeometry(0.95, 2.6, 96, 8, true), new THREE.MeshStandardMaterial({ map: waffleTexture(), roughness: 0.75, side: THREE.DoubleSide }));
     coneMesh.rotation.x = Math.PI;
     coneMesh.position.y = -1.1;
     cone.add(coneMesh);
@@ -65,6 +60,15 @@ export function mount(canvas, host) {
     const scoop2 = new THREE.Mesh(new THREE.SphereGeometry(0.82, 48, 32), scoopMat);
     scoop2.position.y = 1.5;
     cone.add(scoop1, scoop2);
+    const glb = await tryGlb('dessert', 4.6);
+    if (glb) {
+        [coneMesh, scoop1, scoop2].forEach((m) => (m.visible = false));
+        glb.position.y -= 2.4;
+        cone.add(glb);
+    }
+    const shadow = contactShadow(1.4, 0.35);
+    shadow.position.y = -2.6;
+    world.add(shadow);
 
     // Sprinkles (instanced) and a few berries in orbit.
     const sprinkleCount = 28;
@@ -85,9 +89,12 @@ export function mount(canvas, host) {
     let lastFlavour = -1;
 
     animateWhileVisible(host, renderer, camera, scene, (t, dt) => {
-        const wide = camera.aspect > 1.1;
-        world.position.set(wide ? 4.3 : 0, wide ? -0.3 : -3.1, 0);
-        world.scale.setScalar(wide ? 0.8 : 0.58);
+        // Fit the whole cone (and its orbit) inside the hero: beside the text when wide, under it when narrow.
+        const view = viewSize(camera);
+        const wide = host.clientWidth >= 1280;
+        const scale = Math.min((view.h * (wide ? 0.8 : 0.42)) / 5.2, ((wide ? 0.3 : 0.92) * view.w) / 6.4);
+        world.scale.setScalar(scale);
+        world.position.set(wide ? view.w / 2 - 3.3 * scale - 0.3 : 0, wide ? 0 : -view.h / 2 + 2.9 * scale + 0.15, 0);
         cone.position.y = Math.sin(t * 1.4) * 0.06;
         cone.rotation.y += 0.35 * dt;
         cone.rotation.x = tilt.y;

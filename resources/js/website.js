@@ -89,10 +89,13 @@ window.wsCookies = () => ({
     open: false,
     init() {
         try { this.open = !localStorage.getItem('ws-cookies'); } catch { this.open = true; }
+        // While the bar shows, floating buttons and the order bar move up so nothing is covered.
+        document.documentElement.classList.toggle('ws-cookie-open', this.open);
     },
     choose(value) {
         try { localStorage.setItem('ws-cookies', value); } catch { /* private mode */ }
         this.open = false;
+        document.documentElement.classList.remove('ws-cookie-open');
         window.dispatchEvent(new CustomEvent('ws-cookies', { detail: value }));
     },
 });

@@ -27,7 +27,9 @@
 .ws-fly { background: radial-gradient(circle at 35% 35%, #fff, var(--ws-primary) 60%); border-radius: 999px; height: 1.1rem; pointer-events: none; position: fixed; width: 1.1rem; z-index: 80; }
 
 /* Hero */
-.ws-dessert-hero { min-height: min(92vh, 52rem); overflow: hidden; position: relative; }
+.ws-dessert-hero { min-height: clamp(30rem, 68vh, 42rem); overflow: hidden; position: relative; }
+.ws-dessert-hero-copy { padding-bottom: 3rem; }
+@media (max-width: 1279px) { .ws-dessert-hero { min-height: 0; } .ws-dessert-hero-copy { padding-bottom: 20rem; } }
 .ws-dessert-scene { aspect-ratio: auto; inset: 0; position: absolute; }
 .ws-dessert-scene .ws-scene-img { inset-inline: 0; margin-inline: auto; max-width: 30rem; opacity: .35; position: absolute; bottom: 0; height: auto; border-radius: 50%; }
 .ws-dessert-scene.has-3d .ws-scene-img { opacity: 0; }

@@ -1,54 +1,72 @@
-// Spice & Heritage hero: a low-poly copper handi on a dark stone plate, spice particles drifting up,
-// soft steam, warm key light and a rim light. Slow auto-rotate (0.15 rad/s), pointer tilt up to 8°.
+// Spice & Heritage hero: a smooth hammered-copper handi with rim, lid and handles on a dark stone
+// plate, lit by a studio environment plus warm key and saffron rim lights. Spice particles drift up,
+// steam rises. Slow auto-rotate (0.15 rad/s), pointer tilt up to 8°. /3d/heritage.glb replaces the pot.
 import * as THREE from 'three';
-import { animateWhileVisible, steamTexture, tiltFromPointer } from './common.js';
+import { animateWhileVisible, contactShadow, setup, steamTexture, tiltFromPointer, tryGlb } from './common.js';
 
-export function mount(canvas, host) {
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+function handi() {
+    const copper = new THREE.MeshPhysicalMaterial({ color: 0xb87333, metalness: 0.9, roughness: 0.35, clearcoat: 0.3, clearcoatRoughness: 0.4, envMapIntensity: 1.1 });
+    const group = new THREE.Group();
 
-    const scene = new THREE.Scene();
+    // Smooth profile: a spline through the belly, neck and flared lip.
+    const curve = new THREE.SplineCurve([
+        new THREE.Vector2(0.001, 0), new THREE.Vector2(0.85, 0.03), new THREE.Vector2(1.32, 0.32), new THREE.Vector2(1.5, 0.78),
+        new THREE.Vector2(1.42, 1.18), new THREE.Vector2(1.12, 1.48), new THREE.Vector2(0.98, 1.6), new THREE.Vector2(1.04, 1.7), new THREE.Vector2(1.12, 1.76),
+    ]);
+    const pot = new THREE.Mesh(new THREE.LatheGeometry(curve.getPoints(60), 96), copper);
+    pot.geometry.computeVertexNormals();
+    group.add(pot);
+
+    // Rolled rim.
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.05, 24, 128), copper);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = 1.77;
+    group.add(rim);
+
+    // Lid: a shallow dome resting slightly open, with a small knob.
+    const lidCurve = new THREE.SplineCurve([new THREE.Vector2(0.001, 0.32), new THREE.Vector2(0.45, 0.28), new THREE.Vector2(0.85, 0.14), new THREE.Vector2(1.08, 0)]);
+    const lid = new THREE.Mesh(new THREE.LatheGeometry(lidCurve.getPoints(30), 96), copper);
+    lid.geometry.computeVertexNormals();
+    lid.position.set(0.18, 1.78, 0);
+    lid.rotation.z = -0.12;
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.12, 32, 16), copper);
+    knob.position.y = 0.36;
+    lid.add(knob);
+    group.add(lid);
+
+    // Two looped handles.
+    [-1, 1].forEach((side) => {
+        const handle = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.045, 20, 48, Math.PI * 1.2), copper);
+        handle.position.set(side * 1.46, 1.22, 0);
+        handle.rotation.set(Math.PI / 2, 0, side > 0 ? -Math.PI / 2 - 0.3 : Math.PI / 2 + 0.3);
+        group.add(handle);
+    });
+
+    return group;
+}
+
+export async function mount(canvas, host) {
+    const { renderer, scene } = setup(canvas, { exposure: 1.05 });
     const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
-    camera.position.set(0, 2.1, 7.2);
-    camera.lookAt(0, 0.6, 0);
+    camera.position.set(0, 2.2, 7.6);
+    camera.lookAt(0, 0.75, 0);
 
-    // Lights: warm key, saffron rim from behind, soft fill.
-    scene.add(new THREE.HemisphereLight(0xffe7c4, 0x2a1a12, 0.55));
-    const key = new THREE.DirectionalLight(0xffd29a, 2.2);
+    const key = new THREE.DirectionalLight(0xffd29a, 1.8);
     key.position.set(3, 5, 4);
-    scene.add(key);
-    const rim = new THREE.DirectionalLight(0xff8a3d, 2.6);
+    const rim = new THREE.DirectionalLight(0xff8a3d, 2.2);
     rim.position.set(-3, 2.5, -4);
-    scene.add(rim);
+    scene.add(key, rim, new THREE.HemisphereLight(0xffe7c4, 0x2a1a12, 0.25));
 
     const group = new THREE.Group();
     scene.add(group);
 
-    // Stone plate.
-    const plate = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.25, 0.22, 48), new THREE.MeshStandardMaterial({ color: 0x2b2826, roughness: 0.92, metalness: 0.05, flatShading: true }));
-    plate.position.y = -0.11;
+    const plate = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 2.25, 0.2, 96), new THREE.MeshPhysicalMaterial({ color: 0x2b2826, roughness: 0.85, metalness: 0.05, clearcoat: 0.1 }));
+    plate.position.y = -0.1;
     group.add(plate);
-
-    // Handi: a lathe profile (wide belly, narrow neck, rolled rim) in hammered copper.
-    const profile = [[0, 0], [0.9, 0.02], [1.35, 0.35], [1.48, 0.8], [1.38, 1.2], [1.05, 1.5], [0.95, 1.62], [1.08, 1.7], [1.12, 1.78], [1.0, 1.8]]
-        .map(([x, y]) => new THREE.Vector2(x, y));
-    const copper = new THREE.MeshStandardMaterial({ color: 0xb87333, metalness: 0.92, roughness: 0.32, flatShading: true });
-    const pot = new THREE.Mesh(new THREE.LatheGeometry(profile, 28), copper);
-    group.add(pot);
-    // Curry surface inside the neck.
-    const curry = new THREE.Mesh(new THREE.CircleGeometry(0.98, 28), new THREE.MeshStandardMaterial({ color: 0xa8461a, roughness: 0.6 }));
-    curry.rotation.x = -Math.PI / 2;
-    curry.position.y = 1.66;
-    group.add(curry);
-    // Two side handles.
-    [-1, 1].forEach((side) => {
-        const handle = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.05, 8, 16, Math.PI), copper);
-        handle.position.set(side * 1.42, 1.25, 0);
-        handle.rotation.set(0, side * Math.PI / 2, Math.PI / 2);
-        group.add(handle);
-    });
+    const shadow = contactShadow(1.9, 0.55);
+    shadow.position.y = 0.005;
+    group.add(shadow);
+    group.add((await tryGlb('heritage', 3.2)) ?? handi());
 
     // Spice particles: saffron, chilli red and cardamom green, drifting upward.
     const count = 80;
@@ -68,12 +86,11 @@ export function mount(canvas, host) {
     }
     const particles = new THREE.Points(
         new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(positions, 3)).setAttribute('color', new THREE.BufferAttribute(colors, 3)),
-        new THREE.PointsMaterial({ size: 0.07, vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false }),
+        new THREE.PointsMaterial({ size: 0.06, vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false }),
     );
     scene.add(particles);
 
-    // Steam: a few soft sprites rising from the pot and fading.
-    const steamMat = new THREE.SpriteMaterial({ map: steamTexture(), transparent: true, depthWrite: false, opacity: 0.0 });
+    const steamMat = new THREE.SpriteMaterial({ map: steamTexture(), transparent: true, depthWrite: false, opacity: 0 });
     const steam = Array.from({ length: 6 }, (_, i) => {
         const s = new THREE.Sprite(steamMat.clone());
         s.userData.phase = i / 6;
@@ -82,23 +99,21 @@ export function mount(canvas, host) {
     });
 
     const tilt = tiltFromPointer(host, 8);
-
     animateWhileVisible(host, renderer, camera, scene, (t, dt) => {
         group.rotation.y += 0.15 * dt;
         group.rotation.x = tilt.y;
         group.rotation.z = -tilt.x * 0.5;
-        const pos = particles.geometry.attributes.position;
         for (let i = 0; i < count; i++) {
             positions[i * 3 + 1] += speeds[i] * dt;
             positions[i * 3] += Math.sin(t + i) * 0.002;
             if (positions[i * 3 + 1] > 3.6) reset(i, false);
         }
-        pos.needsUpdate = true;
+        particles.geometry.attributes.position.needsUpdate = true;
         steam.forEach((s) => {
             const p = (t * 0.18 + s.userData.phase) % 1;
-            s.position.set(Math.sin(p * 6 + s.userData.phase * 9) * 0.25, 1.8 + p * 1.8, 0);
+            s.position.set(Math.sin(p * 6 + s.userData.phase * 9) * 0.25, 2.1 + p * 1.8, 0);
             s.scale.setScalar(0.6 + p * 1.4);
-            s.material.opacity = Math.sin(p * Math.PI) * 0.35;
+            s.material.opacity = Math.sin(p * Math.PI) * 0.3;
         });
     });
 }

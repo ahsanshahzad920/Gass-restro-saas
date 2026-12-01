@@ -13,13 +13,36 @@ window.addEventListener('ws:added', () => {
 });
 
 // Sticky category tabs follow the section in view (scroll-spy).
+// The active tab is the last section whose top has passed the bottom of the header + tabs.
 const tabs = document.querySelector('[data-spy]');
-if (tabs && 'IntersectionObserver' in window) {
+if (tabs) {
     const links = [...tabs.querySelectorAll('a')];
-    const io = new IntersectionObserver((entries) => entries.forEach((e) => {
-        if (!e.isIntersecting) return;
-        links.forEach((a) => a.classList.toggle('is-active', a.getAttribute('href') === `#${e.target.id}`));
-        tabs.querySelector('.is-active')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: reduced() ? 'auto' : 'smooth' });
-    }), { rootMargin: '-45% 0px -50% 0px' });
-    document.querySelectorAll('[data-spy-target]').forEach((el) => io.observe(el));
+    const groups = [...document.querySelectorAll('[data-spy-target]')];
+    let active = null;
+    const update = () => {
+        const offset = tabs.getBoundingClientRect().bottom + 8;
+        let current = groups[0];
+        for (const g of groups) if (g.getBoundingClientRect().top <= offset) current = g;
+        if (current === active) return;
+        active = current;
+        links.forEach((a) => {
+            const on = a.getAttribute('href') === `#${current.id}`;
+            a.classList.toggle('is-active', on);
+            if (on) a.setAttribute('aria-current', 'true');
+            else a.removeAttribute('aria-current');
+        });
+        const tab = tabs.querySelector('.is-active');
+        if (tab) tabs.scrollTo({ left: tab.offsetLeft - tabs.clientWidth / 2 + tab.clientWidth / 2, behavior: reduced() ? 'auto' : 'smooth' });
+    };
+    let queued = false;
+    addEventListener('scroll', () => {
+        if (!queued) {
+            queued = true;
+            requestAnimationFrame(() => {
+                queued = false;
+                update();
+            });
+        }
+    }, { passive: true });
+    update();
 }

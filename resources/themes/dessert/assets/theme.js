@@ -23,7 +23,8 @@ window.addEventListener('ws:added', (e) => {
 const FLAVOURS = { strawberry: '#FF8FB1', pistachio: '#A8D88F', chocolate: '#6B3A2A', mango: '#FFB547', vanilla: '#FFF1C9', sorbet: '#FFB547' };
 window.wsBuilder = (item) => ({
     item,
-    chosen: Object.fromEntries(item.groups.map((g) => [g.id, g.min === 1 && g.max === 1 && g.options[0] ? [g.options[0].id] : []])),
+    // Required steps start with their first option, so the preview shows a real treat at once.
+    chosen: Object.fromEntries(item.groups.map((g) => [g.id, g.min > 0 ? g.options.slice(0, g.min).map((o) => o.id) : []])),
     error: '',
     picked(g, o) {
         return this.chosen[g.id].includes(o.id);

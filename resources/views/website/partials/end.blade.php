@@ -5,13 +5,11 @@
 
 <button type="button" x-data="wsBackTop()" x-show="shown" x-cloak x-transition.opacity @click="up()" class="ws-fab ws-backtop" aria-label="{{ __('Back to top') }}"><x-ui.icon name="arrow-up" class="size-5" /></button>
 
-<div x-data="wsCookies()" x-show="open" x-cloak class="ws-cookie" role="dialog" aria-live="polite" aria-label="{{ __('Cookies') }}">
-    <p class="text-sm">{{ __('We use essential cookies to make this site work. With your permission we also use analytics cookies to improve it.') }}</p>
-    <div class="mt-3 flex flex-wrap gap-2">
-        <button type="button" class="ws-btn ws-btn-solid" @click="choose('essential')">{{ __('Essential only') }}</button>
-        @if ($website->setting('analytics_id', $site))
-            <button type="button" class="ws-btn ws-btn-outline" @click="choose('all')">{{ __('Allow analytics') }}</button>
-        @endif
+<div x-data="wsCookies()" x-show="open" x-cloak class="ws-cookie" role="region" aria-label="{{ __('Cookies') }}">
+    <p>{{ __('Essential cookies only, unless you allow analytics.') }}</p>
+    <div class="ws-cookie-actions">
+        <button type="button" class="ws-cookie-btn is-primary" @click="choose('all')">{{ __('Accept all') }}</button>
+        <button type="button" class="ws-cookie-btn" @click="choose('essential')">{{ __('Essential only') }}</button>
     </div>
 </div>
 

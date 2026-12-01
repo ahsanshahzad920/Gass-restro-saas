@@ -60,3 +60,6 @@
 
 /* Order page and other inner pages sit below the fixed header */
 .ws-heritage .ws-page-header { padding-top: 5rem; }
+
+/* About 30% less vertical space between sections. */
+.ws-heritage .ws-section { padding-block: clamp(2.1rem, 4.9vw, 4.2rem); }
