@@ -5,6 +5,17 @@
         <x-status :status="$tenant->status" />
     </div>
 
+    @if ($tenant->status->allowsDashboard())
+        {{-- The back office (menu, orders, POS, kitchen, reports) lives in the restaurant panel. --}}
+        <section class="panel mt-8 flex flex-wrap items-center justify-between gap-4 p-6">
+            <div>
+                <h2 class="text-2xl font-bold">{{ __('Back office') }}</h2>
+                <p class="mt-1 text-ink-soft">{{ __('Menu, orders, POS, kitchen screen, stock, customers and reports.') }}</p>
+            </div>
+            <a href="{{ url('manage/'.$tenant->slug) }}" class="btn btn-primary">{{ __('Open the back office') }}</a>
+        </section>
+    @endif
+
     @if ($tenant->status === TenantStatus::PendingReview)
         <section class="panel p-6 mt-8">
             <h2 class="text-2xl font-bold">{{ __('We are looking at your restaurant') }}</h2>

@@ -23,7 +23,7 @@ return [
     'grants' => [
         'manager' => '*',
         'cashier' => ['customers.viewAny', 'customers.view', 'customers.create', 'customers.update', 'discounts.viewAny', 'giftcards.viewAny', 'giftcards.create', 'loyalty.viewAny'],
-        'waiter' => ['customers.viewAny', 'customers.view', 'customers.create'],
+        'waiter' => ['customers.viewAny', 'customers.create'],
         'accountant' => ['customers.viewAny', 'customers.export', 'giftcards.viewAny', 'giftcards.export', 'loyalty.viewAny', 'discounts.viewAny'],
     ],
 ];

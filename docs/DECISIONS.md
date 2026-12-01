@@ -22,3 +22,5 @@ Small choices made while building, so nobody has to guess later. Newest last.
 - Points are earned on completed orders at 1 point per currency unit times the tier multiplier, on the total less tips and refunds. Gift cards are a payment method, not a discount.
 - Uber Eats is built against its documented API, but no partner credentials exist yet: the live driver is untested against the real service. The fake driver uses the same payloads and signatures.
 - Report CSVs download straight away (they are small); table exports still run queued.
+- Restaurant "database backups" are the owner's full data export (zip of every table, secrets left out). Raw database dumps are platform-only and never downloadable by a restaurant, because one database holds every restaurant.
+- The library stores uploads on the restaurant's site record (collection "library"), so they count towards the same storage limit.

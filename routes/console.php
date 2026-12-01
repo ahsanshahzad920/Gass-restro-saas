@@ -9,3 +9,7 @@ Schedule::command('sanctum:prune-expired --hours=24')->daily();
 Schedule::command('auth:clear-resets')->everyFifteenMinutes();
 
 Schedule::command('loyalty:expire')->dailyAt('03:30');
+
+// Whole-platform database backups (spatie/laravel-backup). Restaurants make their own data backups on the Backups screen.
+Schedule::command('backup:clean')->dailyAt('01:00')->onOneServer();
+Schedule::command('backup:run --only-db')->dailyAt('01:30')->onOneServer();

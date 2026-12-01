@@ -7,8 +7,10 @@ parameters:
         - addons
         - allergen_menu_item
         - branch_membership
+        - branch_menu
         - branch_menu_item
         - branches
+        - cash_movements
         - contact_messages
         - coupon_redemptions
         - coupons
@@ -17,21 +19,35 @@ parameters:
         - customers
         - data_exports
         - data_imports
+        - day_closes
         - delivery_zones
         - dietary_tag_menu_item
         - dining_areas
         - dining_tables
         - domains
+        - floors
         - gallery_images
+        - gift_card_batches
+        - gift_card_transactions
+        - gift_cards
+        - ingredients
+        - integrations
         - invoice_items
         - invoices
+        - loyalty_programs
+        - loyalty_rewards
+        - loyalty_tiers
+        - loyalty_transactions
         - media
         - memberships
         - menu_categories
+        - menu_category_menu
+        - menu_hours
         - menu_imports
         - menu_item_variations
         - menu_items
         - menu_schedules
+        - menus
         - notification_channels
         - notification_preferences
         - notifications
@@ -46,13 +62,24 @@ parameters:
         - orders
         - personal_access_tokens
         - pos_sessions
+        - purchase_lines
+        - purchases
         - reasons
+        - recipe_lines
+        - registers
         - reservations
         - reviews
         - special_hours
         - staff_invitations
+        - stock_levels
+        - stock_movements
+        - stock_transfer_lines
+        - stock_transfers
         - subscription_payments
         - subscriptions
+        - suppliers
+        - table_blocks
+        - table_merges
         - taxes
         - tenant_counters
         - tenant_gateways
@@ -62,5 +89,8 @@ parameters:
         - tenant_sites
         - testimonials
         - tickets
+        - units
         - usage_counters
+        - voucher_codes
+        - waitlist_entries
         - webhook_events

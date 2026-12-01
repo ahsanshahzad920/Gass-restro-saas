@@ -33,7 +33,7 @@ use Spatie\Translatable\HasTranslations;
  * @property-read Collection<int, MenuHour> $hours
  * @property-read Collection<int, MenuCategory> $categories
  */
-final class Menu extends Model
+class Menu extends Model
 {
     use BelongsToTenant, HasTranslations, LogsActivity, SoftDeletes;
 
