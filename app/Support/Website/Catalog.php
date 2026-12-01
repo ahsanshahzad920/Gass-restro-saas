@@ -35,7 +35,7 @@ final class Catalog
     /** @return Collection<int, MenuItem> */
     public function items(): Collection
     {
-        return $this->items ??= MenuItem::query()->with(['media', 'addonGroups.addons', 'variations', 'dietaryTags'])
+        return $this->items ??= MenuItem::query()->with(['media', 'addonGroups.addons', 'variations', 'dietaryTags'])->withAvg(['reviews' => fn ($query) => $query->where('status', 'approved')], 'rating')
             ->where('is_active', true)->whereHas('menuCategory', fn ($query) => $query->where('is_active', true))
             ->orderBy('sort')->orderBy('id')->limit(300)->get();
     }
