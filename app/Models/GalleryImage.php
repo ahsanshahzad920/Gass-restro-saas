@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToTenant;
+use App\Models\Concerns\TouchesWebsite;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Spatie\Translatable\HasTranslations;
 
 /**
@@ -22,7 +24,7 @@ use Spatie\Translatable\HasTranslations;
  */
 class GalleryImage extends Model implements HasMedia
 {
-    use BelongsToTenant, HasTranslations, InteractsWithMedia;
+    use BelongsToTenant, HasTranslations, InteractsWithMedia, TouchesWebsite;
 
     /** @var list<string> */
     public array $translatable = ['caption'];
@@ -39,5 +41,21 @@ class GalleryImage extends Model implements HasMedia
         return [
             'is_visible' => 'boolean',
         ];
+    }
+
+    public function registerMediaCollections(): void
+    {
+        $this->addMediaCollection('image')->singleFile()->acceptsMimeTypes(['image/png', 'image/jpeg', 'image/webp']);
+    }
+
+    public function registerMediaConversions(?Media $media = null): void
+    {
+        $this->addMediaConversion('web')->nonQueued()->format('webp')->width(1200);
+        $this->addMediaConversion('thumb')->nonQueued()->format('webp')->width(480);
+    }
+
+    public function image(string $size = 'web'): ?string
+    {
+        return $this->getFirstMediaUrl('image', $size) ?: null;
     }
 }

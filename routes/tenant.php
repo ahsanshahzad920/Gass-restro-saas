@@ -4,10 +4,38 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Site\CustomerAuthController;
 use App\Http\Controllers\Site\TableMenuController;
+use App\Http\Controllers\Site\WebsiteController;
+use App\Http\Controllers\Site\WebsiteFormController;
+use App\Http\Controllers\Site\WebsiteSeoController;
+use App\Http\Middleware\ServeWebsite;
 use App\Livewire\Site\OnlineOrderPage;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
 
-Route::view('/', 'tenant.home')->name('home');
+// The restaurant's public website (themes). Off: these pages lead to the default online menu.
+Route::middleware(ServeWebsite::class)->group(function (): void {
+    Route::get('/', [WebsiteController::class, 'home'])->name('home');
+    Route::get('menu', [WebsiteController::class, 'menu'])->name('site.menu');
+    Route::get('about', [WebsiteController::class, 'about'])->name('site.about');
+    Route::get('contact', [WebsiteController::class, 'contact'])->name('site.contact');
+    Route::get('reservations', [WebsiteController::class, 'reservations'])->name('site.reservations');
+    Route::get('gallery', [WebsiteController::class, 'gallery'])->name('site.gallery');
+    Route::get('faq', [WebsiteController::class, 'faq'])->name('site.faq');
+    Route::get('team', [WebsiteController::class, 'team'])->name('site.team');
+    Route::get('blog', [WebsiteController::class, 'blog'])->name('site.blog');
+    Route::get('blog/{slug}', [WebsiteController::class, 'post'])->where('slug', '[a-z0-9-]+')->name('site.post');
+    Route::get('pages/{slug}', [WebsiteController::class, 'customPage'])->where('slug', '[a-z0-9-]+')->name('site.page');
+});
+Route::get('sitemap.xml', [WebsiteSeoController::class, 'sitemap'])->name('site.sitemap');
+Route::get('robots.txt', [WebsiteSeoController::class, 'robots'])->name('site.robots');
+
+// Website forms: pages are cached HTML, so no CSRF token; anonymous, throttled, with a honeypot.
+Route::prefix('site')->name('site.')->withoutMiddleware([ValidateCsrfToken::class])->middleware('throttle:10,1')->group(function (): void {
+    Route::post('reservations', [WebsiteFormController::class, 'reserve'])->name('reservations.store');
+    Route::post('contact', [WebsiteFormController::class, 'contact'])->name('contact.store');
+    Route::post('newsletter', [WebsiteFormController::class, 'subscribe'])->name('newsletter');
+    Route::post('call-waiter', [WebsiteFormController::class, 'callWaiter'])->name('call-waiter');
+});
 Route::get('t/{token}', TableMenuController::class)->middleware('throttle:60,1')->name('table');
 Route::get('order', OnlineOrderPage::class)->name('order');
 Route::get('menu/{slug}', OnlineOrderPage::class)->name('online-menu');

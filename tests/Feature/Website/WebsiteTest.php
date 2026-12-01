@@ -1,0 +1,91 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Models\Branch;
+use App\Models\MenuCategory;
+use App\Models\MenuItem;
+use App\Models\Reservation;
+use App\Models\SiteBlock;
+use App\Models\SiteSubscriber;
+use App\Models\Tenant;
+use App\Models\TenantSite;
+use App\Support\Settings\TenantSettings;
+use App\Support\Website\ThemeRegistry;
+use App\Support\Website\Website;
+
+function websiteOn(Tenant $tenant, string $theme = 'masala'): Tenant
+{
+    $tenant->run(function () use ($theme): void {
+        TenantSite::query()->firstOrCreate([])->update(['is_published' => true, 'theme_key' => $theme, 'tagline' => ['en' => 'Fire and spice']]);
+        $category = MenuCategory::query()->create(['name' => ['en' => 'Grill'], 'is_active' => true]);
+        MenuItem::query()->create(['menu_category_id' => $category->id, 'name' => ['en' => 'Suya skewer'], 'price_minor' => 1500, 'is_active' => true, 'is_featured' => true, 'spice_level' => 2, 'is_halal' => true]);
+        SiteBlock::query()->create(['type' => 'hero', 'title' => ['en' => 'Hello from the grill'], 'subtitle' => ['en' => 'Charcoal every night']]);
+        SiteBlock::query()->create(['type' => 'testimonial', 'title' => ['en' => 'Ada'], 'body' => ['en' => 'Best suya in town'], 'meta' => ['rating' => 5]]);
+    });
+
+    return $tenant;
+}
+
+it('shows the home page in each of the three themes, with the shared content', function (): void {
+    $tenant = websiteOn(withAllModules(restaurant()));
+    expect(array_keys(app(ThemeRegistry::class)->all()))->toContain('masala', 'scoop', 'bite');
+
+    foreach (['masala', 'scoop', 'bite'] as $key) {
+        $tenant->run(fn () => TenantSite::query()->first()?->update(['theme_key' => $key]));
+        $this->get(site($tenant))->assertOk()->assertSee('ws-theme-'.$key, false)->assertSee('Hello from the grill')->assertSee('Suya skewer')->assertSee('"@type":"Restaurant"', false);
+    }
+});
+
+it('keeps every piece of content when the theme changes', function (): void {
+    $tenant = websiteOn(withAllModules(restaurant()));
+    $before = $tenant->run(fn () => [SiteBlock::query()->count(), TenantSite::query()->first()?->getTranslations('tagline')]);
+
+    $this->artisan('website:theme', ['restaurant' => $tenant->slug, 'key' => 'bite'])->assertSuccessful();
+
+    expect($tenant->run(fn () => [SiteBlock::query()->count(), TenantSite::query()->first()?->getTranslations('tagline')]))->toBe($before)
+        ->and($tenant->run(fn () => TenantSite::query()->value('theme_key')))->toBe('bite');
+});
+
+it('ignores preview_theme for guests and honours a signed staff preview link', function (): void {
+    $tenant = websiteOn(withAllModules(restaurant()), 'masala');
+
+    $this->get(site($tenant, '?preview_theme=bite'))->assertOk()->assertSee('ws-theme-masala', false)->assertDontSee('ws-theme-bite', false);
+
+    $link = $tenant->run(fn () => app(Website::class)->previewLink($tenant, app(ThemeRegistry::class)->get('bite')));
+    $this->get($link)->assertOk()->assertSee('ws-theme-bite', false)->assertSee('noindex', false);
+});
+
+it('sends visitors to the online menu while the website is off', function (): void {
+    $tenant = withAllModules(restaurant());
+
+    $this->get(site($tenant))->assertRedirect();
+    $this->get(site($tenant, 'about'))->assertRedirect();
+    $this->get(site($tenant, 'robots.txt'))->assertOk()->assertSee('Disallow: /');
+});
+
+it('takes a reservation and a newsletter signup from the website', function (): void {
+    $tenant = websiteOn(withAllModules(restaurant()));
+    $branch = $tenant->run(function () {
+        $branch = Branch::query()->firstOrFail();
+        app(TenantSettings::class)->set('reservations.lead_minutes', 0, $branch);
+
+        return $branch;
+    });
+    $when = now()->addDays(2)->setTime(19, 0);
+
+    $this->post(site($tenant, 'site/reservations'), ['branch_id' => $branch->id, 'date' => $when->toDateString(), 'time' => '19:00', 'party_size' => 4, 'name' => 'Kofi', 'phone' => '+233200000000'])
+        ->assertRedirect()->assertSessionHas('reserved');
+    $this->post(site($tenant, 'site/newsletter'), ['email' => 'Guest@Example.com'])->assertSessionHas('subscribed');
+    $this->post(site($tenant, 'site/newsletter'), ['email' => 'bot@example.com', 'website' => 'filled']);
+
+    expect($tenant->run(fn () => Reservation::query()->where('name', 'Kofi')->value('party_size')))->toBe(4)
+        ->and($tenant->run(fn () => SiteSubscriber::query()->pluck('email')->all()))->toBe(['guest@example.com']);
+});
+
+it('opens every Website admin screen for the owner and hides it from another restaurant', function (): void {
+    $tenant = withAllModules(restaurant());
+    $other = withAllModules(restaurant('second-place'));
+
+    moduleSmoke($tenant, $other, ['website/appearance', 'website/sections', 'website/settings']);
+});

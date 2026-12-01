@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToTenant;
+use App\Models\Concerns\TouchesWebsite;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Spatie\Translatable\HasTranslations;
@@ -16,13 +17,17 @@ use Spatie\Translatable\HasTranslations;
  * @property string $title
  * @property string|null $body
  * @property bool $is_published
+ * @property array<int, array<string, mixed>>|null $blocks
+ * @property array<string, mixed>|null $seo
+ * @property bool $show_in_nav
+ * @property bool $show_in_footer
  * @property int $sort
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
 class TenantPage extends Model
 {
-    use BelongsToTenant, HasTranslations;
+    use BelongsToTenant, HasTranslations, TouchesWebsite;
 
     /** @var list<string> */
     public array $translatable = ['title', 'body'];
@@ -33,6 +38,10 @@ class TenantPage extends Model
         'body',
         'is_published',
         'sort',
+        'blocks',
+        'seo',
+        'show_in_nav',
+        'show_in_footer',
     ];
 
     /** @return array<string, string> */
@@ -40,6 +49,10 @@ class TenantPage extends Model
     {
         return [
             'is_published' => 'boolean',
+            'blocks' => 'array',
+            'seo' => 'array',
+            'show_in_nav' => 'boolean',
+            'show_in_footer' => 'boolean',
         ];
     }
 }

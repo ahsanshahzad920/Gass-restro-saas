@@ -1,0 +1,31 @@
+{
+    "name": "Bite",
+    "description": "Bold and dark, for fast food: a full-width product hero slider, square category cards, list-style menu tabs, an offers panel, the booking form with a map and a dark footer.",
+    "preview": "preview.svg",
+    "sections": ["top_bar", "header", "hero", "categories", "about", "product_tabs", "special_offers", "team", "testimonials", "blog", "reservation_map", "footer"],
+    "defaults": {
+        "primary": "#C9A27A",
+        "accent": "#F26B1D",
+        "background": "#FFFFFF",
+        "ink": "#141414",
+        "heading_font": "Playfair Display",
+        "body_font": "Outfit",
+        "radius": "4px"
+    },
+    "surfaces": {
+        "card": "#FFFFFF",
+        "sunken": "#F4F1EC",
+        "line": "#E5E0D8",
+        "line-strong": "#77706A",
+        "ink": "#141414",
+        "ink-soft": "#4F4A45"
+    },
+    "variants": {
+        "top_bar": "contact",
+        "header": "bold",
+        "hero": "slider",
+        "card": "plain",
+        "tabs": "list",
+        "footer": "newsletter"
+    }
+}

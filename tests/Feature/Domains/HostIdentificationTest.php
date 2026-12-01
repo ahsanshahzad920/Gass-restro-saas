@@ -10,15 +10,15 @@ it('finds a restaurant by subdomain', function (): void {
     $tenant = restaurant('saffron-table');
     restaurant('harbour-grill');
 
-    $this->get(site($tenant))->assertOk()->assertSee('Saffron Table')->assertDontSee('Harbour Grill');
-    $this->get('http://SAFFRON-TABLE.'.config('dinein.central_domain').'/')->assertOk();
+    $this->followingRedirects()->get(site($tenant))->assertOk()->assertSee('Saffron Table')->assertDontSee('Harbour Grill');
+    $this->get('http://SAFFRON-TABLE.'.config('dinein.central_domain').'/order')->assertOk();
 });
 
 it('finds a restaurant by a verified custom domain', function (): void {
     $tenant = restaurant('saffron-table');
     $tenant->run(fn () => Domain::factory()->verified()->create(['domain' => 'menu.saffron.com']));
 
-    $this->get('http://menu.saffron.com/')->assertOk()->assertSee('Saffron Table');
+    $this->get('http://menu.saffron.com/order')->assertOk()->assertSee('Saffron Table');
 });
 
 it('signs customers in on both addresses of the same restaurant', function (): void {
@@ -54,7 +54,7 @@ it('never trusts a forwarded host', function (): void {
     $a = restaurant('saffron-table');
     $b = restaurant('harbour-grill');
 
-    $this->get(site($a), ['X-Forwarded-Host' => $b->subdomain()])->assertSee('Saffron Table')->assertDontSee('Harbour Grill');
+    $this->get(site($a, 'order'), ['X-Forwarded-Host' => $b->subdomain()])->assertSee('Saffron Table')->assertDontSee('Harbour Grill');
 });
 
 it('shows the platform home on the central domain and redirects www', function (): void {
@@ -66,7 +66,7 @@ it('moves every subdomain when the platform domain changes', function (): void {
     $tenant = restaurant('saffron-table');
     config(['dinein.central_domain' => 'new-platform.test']);
 
-    $this->get('http://saffron-table.new-platform.test/')->assertOk()->assertSee('Saffron Table');
+    $this->get('http://saffron-table.new-platform.test/order')->assertOk()->assertSee('Saffron Table');
     expect(Tenant::query()->find($tenant->id)->url())->toBe('http://saffron-table.new-platform.test/');
 });
 

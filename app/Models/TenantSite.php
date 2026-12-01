@@ -25,12 +25,32 @@ use Spatie\Translatable\HasTranslations;
  * @property array<array-key, mixed>|null $ordering
  * @property array<array-key, mixed>|null $receipt
  * @property bool $is_published
+ * @property string $theme_key
+ * @property array<string, mixed>|null $branding
+ * @property array<string, mixed>|null $settings
+ * @property int $content_version
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
 class TenantSite extends Model implements HasMedia
 {
     use BelongsToTenant, HasTranslations, InteractsWithMedia;
+
+    protected static function booted(): void
+    {
+        // Any website change starts a new cache generation; old cached pages are never read again.
+        static::saving(function (self $site): void {
+            if ($site->exists && $site->isDirty() && ! $site->isDirty('content_version')) {
+                $site->content_version++;
+            }
+        });
+    }
+
+    public function registerMediaCollections(): void
+    {
+        $this->addMediaCollection('logo')->singleFile()->acceptsMimeTypes(['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml']);
+        $this->addMediaCollection('favicon')->singleFile()->acceptsMimeTypes(['image/png', 'image/x-icon', 'image/svg+xml', 'image/vnd.microsoft.icon']);
+    }
 
     /** @var list<string> */
     public array $translatable = ['tagline', 'about'];
@@ -47,6 +67,9 @@ class TenantSite extends Model implements HasMedia
         'ordering',
         'receipt',
         'is_published',
+        'theme_key',
+        'branding',
+        'settings',
     ];
 
     /** @return array<string, string> */
@@ -62,6 +85,8 @@ class TenantSite extends Model implements HasMedia
             'ordering' => 'array',
             'receipt' => 'array',
             'is_published' => 'boolean',
+            'branding' => 'array',
+            'settings' => 'array',
         ];
     }
 }

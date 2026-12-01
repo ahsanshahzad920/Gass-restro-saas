@@ -44,8 +44,8 @@ it('keeps branding apart between restaurants and away from the dashboard', funct
     app(SaveSiteBranding::class)->handle($a, ['primary' => '#c8102e']);
 
     expect($b->run(fn () => SiteTheme::for($b)->tokens['--color-primary']))->toBe('#1a5a3e');
-    $this->get(site($a))->assertOk()->assertSee('--color-primary:#c8102e', false);
-    $this->get(site($b))->assertOk()->assertDontSee('#c8102e', false);
+    $this->followingRedirects()->get(site($a))->assertOk()->assertSee('--color-primary:#c8102e', false);
+    $this->followingRedirects()->get(site($b))->assertOk()->assertDontSee('#c8102e', false);
     $this->actingAs($a->owner)->get(central('dashboard/saffron-table'))->assertOk()->assertDontSee('#c8102e', false);
 });
 

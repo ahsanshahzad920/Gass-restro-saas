@@ -7,6 +7,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToTenant;
 use App\Models\Concerns\HasPublicUlid;
 use App\Models\Concerns\HasSlugFromName;
+use App\Models\Concerns\TouchesWebsite;
 use App\Models\Pivots\TenantPivot;
 use Carbon\CarbonImmutable;
 use Database\Factories\MenuItemFactory;
@@ -18,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Spatie\Translatable\HasTranslations;
 
 /**
@@ -37,6 +39,10 @@ use Spatie\Translatable\HasTranslations;
  * @property int|null $prep_minutes
  * @property int|null $calories
  * @property int $spice_level
+ * @property bool|null $is_veg
+ * @property bool $is_halal
+ * @property int|null $serves
+ * @property string|null $contains_note
  * @property string|null $kitchen_station
  * @property bool $is_active
  * @property bool $is_featured
@@ -50,7 +56,7 @@ use Spatie\Translatable\HasTranslations;
 class MenuItem extends Model implements HasMedia
 {
     /** @use HasFactory<MenuItemFactory> */
-    use BelongsToTenant, HasFactory, HasPublicUlid, HasSlugFromName, HasTranslations, InteractsWithMedia, SoftDeletes;
+    use BelongsToTenant, HasFactory, HasPublicUlid, HasSlugFromName, HasTranslations, InteractsWithMedia, SoftDeletes, TouchesWebsite;
 
     /** @var list<string> */
     public array $translatable = ['name', 'description'];
@@ -68,6 +74,10 @@ class MenuItem extends Model implements HasMedia
         'prep_minutes',
         'calories',
         'spice_level',
+        'is_veg',
+        'is_halal',
+        'serves',
+        'contains_note',
         'kitchen_station',
         'is_active',
         'is_featured',
@@ -91,6 +101,8 @@ class MenuItem extends Model implements HasMedia
         return [
             'is_active' => 'boolean',
             'is_featured' => 'boolean',
+            'is_veg' => 'boolean',
+            'is_halal' => 'boolean',
             'sold_out_until' => 'datetime',
         ];
     }
@@ -152,6 +164,17 @@ class MenuItem extends Model implements HasMedia
     public function registerMediaCollections(): void
     {
         $this->addMediaCollection('photo')->singleFile()->acceptsMimeTypes(['image/png', 'image/jpeg', 'image/webp']);
+    }
+
+    public function registerMediaConversions(?Media $media = null): void
+    {
+        $this->addMediaConversion('card')->nonQueued()->format('webp')->width(640);
+    }
+
+    /** Web-sized photo for the public website, or null when none is uploaded. */
+    public function photoUrl(): ?string
+    {
+        return $this->getFirstMediaUrl('photo', 'card') ?: null;
     }
 
     /** @return HasMany<RecipeLine, $this> */

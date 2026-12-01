@@ -1,0 +1,109 @@
+// Shared behaviour of every website theme: a small scroll-snap slider, accessible tabs, a promo
+// countdown, the cookie choice and back-to-top. No jQuery, no slider library. Alpine comes with Livewire.
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// x-data="wsSlider({ auto: 6000 })" with x-ref="track" holding the slides.
+window.wsSlider = (options = {}) => ({
+    index: 0,
+    count: 0,
+    timer: null,
+    init() {
+        const track = this.$refs.track;
+        this.count = track.children.length;
+        track.addEventListener('scroll', () => {
+            const first = track.children[0];
+            if (first) this.index = Math.round(Math.abs(track.scrollLeft) / (first.getBoundingClientRect().width || 1));
+        }, { passive: true });
+        if (options.auto && !reduced() && this.count > 1) {
+            this.timer = setInterval(() => this.next(true), options.auto);
+            ['mouseenter', 'focusin'].forEach((e) => this.$el.addEventListener(e, () => clearInterval(this.timer)));
+        }
+    },
+    step() {
+        const first = this.$refs.track.children[0];
+        return first ? first.getBoundingClientRect().width + parseFloat(getComputedStyle(this.$refs.track).columnGap || 0) : 0;
+    },
+    dir() {
+        return document.documentElement.dir === 'rtl' ? -1 : 1;
+    },
+    go(i) {
+        this.index = (i + this.count) % this.count;
+        this.$refs.track.scrollTo({ left: this.index * this.step() * this.dir(), behavior: reduced() ? 'auto' : 'smooth' });
+    },
+    next(wrap = false) {
+        const track = this.$refs.track;
+        const atEnd = Math.abs(track.scrollLeft) + track.clientWidth >= track.scrollWidth - 4;
+        this.go(atEnd && wrap ? 0 : atEnd ? this.index : this.index + 1);
+    },
+    prev() {
+        this.go(Math.max(0, this.index - 1));
+    },
+    keys(e) {
+        const forward = this.dir() === 1 ? 'ArrowRight' : 'ArrowLeft';
+        const back = this.dir() === 1 ? 'ArrowLeft' : 'ArrowRight';
+        if (e.key === forward) { e.preventDefault(); this.next(); }
+        if (e.key === back) { e.preventDefault(); this.prev(); }
+    },
+});
+
+// x-data="wsTabs('first-key')": buttons with role=tab, arrow keys move between them.
+window.wsTabs = (first) => ({
+    active: first,
+    select(key) {
+        this.active = key;
+    },
+    keys(e) {
+        const tabs = [...this.$el.querySelectorAll('[role=tab]')];
+        const i = tabs.indexOf(document.activeElement);
+        if (i < 0) return;
+        const forward = document.documentElement.dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
+        const back = document.documentElement.dir === 'rtl' ? 'ArrowRight' : 'ArrowLeft';
+        let n = null;
+        if (e.key === forward) n = (i + 1) % tabs.length;
+        if (e.key === back) n = (i - 1 + tabs.length) % tabs.length;
+        if (e.key === 'Home') n = 0;
+        if (e.key === 'End') n = tabs.length - 1;
+        if (n !== null) { e.preventDefault(); tabs[n].focus(); tabs[n].click(); }
+    },
+});
+
+// x-data="wsCountdown('2026-12-31T23:59:00Z')"
+window.wsCountdown = (end) => ({
+    d: 0, h: 0, m: 0, s: 0, done: false,
+    init() {
+        const tick = () => {
+            const left = Math.max(0, new Date(end).getTime() - Date.now());
+            this.done = left === 0;
+            this.d = Math.floor(left / 864e5);
+            this.h = Math.floor(left / 36e5) % 24;
+            this.m = Math.floor(left / 6e4) % 60;
+            this.s = Math.floor(left / 1e3) % 60;
+        };
+        tick();
+        setInterval(tick, 1000);
+    },
+});
+
+// Essential cookies only by default; the visitor's choice is remembered on this device.
+window.wsCookies = () => ({
+    open: false,
+    init() {
+        try { this.open = !localStorage.getItem('ws-cookies'); } catch { this.open = true; }
+    },
+    choose(value) {
+        try { localStorage.setItem('ws-cookies', value); } catch { /* private mode */ }
+        this.open = false;
+        window.dispatchEvent(new CustomEvent('ws-cookies', { detail: value }));
+    },
+});
+
+window.wsBackTop = () => ({
+    shown: false,
+    init() {
+        addEventListener('scroll', () => (this.shown = scrollY > 600), { passive: true });
+    },
+    up() {
+        scrollTo({ top: 0, behavior: reduced() ? 'auto' : 'smooth' });
+        document.getElementById('main')?.focus({ preventScroll: true });
+    },
+});

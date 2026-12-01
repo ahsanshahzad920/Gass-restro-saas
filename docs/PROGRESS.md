@@ -29,3 +29,6 @@ Split-by-item allocation, balance due, FCM service account, /print-agent, DemoSe
 
 ## Follow-ups (2026-12-01)
 Push warning banner + owner bell when Firebase has no service account; partial refunds keep lines paid and due unchanged (test); lang sync; baseline 439.
+
+## Website themes
+- T1 done: theme system (registry, shared sections, page cache, preview links), website module and permissions, Appearance, Sections and Website settings admin, website:theme command.

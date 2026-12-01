@@ -1,0 +1,30 @@
+{
+    "name": "Masala",
+    "description": "Warm and light, for desi kitchens: cream background, saffron accents, serif headings, brush-edged food photos and spice, veg and halal markers on every dish.",
+    "preview": "preview.svg",
+    "sections": ["top_bar", "header", "hero", "categories", "about", "featured_slider", "promo_banners", "product_slider", "product_tabs", "price_list", "testimonials", "blog", "newsletter", "footer"],
+    "defaults": {
+        "primary": "#C8A06A",
+        "accent": "#D9692B",
+        "background": "#FBF6F0",
+        "ink": "#2A1E16",
+        "heading_font": "Merriweather",
+        "body_font": "Outfit",
+        "radius": "999px"
+    },
+    "surfaces": {
+        "card": "#FFFFFF",
+        "sunken": "#F3EADF",
+        "line": "#E8DCCB",
+        "line-strong": "#8C7A66",
+        "ink": "#2A1E16",
+        "ink-soft": "#5E4E40"
+    },
+    "variants": {
+        "header": "bell",
+        "hero": "split",
+        "card": "desi",
+        "tabs": "grid",
+        "footer": "plain"
+    }
+}

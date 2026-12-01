@@ -38,6 +38,8 @@ use App\Support\Dns\DnsResolver;
 use App\Support\Dns\NativeDnsResolver;
 use App\Support\Modules\ModuleRegistry;
 use App\Support\Modules\TenantModules;
+use App\Support\Website\Catalog;
+use App\Support\Website\ThemeRegistry;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Middleware\TrustProxies;
@@ -60,11 +62,15 @@ class AppServiceProvider extends ServiceProvider
         // Per request, so a long-running worker never keeps one restaurant's answers.
         $this->app->scoped(TenantModules::class);
         $this->app->scoped(CurrentBranch::class);
+        $this->app->singleton(ThemeRegistry::class);
+        $this->app->scoped(Catalog::class);
         $this->app->bind(DatabaseChannel::class, TenantDatabaseChannel::class);
     }
 
     public function boot(): void
     {
+        // Website themes: each folder under resources/themes becomes a view namespace theme-{key}.
+        $this->app->make(ThemeRegistry::class)->all();
         Event::subscribe(RecordAuthEvents::class);
         Reservation::observe(ReservationObserver::class);
         Event::listen([OrderCompleted::class, OrderRefunded::class], DeductStockOnCompletion::class);

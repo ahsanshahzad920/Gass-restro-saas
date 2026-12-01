@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $name
  * @property string $email
  * @property string|null $phone
+ * @property string|null $subject
  * @property string $message
  * @property CarbonImmutable|null $read_at
  * @property CarbonImmutable|null $created_at
@@ -27,6 +28,7 @@ class ContactMessage extends Model
         'name',
         'email',
         'phone',
+        'subject',
         'message',
         'read_at',
     ];

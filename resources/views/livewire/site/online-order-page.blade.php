@@ -5,6 +5,18 @@
         <p class="mt-2 text-lg text-ink-soft">{{ $diningTable ? __('Ordering for table :name. Pay at the counter or when we bring the bill.', ['name' => $diningTable->name]) : __('Order for pickup.') }}</p>
     </header>
 
+    <div class="grid gap-3">
+        <label class="relative block max-w-md"><span class="sr-only">{{ __('Search the menu') }}</span>
+            <x-ui.icon name="search" class="pointer-events-none absolute start-3 top-1/2 size-5 -translate-y-1/2 text-ink-soft" />
+            <input type="search" wire:model.live.debounce.300ms="q" placeholder="{{ __('Search the menu') }}" class="input ps-10"></label>
+        <div class="flex flex-wrap gap-2" role="group" aria-label="{{ __('Categories') }}">
+            <button type="button" wire:click="$set('cat', null)" @class(['btn min-h-10', 'btn-primary' => $cat === null, 'btn-quiet' => $cat !== null]) aria-pressed="{{ $cat === null ? 'true' : 'false' }}">{{ __('All') }}</button>
+            @foreach ($categories as $category)
+                <button type="button" wire:click="$set('cat', {{ $category->id }})" @class(['btn min-h-10', 'btn-primary' => $cat === $category->id, 'btn-quiet' => $cat !== $category->id]) aria-pressed="{{ $cat === $category->id ? 'true' : 'false' }}">{{ $category->name }}</button>
+            @endforeach
+        </div>
+    </div>
+
     @if ($order = $this->placedOrder())
         <x-ui.alert tone="primary" :title="__('Thank you! Your order number is :n', ['n' => $order->daily_number])">
             {{ __('The kitchen has it. Total :total.', ['total' => $format->format($order->total_minor)]) }}

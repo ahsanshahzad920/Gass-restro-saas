@@ -14,6 +14,7 @@ use App\Http\Controllers\Panel\DashboardController;
 use App\Http\Controllers\Panel\DomainController;
 use App\Http\Controllers\Panel\StaffController;
 use App\Http\Controllers\StyleguideController;
+use App\Http\Controllers\ThemePreviewController;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
@@ -122,6 +123,9 @@ Route::middleware(['auth:web', 'auth.session', 'account.active'])->group(functio
 if (config('dinein.browser_login') === true && app()->environment('local', 'testing')) {
     Route::middleware('throttle:60,1')->get('_browser/login', BrowserTestLoginController::class);
 }
+
+// Website theme preview images for the Appearance screen.
+Route::get('website-themes/{theme}/preview', ThemePreviewController::class)->where('theme', '[a-z0-9-]+')->name('website.theme-preview');
 
 // Delivery apps post here. Signed per integration; no session or CSRF token.
 Route::post('webhooks/delivery/{integration}', DeliveryWebhookController::class)

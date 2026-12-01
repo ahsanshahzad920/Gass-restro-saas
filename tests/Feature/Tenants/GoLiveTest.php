@@ -89,7 +89,7 @@ it('approves', function (): void {
 
     expect($tenant->fresh()->status)->toBe(TenantStatus::Active);
     Notification::assertSentTo($tenant->owner, RestaurantStatusChanged::class);
-    $this->get(site($tenant))->assertOk();
+    $this->followingRedirects()->get(site($tenant))->assertOk();
     expect(Activity::query()->where('event', 'restaurant.active')->sole())->causer_id->toBe($this->admin->id)->tenant_id->toBe($tenant->id);
 });
 

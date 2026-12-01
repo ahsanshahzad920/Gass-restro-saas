@@ -1,0 +1,226 @@
+/* Shared website styles. Every theme imports this, then sets its own look with the --ws-* variables
+   (printed per restaurant) and its own rules. Logical properties keep RTL working everywhere. */
+
+.ws {
+    background: var(--ws-bg);
+    color: var(--ws-ink);
+    font-family: var(--ws-font-body);
+}
+.ws :where(h1, h2, h3, .ws-h) {
+    font-family: var(--ws-font-heading);
+    letter-spacing: -0.01em;
+}
+:lang(ur) .ws :where(h1, h2, h3, .ws-h),
+:lang(ar) .ws :where(h1, h2, h3, .ws-h) {
+    letter-spacing: 0;
+}
+.ws-container {
+    margin-inline: auto;
+    max-width: 1240px;
+    padding-inline: 1rem;
+}
+.ws-section {
+    padding-block: clamp(3rem, 7vw, 6rem);
+}
+.ws-eyebrow {
+    color: var(--ws-accent);
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-size: 0.85rem;
+}
+.ws-title {
+    font-size: clamp(1.75rem, 4vw, 2.75rem);
+    line-height: 1.15;
+    font-weight: 700;
+}
+
+/* Buttons */
+.ws-btn {
+    align-items: center;
+    border: 2px solid transparent;
+    border-radius: var(--ws-radius);
+    display: inline-flex;
+    font-weight: 600;
+    gap: 0.5rem;
+    justify-content: center;
+    min-height: 2.875rem;
+    padding: 0.6rem 1.4rem;
+    text-decoration: none;
+    transition: background-color 0.2s, color 0.2s, border-color 0.2s, transform 0.2s;
+}
+.ws-btn:focus-visible,
+.ws a:focus-visible,
+.ws button:focus-visible,
+.ws [tabindex]:focus-visible {
+    outline: 3px solid var(--color-focus, currentColor);
+    outline-offset: 2px;
+}
+.ws-btn-solid {
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+}
+.ws-btn-solid:hover {
+    background: var(--color-primary-hover);
+}
+.ws-btn-accent {
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+}
+.ws-btn-accent:hover {
+    background: var(--color-accent-hover);
+}
+.ws-btn-outline {
+    border-color: currentColor;
+}
+.ws-btn-outline:hover {
+    background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+/* Slider: native scroll snap, arrows and keys from website.js */
+.ws-track {
+    display: grid;
+    gap: 1.25rem;
+    grid-auto-columns: var(--ws-slide, 85%);
+    grid-auto-flow: column;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    padding-block: 0.25rem 1rem;
+}
+.ws-track::-webkit-scrollbar {
+    display: none;
+}
+.ws-track > * {
+    scroll-snap-align: start;
+}
+@media (min-width: 640px) {
+    .ws-track { --ws-slide: calc((100% - 1.25rem) / 2); }
+}
+@media (min-width: 1024px) {
+    .ws-track { --ws-slide: calc((100% - 3 * 1.25rem) / 4); }
+    .ws-track.ws-track-3 { --ws-slide: calc((100% - 2 * 1.25rem) / 3); }
+}
+.ws-track.ws-track-1 { --ws-slide: 100%; }
+.ws-arrow {
+    align-items: center;
+    border: 2px solid currentColor;
+    border-radius: 999px;
+    display: inline-grid;
+    height: 2.75rem;
+    place-items: center;
+    width: 2.75rem;
+}
+[dir='rtl'] .ws-arrow svg { transform: scaleX(-1); }
+
+/* Product card extras */
+.ws-card {
+    background: var(--color-card, #fff);
+    border-radius: calc(var(--ws-radius) / 2 + 6px);
+    color: var(--ws-ink);
+    overflow: hidden;
+}
+.ws-img {
+    aspect-ratio: 4 / 3;
+    background: var(--color-sunken);
+    object-fit: cover;
+    width: 100%;
+}
+.ws-chip {
+    background: var(--color-primary-soft);
+    border-radius: 999px;
+    color: var(--color-on-primary-soft);
+    display: inline-block;
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0.15rem 0.6rem;
+}
+.ws-veg {
+    border: 2px solid #1d7a3a;
+    border-radius: 3px;
+    display: inline-grid;
+    height: 1rem;
+    place-items: center;
+    width: 1rem;
+}
+.ws-veg::after {
+    background: #1d7a3a;
+    border-radius: 999px;
+    content: '';
+    height: 0.45rem;
+    width: 0.45rem;
+}
+.ws-veg.is-nonveg { border-color: #a1261c; }
+.ws-veg.is-nonveg::after { background: #a1261c; }
+.ws-price-old {
+    opacity: 0.6;
+    text-decoration: line-through;
+}
+
+/* Decorative shapes (our own) */
+.ws-shape-blob { border-radius: 58% 42% 55% 45% / 45% 55% 45% 55%; }
+.ws-shape-brush { clip-path: polygon(3% 8%, 18% 2%, 40% 6%, 62% 1%, 84% 5%, 98% 14%, 96% 38%, 100% 62%, 95% 86%, 78% 97%, 54% 93%, 31% 99%, 10% 94%, 2% 76%, 5% 52%, 0% 30%); }
+.ws-shape-scallop { clip-path: polygon(50% 0%, 61% 11%, 75% 7%, 79% 21%, 93% 25%, 89% 39%, 100% 50%, 89% 61%, 93% 75%, 79% 79%, 75% 93%, 61% 89%, 50% 100%, 39% 89%, 25% 93%, 21% 79%, 7% 75%, 11% 61%, 0% 50%, 11% 39%, 7% 25%, 21% 21%, 25% 7%, 39% 11%); }
+.ws-shape-star { clip-path: polygon(50% 0%, 63% 32%, 98% 35%, 71% 57%, 79% 91%, 50% 72%, 21% 91%, 29% 57%, 2% 35%, 37% 32%); }
+.ws-shape-arch { border-radius: 999px 999px 1.5rem 1.5rem; }
+
+@keyframes ws-float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-12px); }
+}
+.ws-float { animation: ws-float 6s ease-in-out infinite; }
+.ws-float:nth-child(2n) { animation-delay: -2s; }
+.ws-float:nth-child(3n) { animation-delay: -4s; }
+@media (prefers-reduced-motion: reduce) {
+    .ws-float { animation: none; }
+    .ws * { scroll-behavior: auto !important; transition: none !important; }
+}
+
+/* Floating helpers */
+.ws-fab {
+    border-radius: 999px;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.2);
+    display: grid;
+    height: 3.25rem;
+    inset-inline-end: 1rem;
+    place-items: center;
+    position: fixed;
+    width: 3.25rem;
+    z-index: 40;
+}
+.ws-whatsapp { background: #1f8f4e; bottom: 1rem; color: #fff; }
+.ws-backtop { background: var(--color-primary); bottom: 5rem; color: var(--color-on-primary); }
+.ws-cookie {
+    background: var(--color-card, #fff);
+    border-radius: 1rem;
+    bottom: 1rem;
+    box-shadow: 0 10px 40px rgb(0 0 0 / 0.25);
+    color: var(--ws-ink);
+    inset-inline: 1rem;
+    margin-inline: auto;
+    max-width: 34rem;
+    padding: 1rem 1.25rem;
+    position: fixed;
+    z-index: 50;
+}
+
+/* Prose for posts and custom pages */
+.ws-prose { line-height: 1.75; max-width: 70ch; }
+.ws-prose :where(h2, h3) { margin-block: 1.6em 0.6em; font-weight: 700; }
+.ws-prose h2 { font-size: 1.6rem; }
+.ws-prose h3 { font-size: 1.3rem; }
+.ws-prose :where(p, ul, ol) { margin-block: 0.9em; }
+.ws-prose ul { list-style: disc; padding-inline-start: 1.25rem; }
+.ws-prose ol { list-style: decimal; padding-inline-start: 1.25rem; }
+.ws-prose a { color: var(--color-primary-ink); text-decoration: underline; }
+
+.ws-input {
+    background: var(--color-card, #fff);
+    border: 1px solid var(--color-line-strong);
+    border-radius: calc(var(--ws-radius) / 3 + 6px);
+    color: var(--ws-ink);
+    min-height: 2.875rem;
+    padding: 0.55rem 0.85rem;
+    width: 100%;
+}

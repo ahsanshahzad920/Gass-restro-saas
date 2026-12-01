@@ -32,7 +32,7 @@ pest()->extend(TestCase::class)->use(RefreshDatabase::class)->in('Feature');
 pest()->beforeEach(function (): void {
     $this->withoutVite();
     $this->seed(DatabaseSeeder::class);
-})->in('Feature/Access', 'Feature/Domains', 'Feature/Tenants', 'Feature/Restaurant');
+})->in('Feature/Access', 'Feature/Domains', 'Feature/Tenants', 'Feature/Restaurant', 'Feature/Website');
 
 afterEach(function (): void {
     if (function_exists('tenancy') && app()->bound(Tenancy::class)) {

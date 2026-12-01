@@ -1,0 +1,30 @@
+{
+    "name": "Scoop",
+    "description": "Rich and sweet, for desserts and ice cream: dark chocolate hero with floating shaped treats, a drip divider, pastel sections, flavour chips and offer countdowns.",
+    "preview": "preview.svg",
+    "sections": ["top_bar", "header", "hero", "categories", "about", "special_offers", "promo_banners", "featured_slider", "product_tabs", "price_list", "testimonials", "blog", "newsletter", "footer"],
+    "defaults": {
+        "primary": "#8B5A3C",
+        "accent": "#F2B8C6",
+        "background": "#FFF7F2",
+        "ink": "#2A1A14",
+        "heading_font": "Playfair Display",
+        "body_font": "Outfit",
+        "radius": "1.25rem"
+    },
+    "surfaces": {
+        "card": "#FFFFFF",
+        "sunken": "#FBE9E4",
+        "line": "#F0D9D0",
+        "line-strong": "#8F6F62",
+        "ink": "#2A1A14",
+        "ink-soft": "#6A5048"
+    },
+    "variants": {
+        "header": "overlay",
+        "hero": "floating",
+        "card": "dessert",
+        "tabs": "grid",
+        "footer": "plain"
+    }
+}

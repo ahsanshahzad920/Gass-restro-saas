@@ -42,6 +42,17 @@ class OnlineOrderPage extends Component
     #[Url]
     public ?string $table = null;
 
+    /** Website search and category filter. */
+    #[Url(except: '')]
+    public string $q = '';
+
+    #[Url]
+    public ?int $cat = null;
+
+    /** "Add to cart" from the website: opens this item's options (or adds it) on arrival. */
+    #[Url]
+    public ?int $add = null;
+
     /** Set when the page is opened at /menu/{slug}: only that online menu is shown. */
     public ?string $slug = null;
 
@@ -51,6 +62,20 @@ class OnlineOrderPage extends Component
             abort_unless(OnlineMenu::query()->where('slug', $slug)->where('is_active', true)->exists(), 404);
             $this->slug = $slug;
         }
+
+        if ($this->add !== null) {
+            $id = $this->add;
+            $this->add = null;
+            if (MenuItem::query()->whereKey($id)->whereIn('menu_category_id', $this->categories()->pluck('id'))->exists()) {
+                $this->add($id);
+            }
+        }
+    }
+
+    /** The website header shows how many items are in the cart. */
+    public function dehydrate(): void
+    {
+        session(['site.cart_count' => (int) array_sum(array_column($this->cart, 'quantity'))]);
     }
 
     public function onlineMenu(): ?OnlineMenu
@@ -103,7 +128,10 @@ class OnlineOrderPage extends Component
         $branch = $this->branch();
 
         return MenuItem::query()->with(['addonGroups.addons', 'variations', 'branches'])
-            ->whereIn('menu_category_id', $this->categories()->pluck('id'))->where('is_active', true)->orderBy('sort')->get()
+            ->whereIn('menu_category_id', $this->categories()->pluck('id'))->where('is_active', true)
+            ->when($this->cat !== null, fn ($query) => $query->where('menu_category_id', $this->cat))
+            ->when(trim($this->q) !== '', fn ($query) => $query->where('search_name', 'like', '%'.mb_strtolower(trim($this->q)).'%'))
+            ->orderBy('sort')->get()
             ->filter(fn (MenuItem $i) => $i->branches->isEmpty() || $i->branches->contains('id', $branch->id))
             ->groupBy('menu_category_id')->toBase();
     }
