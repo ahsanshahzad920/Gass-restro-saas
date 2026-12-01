@@ -16,8 +16,8 @@ Next session: read this file and DECISIONS.md, then continue from the first unti
 ## Feature parity pass
 
 - [x] P1 Hub (tag `p1`): reusable dashboard framework (Widget, DashboardFilters with business-day presets and previous period, DashboardPage with per-person layouts, drag to reorder, customize drawer with search, show/hide and reset), Hub with 20 widgets (8 shown by default). Demo: 30 days of orders at both branches.
-- [ ] P2 Inventory overview
-- [ ] P3 Gift card analytics
+- [x] P2 Inventory overview (tag `p2`): Inventory → Overview on the P1 framework: inventory value, low stock count, purchase spend and waste rate with % vs previous, fast movers, stock movement value per day (received/issued/adjusted/transferred), top suppliers, low stock list.
+- [x] P3 Gift card analytics (tag `p3`): new Gift Cards group (cards, batches, transactions moved there) with Analytics: total cards, liability, sold and redeemed value with % vs previous, sales over time, transaction mix, latest transactions, cards expiring in 60 days.
 - [ ] P4 Online menus
 - [ ] P5 Loyalty, completed
 - [ ] P6 Reports, expanded

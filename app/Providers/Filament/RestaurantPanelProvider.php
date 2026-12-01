@@ -49,7 +49,7 @@ class RestaurantPanelProvider extends PanelProvider
             ->navigationGroups([
                 // Resources name their group in English; the label shown is translated.
                 ...array_map(fn (string $group): NavigationGroup => NavigationGroup::make($group)->label(fn (): string => __($group)), [
-                    'Hub', 'POS', 'KDS', 'Operations', 'Menu & Catalog', 'Inventory', 'Customers & Growth', 'Reports', 'Administration', 'Settings',
+                    'Hub', 'POS', 'KDS', 'Operations', 'Menu & Catalog', 'Inventory', 'Customers & Growth', 'Loyalty', 'Gift Cards', 'Reports', 'Administration', 'Settings',
                 ]),
             ])
             ->homeUrl(fn (): ?string => Hub::canAccess() ? Hub::getUrl() : null)

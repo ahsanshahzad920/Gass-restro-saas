@@ -26,7 +26,7 @@ class GiftCardTransactionResource extends RestaurantResource
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-list';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Customers & Growth';
+    protected static string|UnitEnum|null $navigationGroup = 'Gift Cards';
 
     protected static ?int $navigationSort = 9;
 

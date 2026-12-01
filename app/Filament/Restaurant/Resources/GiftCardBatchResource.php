@@ -29,7 +29,7 @@ class GiftCardBatchResource extends RestaurantResource
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-boxes';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Customers & Growth';
+    protected static string|UnitEnum|null $navigationGroup = 'Gift Cards';
 
     protected static ?int $navigationSort = 8;
 

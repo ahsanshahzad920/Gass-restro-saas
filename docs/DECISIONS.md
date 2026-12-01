@@ -32,3 +32,5 @@ Small choices made while building, so nobody has to guess later. Newest last.
 - Receipts print from the browser (Tax invoice, ABN, GST included) after full payment; ESC/POS printers come with the printing work.
 - Dashboard widgets are drawn on the server with the existing chart components (bars, split, lists, KPI tiles); drag and drop uses plain HTML5 drag events, so no new JavaScript library. "Sales performance" shows this period against the previous one as bars; the order count is in the Total orders tile.
 - Dashboard layouts are saved per person per restaurant per dashboard; widgets added later appear hidden at the end of the list.
+- The stock movement chart shows value (quantity × unit cost) so grams, litres and pieces can share one chart.
+- Gift card "recharge" is a positive balance change; "expired" counts cards whose status is expired.
