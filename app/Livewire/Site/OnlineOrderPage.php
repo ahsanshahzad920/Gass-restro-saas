@@ -15,6 +15,7 @@ use App\Models\Membership;
 use App\Models\Menu;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
+use App\Models\OnlineMenu;
 use App\Models\Order;
 use App\Models\Tenant;
 use App\Models\User;
@@ -40,6 +41,22 @@ class OnlineOrderPage extends Component
 {
     #[Url]
     public ?string $table = null;
+
+    /** Set when the page is opened at /menu/{slug}: only that online menu is shown. */
+    public ?string $slug = null;
+
+    public function mount(?string $slug = null): void
+    {
+        if ($slug !== null) {
+            abort_unless(OnlineMenu::query()->where('slug', $slug)->where('is_active', true)->exists(), 404);
+            $this->slug = $slug;
+        }
+    }
+
+    public function onlineMenu(): ?OnlineMenu
+    {
+        return $this->slug === null ? null : OnlineMenu::query()->where('slug', $this->slug)->where('is_active', true)->first();
+    }
 
     /** @var list<array{item: int, name: string, variation: ?int, addons: array<int, int>, quantity: int, unit: int}> */
     public array $cart = [];
@@ -74,7 +91,10 @@ class OnlineOrderPage extends Component
     /** @return Collection<int, MenuCategory> */
     public function categories(): Collection
     {
-        return Menu::openAt($this->branch(), 'online')->flatMap(fn (Menu $m) => $m->categories)->unique('id')->where('is_active', true)->values();
+        $only = $this->onlineMenu()?->menu_id;
+
+        return Menu::openAt($this->branch(), 'online')->when($only !== null, fn ($menus) => $menus->where('id', $only))
+            ->flatMap(fn (Menu $m) => $m->categories)->unique('id')->where('is_active', true)->values();
     }
 
     /** @return Collection<int|string, \Illuminate\Database\Eloquent\Collection<int, MenuItem>> */

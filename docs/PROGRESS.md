@@ -18,7 +18,7 @@ Next session: read this file and DECISIONS.md, then continue from the first unti
 - [x] P1 Hub (tag `p1`): reusable dashboard framework (Widget, DashboardFilters with business-day presets and previous period, DashboardPage with per-person layouts, drag to reorder, customize drawer with search, show/hide and reset), Hub with 20 widgets (8 shown by default). Demo: 30 days of orders at both branches.
 - [x] P2 Inventory overview (tag `p2`): Inventory → Overview on the P1 framework: inventory value, low stock count, purchase spend and waste rate with % vs previous, fast movers, stock movement value per day (received/issued/adjusted/transferred), top suppliers, low stock list.
 - [x] P3 Gift card analytics (tag `p3`): new Gift Cards group (cards, batches, transactions moved there) with Analytics: total cards, liability, sold and redeemed value with % vs previous, sales over time, transaction mix, latest transactions, cards expiring in 60 days.
-- [ ] P4 Online menus
+- [x] P4 Online menus (tag `p4`): Online menus screen (name, linked menu, address /menu/{slug} unique per restaurant, active, default for table QR), QR modal with PNG and SVG download and a printable fold-in-half table tent; /menu/{slug} shows only that menu; table QR codes land on the default online menu with the table attached (or /order when none is set).
 - [ ] P5 Loyalty, completed
 - [ ] P6 Reports, expanded
 - [ ] P7 Integrations and printing

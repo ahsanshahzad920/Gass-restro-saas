@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Route;
 Route::view('/', 'tenant.home')->name('home');
 Route::get('t/{token}', TableMenuController::class)->middleware('throttle:60,1')->name('table');
 Route::get('order', OnlineOrderPage::class)->name('order');
+Route::get('menu/{slug}', OnlineOrderPage::class)->name('online-menu');
 
 Route::middleware('guest:customer')->group(function (): void {
     Route::get('login', [CustomerAuthController::class, 'showLogin'])->name('login');

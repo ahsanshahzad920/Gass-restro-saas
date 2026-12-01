@@ -11,6 +11,8 @@ use App\Enums\TenantStatus;
 use App\Models\Branch;
 use App\Models\Integration;
 use App\Models\Membership;
+use App\Models\Menu;
+use App\Models\OnlineMenu;
 use App\Models\Plan;
 use App\Models\PlanPrice;
 use App\Models\Subscription;
@@ -21,6 +23,7 @@ use App\Support\Modules\ModuleRegistry;
 use App\Support\Modules\TenantModules;
 use App\Support\Settings\TenantSettings;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Str;
 
 /**
  * Original demo data: an African restaurant in Melbourne (AUD, GST included, two branches)
@@ -65,6 +68,11 @@ class DemoSeeder extends Seeder
             Demo\ReservationsDemo::run();
             Demo\GrowthDemo::run();
             Demo\HistoryDemo::run();
+            if (! OnlineMenu::query()->exists()) {
+                foreach (Menu::query()->orderBy('sort')->get() as $i => $menu) {
+                    OnlineMenu::query()->create(['menu_id' => $menu->id, 'name' => $menu->getTranslation('name', 'en'), 'slug' => Str::slug($menu->getTranslation('name', 'en')), 'is_active' => true, 'is_default' => $i === 0]);
+                }
+            }
             if (! Integration::query()->exists()) {
                 Integration::query()->create(['provider' => 'uber_eats', 'driver' => 'fake', 'is_enabled' => true, 'branch_id' => Branch::query()->where('is_default', true)->value('id'), 'config' => ['store_id' => 'demo-store']]);
             }
