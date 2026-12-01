@@ -9,6 +9,7 @@ use App\Filament\Restaurant\Resources\WaitlistResource\ManageWaitlist;
 use App\Filament\Restaurant\RestaurantResource;
 use App\Models\DiningTable;
 use App\Models\WaitlistEntry;
+use App\Support\Notifications\NotificationHub;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
@@ -87,7 +88,8 @@ class WaitlistResource extends RestaurantResource
                     ->visible(fn (WaitlistEntry $w): bool => $w->status === 'waiting' && static::allowed('update'))
                     ->action(function (WaitlistEntry $w): void {
                         $w->forceFill(['status' => 'notified', 'notified_at' => now()])->save();
-                        Notification::make()->success()->title(__('Marked as told'))->body(__('Text messages arrive with the SMS driver. Call or wave them over for now.'))->send();
+                        $sent = $w->phone !== null && app(NotificationHub::class)->text($w->phone, __('Your table at :name is ready. Please come to the front.', ['name' => tenant()->name ?? '']));
+                        Notification::make()->success()->title($sent ? __('Guest texted') : __('Marked as told'))->body($sent ? null : __('No phone number or no text service set up. Call or wave them over.'))->send();
                     }),
                 Action::make('seat')->label(__('Seat'))->icon('lucide-armchair')
                     ->visible(fn (WaitlistEntry $w): bool => in_array($w->status, ['waiting', 'notified'], true) && static::allowed('update'))

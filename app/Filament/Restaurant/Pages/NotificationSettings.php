@@ -7,27 +7,19 @@ namespace App\Filament\Restaurant\Pages;
 use App\Models\NotificationChannel;
 use App\Support\Notifications\NotificationHub;
 use BackedEnum;
-use Filament\Actions\Action;
-use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
-use Filament\Schemas\Components\Section;
-use Filament\Schemas\Components\Utilities\Get;
-use Filament\Schemas\Schema;
 use Throwable;
 use UnitEnum;
 
 /**
- * How the restaurant sends email (more channels in later waves). Secrets are encrypted,
- * never shown again, and kept when the field is left empty.
- *
- * @property-read Schema $form
+ * Services & integrations: one card per channel (email, in-app, SMS, WhatsApp, push), each with an
+ * active switch, a driver (always including "Log (testing)"), encrypted credentials and a test send.
+ * Secrets are never sent back to the page; an empty secret field keeps the saved one.
  */
 class NotificationSettings extends Page
 {
-    protected static string|BackedEnum|null $navigationIcon = 'lucide-send';
+    protected static string|BackedEnum|null $navigationIcon = 'lucide-plug-zap';
 
     protected static string|UnitEnum|null $navigationGroup = 'Settings';
 
@@ -35,19 +27,22 @@ class NotificationSettings extends Page
 
     protected static ?string $slug = 'notification-settings';
 
-    protected string $view = 'filament.restaurant.form-page';
+    protected string $view = 'filament.restaurant.services';
 
-    /** @var array<string, mixed> */
-    public array $data = [];
+    /** @var array<string, array{enabled: bool, driver: string, config: array<string, string|null>}> */
+    public array $channels = [];
+
+    /** @var array<string, string> */
+    public array $testTo = [];
 
     public static function getNavigationLabel(): string
     {
-        return __('Sending');
+        return __('Services & integrations');
     }
 
     public function getTitle(): string
     {
-        return __('How we send notifications');
+        return __('Services & integrations');
     }
 
     public static function canAccess(): bool
@@ -55,87 +50,90 @@ class NotificationSettings extends Page
         return auth()->user()?->can('notifications.edit') ?? false;
     }
 
-    public function mount(): void
-    {
-        $setup = app(NotificationHub::class)->mailSetup();
-        $config = $setup->config ?? [];
-        $hub = app(NotificationHub::class);
-        $values = ['driver' => $setup->driver ?? 'platform', 'is_enabled' => $setup->is_enabled ?? true];
-
-        foreach ($hub->drivers() as $driver) {
-            foreach ($driver->fields() as $name => $field) {
-                $values[$driver->key().'__'.$name] = ($field['secret'] ?? false) ? null : ($config[$name] ?? null);
-            }
-        }
-
-        $this->form->fill($values);
-    }
-
-    public function form(Schema $schema): Schema
-    {
-        $hub = app(NotificationHub::class);
-        $saved = app(NotificationHub::class)->mailSetup()->config ?? [];
-        $fields = [];
-
-        foreach ($hub->drivers() as $driver) {
-            foreach ($driver->fields() as $name => $field) {
-                $input = TextInput::make($driver->key().'__'.$name)->label($field['label'])
-                    ->visible(fn (Get $get): bool => $get('driver') === $driver->key())
-                    ->required(fn (Get $get): bool => ($field['required'] ?? false) && $get('driver') === $driver->key());
-
-                if ($field['secret'] ?? false) {
-                    $input->password()->revealable()->autocomplete('new-password')
-                        ->placeholder(filled($saved[$name] ?? null) ? __('Saved. Leave empty to keep it.') : null);
-                }
-
-                $fields[] = $input;
-            }
-        }
-
-        return $schema->statePath('data')->components([
-            Section::make(__('Email'))->columns(2)->schema([
-                Select::make('driver')->label(__('Send email with'))->native()->live()->required()
-                    ->options(collect($hub->drivers())->map(fn ($d) => $d->label())->all()),
-                Toggle::make('is_enabled')->label(__('Send email')),
-                ...$fields,
-            ]),
-            Section::make(__('Text messages, WhatsApp and push'))->schema([])
-                ->description(__('These arrive with the ordering and booking features.')),
-        ]);
-    }
-
-    public function save(): void
-    {
-        $state = $this->form->getState();
-        $driver = app(NotificationHub::class)->drivers()[$state['driver']];
-        $existing = NotificationChannel::query()->firstWhere('channel', 'mail');
-        $old = $existing->config ?? [];
-        $config = [];
-
-        foreach ($driver->fields() as $name => $field) {
-            $value = $state[$driver->key().'__'.$name] ?? null;
-            $config[$name] = ($field['secret'] ?? false) && blank($value) && $existing?->driver === $driver->key() ? ($old[$name] ?? null) : $value;
-        }
-
-        NotificationChannel::query()->updateOrCreate(['channel' => 'mail'], ['driver' => $driver->key(), 'is_enabled' => (bool) $state['is_enabled'], 'config' => $config]);
-        activity('settings')->causedBy(auth()->user())->event('notifications.saved')->withProperties(['driver' => $driver->key()])->log('Notification sending changed');
-
-        Notification::make()->success()->title(__('Saved'))->send();
-    }
-
-    protected function getHeaderActions(): array
+    /** @return array<string, array{label: string, icon: string, hint: string}> */
+    public function cards(): array
     {
         return [
-            Action::make('test')->label(__('Send a test email'))->icon('lucide-send')->color('gray')
-                ->action(function (): void {
-                    try {
-                        app(NotificationHub::class)->mail((string) auth()->user()?->email, __('Test from :name', ['name' => tenant()?->name]), __('Email from your restaurant works.'));
-                        NotificationChannel::query()->where('channel', 'mail')->update(['tested_at' => now()]);
-                        Notification::make()->success()->title(__('Test email sent to :email', ['email' => auth()->user()?->email]))->send();
-                    } catch (Throwable) {
-                        Notification::make()->danger()->title(__('The test email could not be sent'))->body(__('Check the server, port and password, then try again.'))->send();
-                    }
-                }),
+            'mail' => ['label' => __('Email'), 'icon' => 'mail', 'hint' => __('Receipts, exports and alerts by email.')],
+            'database' => ['label' => __('In-app'), 'icon' => 'bell', 'hint' => __('The bell in the back office.')],
+            'sms' => ['label' => __('SMS'), 'icon' => 'message-square', 'hint' => __('Text messages, for example “your table is ready”.')],
+            'whatsapp' => ['label' => __('WhatsApp'), 'icon' => 'message-circle', 'hint' => __('Used before SMS when it is active.')],
+            'push' => ['label' => __('Push (FCM)'), 'icon' => 'smartphone', 'hint' => __('Phone notifications for staff apps.')],
         ];
+    }
+
+    public function mount(): void
+    {
+        foreach (array_keys($this->cards()) as $channel) {
+            $row = NotificationChannel::query()->where('channel', $channel)->first();
+            $drivers = NotificationHub::catalogue()[$channel] ?? [];
+            $config = [];
+            foreach (($drivers[$row->driver ?? ''] ?? reset($drivers) ?: null)?->fields() ?? [] as $name => $field) {
+                $config[$name] = ($field['secret'] ?? false) ? null : ($row->config[$name] ?? null);
+            }
+
+            $this->channels[$channel] = [
+                'enabled' => $row->is_enabled ?? ($channel === 'mail' || $channel === 'database'),
+                'driver' => $row->driver ?? (array_key_first($drivers) ?? 'database'),
+                'config' => $config,
+            ];
+            $this->testTo[$channel] = $channel === 'mail' ? (string) auth()->user()?->email : '';
+        }
+    }
+
+    /** @return array<string, string> */
+    public function driverOptions(string $channel): array
+    {
+        return array_map(fn ($d) => $d->label(), NotificationHub::catalogue()[$channel] ?? []);
+    }
+
+    /** @return array<string, array{label: string, secret?: bool, required?: bool}> */
+    public function fields(string $channel): array
+    {
+        return (NotificationHub::catalogue()[$channel][$this->channels[$channel]['driver']] ?? null)?->fields() ?? [];
+    }
+
+    public function hasSecret(string $channel, string $field): bool
+    {
+        return filled(NotificationChannel::query()->where('channel', $channel)->first()?->config[$field] ?? null);
+    }
+
+    public function save(string $channel): void
+    {
+        abort_unless(array_key_exists($channel, $this->cards()), 404);
+        $state = $this->channels[$channel];
+        $existing = NotificationChannel::query()->firstWhere('channel', $channel);
+        $config = [];
+
+        foreach ($this->fields($channel) as $name => $field) {
+            $value = $state['config'][$name] ?? null;
+            $config[$name] = ($field['secret'] ?? false) && blank($value) && $existing?->driver === $state['driver'] ? ($existing->config[$name] ?? null) : $value;
+        }
+
+        NotificationChannel::query()->updateOrCreate(['channel' => $channel], [
+            'driver' => $channel === 'database' ? 'database' : $state['driver'], 'is_enabled' => (bool) $state['enabled'], 'config' => $config,
+        ]);
+        activity('settings')->causedBy(auth()->user())->event('notifications.saved')->withProperties(['channel' => $channel, 'driver' => $state['driver']])->log('Notification channel saved');
+        Notification::make()->success()->title(__(':channel saved', ['channel' => $this->cards()[$channel]['label']]))->send();
+    }
+
+    public function test(string $channel): void
+    {
+        $this->save($channel);
+        $to = trim($this->testTo[$channel] ?? '');
+
+        try {
+            if ($channel === 'database') {
+                auth()->user()?->notify(Notification::make()->title(__('Test notification'))->body(__('The bell works.'))->toDatabase());
+            } elseif ($to === '' || ! app(NotificationHub::class)->via($channel, $to, __('Test from :name', ['name' => tenant()->name ?? '']), __('This channel works.'))) {
+                Notification::make()->warning()->title(__('Switch the channel on and enter where to send the test.'))->send();
+
+                return;
+            }
+            NotificationChannel::query()->where('channel', $channel)->update(['tested_at' => now()]);
+            Notification::make()->success()->title(__('Test sent'))->send();
+        } catch (Throwable) {
+            Notification::make()->danger()->title(__('The test could not be sent'))->body(__('Check the credentials, then try again.'))->send();
+        }
     }
 }

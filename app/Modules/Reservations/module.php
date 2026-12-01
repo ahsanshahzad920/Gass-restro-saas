@@ -16,9 +16,12 @@ return [
     'descriptions' => ['reservations.analytics' => 'See reservation analytics'],
     'notifications' => ['reservations.new' => 'A new reservation is made'],
     'settings' => [
-        'reservations.duration' => ['type' => 'int', 'default' => 90, 'min' => 15, 'max' => 480, 'scope' => 'branch', 'label' => 'Default booking length (minutes)'],
-        'reservations.max_party' => ['type' => 'int', 'default' => 12, 'min' => 1, 'max' => 200, 'scope' => 'branch', 'label' => 'Largest party that can book'],
-        'reservations.lead_minutes' => ['type' => 'int', 'default' => 60, 'min' => 0, 'max' => 10080, 'scope' => 'branch', 'label' => 'Book at least this many minutes ahead'],
+        'reservations.enabled' => ['type' => 'bool', 'default' => true, 'scope' => 'branch', 'page' => 'reservations', 'label' => 'Take reservations'],
+        'reservations.duration' => ['type' => 'int', 'default' => 90, 'min' => 15, 'max' => 480, 'scope' => 'branch', 'page' => 'reservations', 'label' => 'Default booking length (minutes)'],
+        'reservations.slot_minutes' => ['type' => 'int', 'default' => 15, 'min' => 5, 'max' => 120, 'scope' => 'branch', 'page' => 'reservations', 'label' => 'Booking times every (minutes)'],
+        'reservations.max_party' => ['type' => 'int', 'default' => 12, 'min' => 1, 'max' => 200, 'scope' => 'branch', 'page' => 'reservations', 'label' => 'Largest party that can book'],
+        'reservations.lead_minutes' => ['type' => 'int', 'default' => 60, 'min' => 0, 'max' => 10080, 'scope' => 'branch', 'page' => 'reservations', 'label' => 'Online bookings at least this many minutes ahead'],
+        'reservations.hours' => ['type' => 'json', 'default' => [], 'scope' => 'branch', 'page' => 'reservations', 'label' => 'Booking hours'],
     ],
     'grants' => [
         'manager' => '*',

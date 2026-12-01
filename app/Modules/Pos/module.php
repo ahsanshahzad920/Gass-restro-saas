@@ -9,6 +9,7 @@ return [
     'requires' => ['orders'],
     'permissions' => [
         'registers' => 'crud',
+        'printers' => 'crud',
         'register.open',
         'register.close',
         'cash.move',
@@ -16,7 +17,7 @@ return [
         'kds.use',
         'kds.bump',
     ],
-    'labels' => ['registers' => 'registers'],
+    'labels' => ['registers' => 'registers', 'printers' => 'printers and print agents'],
     'descriptions' => [
         'register.open' => 'Open a register with a float',
         'register.close' => 'Close a register with a cash count',

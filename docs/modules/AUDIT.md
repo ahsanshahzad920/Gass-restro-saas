@@ -76,7 +76,7 @@ Every model in `app/Models` has exactly one owner. `platform` is the central app
 | options | AddonGroup, Addon |
 | menus | MenuSchedule, Menu, MenuHour, OnlineMenu |
 | floors | DiningArea, DiningTable, Floor, TableMerge, TableBlock |
-| registers | PosSession, Register, CashMovement |
+| registers | PosSession, Register, CashMovement, PrintAgent, Printer, PrintJob |
 | orders | Order, OrderItem, OrderItemAddon, OrderStatusHistory, OrderTax, OrderCounter, DayClose |
 | payments | OrderPayment, OrderRefund, TenantGateway |
 | discounts | Coupon, CouponRedemption, VoucherCode |

@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Events\Orders\OrderCompleted;
+use App\Events\Orders\OrderPlaced;
 use App\Events\Orders\OrderRefunded;
 use App\Events\Orders\OrderStatusChanged;
+use App\Events\Orders\PaymentCaptured;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsureCentralContext;
 use App\Http\Middleware\EnsureCustomerSessionIsCurrent;
@@ -22,6 +24,7 @@ use App\Http\Middleware\ScopeSessionToHost;
 use App\Listeners\Delivery\PushDeliveryStatus;
 use App\Listeners\Growth\RewardCompletedOrders;
 use App\Listeners\Inventory\DeductStockOnCompletion;
+use App\Listeners\Pos\QueuePrintJobs;
 use App\Listeners\RecordAuthEvents;
 use App\Models\PersonalAccessToken;
 use App\Models\Reservation;
@@ -67,6 +70,7 @@ class AppServiceProvider extends ServiceProvider
         Event::listen([OrderCompleted::class, OrderRefunded::class], DeductStockOnCompletion::class);
         Event::listen(OrderCompleted::class, RewardCompletedOrders::class);
         Event::listen(OrderStatusChanged::class, PushDeliveryStatus::class);
+        Event::listen([OrderPlaced::class, PaymentCaptured::class], QueuePrintJobs::class);
         Date::use(CarbonImmutable::class);
 
         $strict = ! $this->app->isProduction();

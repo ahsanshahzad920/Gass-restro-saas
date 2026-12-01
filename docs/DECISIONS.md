@@ -37,3 +37,6 @@ Small choices made while building, so nobody has to guess later. Newest last.
 - Rewards are redeemed into gifts first (points are spent then); applying a gift at the till uses it. A voucher-code reward is a fixed amount off with its own code on the gift; a tier upgrade applies at once and is recorded as a used gift.
 - Loyalty promotions: the highest multiplier wins (they do not stack); category boost adds points for the category's share of the order; bonus and new-member points are added per order.
 - Reports live on six group pages with a report picker instead of ~50 separate menu items. Reports that read timestamps (gift cards, loyalty, stock, cash) use calendar days in the same range; order reports use business days.
+- Printers are reached through a print agent on the branch network (a browser or server cannot reach a LAN printer). The agent polls the API; jobs are plain text laid out for 58/80 mm and the agent turns them into ESC/POS. Without printers nothing is queued and the POS prints through the browser.
+- FCM uses the HTTP v1 API with an OAuth access token pasted in; turning a service-account key into tokens automatically is left for later.
+- A text to a guest goes by WhatsApp when it is on, otherwise SMS.

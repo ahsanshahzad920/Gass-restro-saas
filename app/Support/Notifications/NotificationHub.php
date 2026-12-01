@@ -28,9 +28,51 @@ final readonly class NotificationHub
     /** @return array<string, Driver> */
     public function drivers(): array
     {
-        $drivers = [new PlatformMail, new SmtpMail];
+        return array_column(array_map(fn (Driver $d): array => [$d->key(), $d], [new PlatformMail, new SmtpMail, new Drivers\MailLog]), 1, 0);
+    }
 
-        return array_column(array_map(fn (Driver $d): array => [$d->key(), $d], $drivers), 1, 0);
+    /** @return array<string, array<string, Driver>> channel => driver key => driver */
+    public static function catalogue(): array
+    {
+        return [
+            'mail' => ['platform' => new PlatformMail, 'smtp' => new SmtpMail, 'log' => new Drivers\MailLog],
+            'sms' => ['twilio' => new Drivers\TwilioSms, 'log' => new Drivers\SmsLog],
+            'whatsapp' => ['cloud_api' => new Drivers\WhatsAppCloud, 'log' => new Drivers\WhatsAppLog],
+            'push' => ['fcm' => new Drivers\FcmPush, 'log' => new Drivers\PushLog],
+        ];
+    }
+
+    /**
+     * Sends on one channel with the restaurant's driver. A driver with missing credentials falls back
+     * to the log driver, so nothing fails silently and nothing goes out half-configured.
+     */
+    public function via(string $channel, string $to, string $subject, string $body): bool
+    {
+        $setup = NotificationChannel::query()->where('channel', $channel)->first();
+        $drivers = self::catalogue()[$channel] ?? [];
+
+        if ($setup === null || ! $setup->is_enabled || $drivers === []) {
+            return false;
+        }
+
+        $driver = $drivers[$setup->driver] ?? $drivers['log'];
+        $config = $setup->config ?? [];
+        foreach ($driver->fields() as $name => $field) {
+            if (($field['required'] ?? false) && blank($config[$name] ?? null)) {
+                $driver = $drivers['log'];
+                break;
+            }
+        }
+
+        $driver->send($to, $subject, $body, $config);
+
+        return true;
+    }
+
+    /** A text to a phone: WhatsApp when it is set up, otherwise SMS. */
+    public function text(string $phone, string $message): bool
+    {
+        return $this->via('whatsapp', $phone, tenant()->name ?? '', $message) || $this->via('sms', $phone, tenant()->name ?? '', $message);
     }
 
     /** @return array<string, string> Event key => label, from the manifests */

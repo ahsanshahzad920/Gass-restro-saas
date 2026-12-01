@@ -195,16 +195,16 @@ it('keeps a saved mail password when the field is left empty, and sends a test',
     inPanel($tenant);
 
     Livewire::test(NotificationSettings::class)
-        ->set('data.driver', 'smtp')->set('data.smtp__host', 'mail.example.com')->set('data.smtp__port', '587')
-        ->set('data.smtp__password', 'first-secret')->set('data.smtp__from_address', 'hello@example.com')
-        ->call('save')->assertHasNoErrors();
-    Livewire::test(NotificationSettings::class)->set('data.smtp__host', 'smtp.example.com')->call('save');
+        ->set('channels.mail.driver', 'smtp')->set('channels.mail.config.host', 'mail.example.com')->set('channels.mail.config.port', '587')
+        ->set('channels.mail.config.password', 'first-secret')->set('channels.mail.config.from_address', 'hello@example.com')
+        ->call('save', 'mail')->assertHasNoErrors();
+    Livewire::test(NotificationSettings::class)->set('channels.mail.config.host', 'smtp.example.com')->call('save', 'mail');
 
-    $channel = NotificationChannel::query()->sole();
+    $channel = NotificationChannel::query()->where('channel', 'mail')->sole();
     expect($channel->config['password'])->toBe('first-secret')->and($channel->config['host'])->toBe('smtp.example.com')
         ->and($channel->getRawOriginal('config'))->not->toContain('first-secret');
 
     $channel->update(['driver' => 'platform']);
-    Livewire::test(NotificationSettings::class)->callAction('test');
+    Livewire::test(NotificationSettings::class)->call('test', 'mail');
     expect($channel->fresh()->tested_at)->not->toBeNull();
 });

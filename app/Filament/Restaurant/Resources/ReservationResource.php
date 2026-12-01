@@ -12,6 +12,7 @@ use App\Models\Branch;
 use App\Models\DiningTable;
 use App\Models\Reservation;
 use App\Models\TableBlock;
+use App\Support\Branches\BusinessDay;
 use App\Support\Settings\TenantSettings;
 use BackedEnum;
 use Carbon\CarbonImmutable;
@@ -95,6 +96,23 @@ class ReservationResource extends RestaurantResource
         $starts = CarbonImmutable::parse($data['starts_at']);
         $data['ends_at'] ??= $starts->addMinutes((int) app(TenantSettings::class)->get('reservations.duration', $branch))->toDateTimeString();
         $max = (int) app(TenantSettings::class)->get('reservations.max_party', $branch);
+        $settings = app(TenantSettings::class);
+        $local = $starts->setTimezone(BusinessDay::timezone($branch));
+
+        if (! (bool) $settings->get('reservations.enabled', $branch)) {
+            throw ValidationException::withMessages(['branch_id' => __('This branch is not taking reservations.')]);
+        }
+
+        $slot = max(1, (int) $settings->get('reservations.slot_minutes', $branch));
+        if (((int) $local->format('G') * 60 + (int) $local->format('i')) % $slot !== 0) {
+            throw ValidationException::withMessages(['starts_at' => __('Bookings start every :n minutes.', ['n' => $slot])]);
+        }
+
+        $hours = (array) $settings->get('reservations.hours', $branch);
+        $time = $local->format('H:i');
+        if ($hours !== [] && ! collect($hours)->contains(fn ($h) => in_array($local->isoWeekday(), (array) ($h['days'] ?? []), true) && $time >= ($h['from'] ?? '00:00') && $time <= ($h['until'] ?? '23:59'))) {
+            throw ValidationException::withMessages(['starts_at' => __('That time is outside booking hours.')]);
+        }
 
         if ((int) $data['party_size'] > $max) {
             throw ValidationException::withMessages(['party_size' => __('Parties of more than :max need a call to the restaurant.', ['max' => $max])]);

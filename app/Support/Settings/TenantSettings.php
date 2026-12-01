@@ -96,6 +96,8 @@ final readonly class TenantSettings
                 return $value;
             case 'enum':
                 return in_array($value, (array) $schema['options'], true) ? $value : $fail(__('Choose one of the options.'));
+            case 'json':
+                return is_array($value) ? array_values($value) : $fail(__('This value is not valid.'));
             case 'list':
                 if (! is_array($value) || $value === [] || array_filter($value, fn ($v): bool => ! is_string($v)) !== []) {
                     return $fail(__('Choose at least one.'));
