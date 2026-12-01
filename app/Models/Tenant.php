@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\TenantStatus;
 use App\Models\Concerns\HasPublicUlid;
+use App\Support\Money\CurrencyStyle;
 use Carbon\CarbonImmutable;
 use Database\Factories\TenantFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -74,6 +75,17 @@ class Tenant extends BaseTenant
             'rejected_at' => 'datetime',
             'suspended_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // A restaurant with a country starts in that country's currency, until it has orders.
+        static::saving(function (self $tenant): void {
+            if ($tenant->isDirty('country_code') && ! $tenant->isDirty('currency_code') && $tenant->country_code !== null
+                && ! Order::withoutTenancy()->where('tenant_id', $tenant->id)->exists()) {
+                $tenant->currency_code = CurrencyStyle::forCountry($tenant->country_code);
+            }
+        });
     }
 
     public function isLive(): bool

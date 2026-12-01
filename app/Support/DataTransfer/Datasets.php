@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support\DataTransfer;
 
+use App\Filament\Restaurant\Concerns\Money;
 use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\GiftCard;
@@ -51,7 +52,7 @@ final class Datasets
                 'Name' => fn (MenuItem $p) => $p->name,
                 'Category' => fn (MenuItem $p) => $p->menuCategory?->name,
                 'SKU' => fn (MenuItem $p) => $p->sku,
-                'Price' => fn (MenuItem $p) => $p->price_minor / 100,
+                'Price' => fn (MenuItem $p) => Money::major($p->price_minor),
                 'Tax' => fn (MenuItem $p) => $p->tax?->name,
                 'On sale' => fn (MenuItem $p) => $p->is_active ? 'yes' : 'no',
             ]),
@@ -65,23 +66,23 @@ final class Datasets
                 'Status' => fn (Order $o) => $o->status->value,
                 'Payment' => fn (Order $o) => $o->payment_status->value,
                 'Customer' => fn (Order $o) => $o->customer->name ?? $o->customer_name,
-                'Subtotal' => fn (Order $o) => $o->subtotal_minor / 100,
-                'Discount' => fn (Order $o) => $o->discount_minor / 100,
-                'Tax' => fn (Order $o) => $o->tax_minor / 100,
-                'Total' => fn (Order $o) => $o->total_minor / 100,
+                'Subtotal' => fn (Order $o) => Money::major($o->subtotal_minor),
+                'Discount' => fn (Order $o) => Money::major($o->discount_minor),
+                'Tax' => fn (Order $o) => Money::major($o->tax_minor),
+                'Total' => fn (Order $o) => Money::major($o->total_minor),
                 'Placed' => fn (Order $o) => $o->placed_at?->toDateTimeString(),
             ]),
             self::make('payments', 'Payments', 'payments', fn () => OrderPayment::query()->with('order')->latest('paid_at'), [
                 'Order' => fn (OrderPayment $p) => $p->order?->reference,
                 'Method' => fn (OrderPayment $p) => $p->method,
                 'Status' => fn (OrderPayment $p) => $p->status->value,
-                'Amount' => fn (OrderPayment $p) => $p->amount_minor / 100,
+                'Amount' => fn (OrderPayment $p) => Money::major($p->amount_minor),
                 'Paid' => fn (OrderPayment $p) => $p->paid_at?->toDateTimeString(),
             ]),
             self::make('ingredients', 'Ingredients', 'ingredients', fn () => Ingredient::query()->with(['unit', 'levels.branch'])->orderBy('name'), [
                 'Ingredient' => fn (Ingredient $i) => $i->name,
                 'Unit' => fn (Ingredient $i) => $i->unit?->symbol,
-                'Cost per unit' => fn (Ingredient $i) => $i->cost_minor / 100,
+                'Cost per unit' => fn (Ingredient $i) => Money::major($i->cost_minor),
                 'Reorder level' => fn (Ingredient $i) => (float) $i->reorder_level,
                 'Stock' => fn (Ingredient $i) => $i->levels->map(fn ($l) => $l->branch?->name.': '.(float) $l->quantity)->implode('; '),
             ]),
@@ -90,14 +91,14 @@ final class Datasets
                 'Email' => fn (Customer $c) => $c->email,
                 'Phone' => fn (Customer $c) => $c->phone,
                 'Orders' => fn (Customer $c) => $c->orders_count,
-                'Spent' => fn (Customer $c) => $c->total_spent_minor / 100,
+                'Spent' => fn (Customer $c) => Money::major($c->total_spent_minor),
                 'Points' => fn (Customer $c) => (int) $c->getAttribute('points_balance'),
                 'Accepts offers' => fn (Customer $c) => $c->accepts_marketing ? 'yes' : 'no',
             ]),
             self::make('giftcards', 'Gift cards', 'giftcards', fn () => GiftCard::query()->latest(), [
                 'Code' => fn (GiftCard $g) => $g->code,
-                'Issued' => fn (GiftCard $g) => $g->initial_minor / 100,
-                'Balance' => fn (GiftCard $g) => $g->balance_minor / 100,
+                'Issued' => fn (GiftCard $g) => Money::major($g->initial_minor),
+                'Balance' => fn (GiftCard $g) => Money::major($g->balance_minor),
                 'Status' => fn (GiftCard $g) => $g->status,
                 'Expires' => fn (GiftCard $g) => $g->expires_on?->toDateString(),
             ]),

@@ -509,7 +509,7 @@
                 </div>
                 @if ($payMethod === 'cash')
                     <p class="flex items-baseline justify-between"><span>{{ __('Change') }}</span>
-                        <span class="text-3xl font-extrabold tabular-nums" x-text="(() => { const c = (parseFloat(amount || 0) * {{ 10 ** \App\Filament\Restaurant\Concerns\Money::decimals() }}) - {{ $due }}; return c > 0 ? new Intl.NumberFormat(document.documentElement.lang, { style: 'currency', currency: '{{ tenant()->currency_code }}' }).format(c / {{ 10 ** \App\Filament\Restaurant\Concerns\Money::decimals() }}) : '—'; })()"></span></p>
+                        <span class="text-3xl font-extrabold tabular-nums" x-text="(() => { const c = (parseFloat(amount || 0) * {{ 10 ** \App\Filament\Restaurant\Concerns\Money::decimals() }}) - {{ $due }}; return c > 0 ? window.posMoney(c) : '—'; })()"></span></p>
                 @endif
                 @error('amount')<p class="text-danger" role="alert">{{ $message }}</p>@enderror
                 @error('payAmount')<p class="text-danger" role="alert">{{ $message }}</p>@enderror
@@ -535,6 +535,20 @@
     @endif
 
     @livewire(\Filament\Livewire\DatabaseNotifications::class)
+
+    @php($moneyStyle = \App\Support\Money\MoneyFormat::for(tenant())->forBrowser())
+    <script>
+        // The till's money rule in the browser, the same as CurrencyStyle on the server.
+        window.posMoney = (minor) => {
+            const s = @js($moneyStyle['style'] ?? ['symbol' => tenant()->currency_code, 'position' => 'before', 'decimals' => 2, 'thousands' => ',']);
+            const v = (Math.abs(minor) / 10 ** @js($moneyStyle['exponent'])).toFixed(s.decimals);
+            let [whole, cents] = v.split('.');
+            whole = whole.replace(/\B(?=(\d{3})+(?!\d))/g, s.thousands);
+            const n = cents ? whole + (s.thousands === '.' ? ',' : '.') + cents : whole;
+            const text = s.position === 'after' ? n + ' ' + s.symbol : s.symbol + (/\p{L}$/u.test(s.symbol) ? ' ' : '') + n;
+            return (minor < 0 ? '-' : '') + text;
+        };
+    </script>
 
     <style>
         [x-cloak] { display: none !important; }

@@ -15,7 +15,7 @@
 
     @if ($chart && $chart['labels'] !== [])
         <x-chart.bars :title="$chart['title']" :labels="$chart['labels']" :series="$chart['series']"
-            :format="($chart['money'] ?? false) ? fn ($v) => \App\Filament\Restaurant\Concerns\Money::format((int) $v) : null" :scale="($chart['money'] ?? false) ? 100 : 1" />
+            :format="($chart['money'] ?? false) ? fn ($v) => \App\Filament\Restaurant\Concerns\Money::format((int) $v) : null" :scale="($chart['money'] ?? false) ? \App\Filament\Restaurant\Concerns\Money::scale() : 1" />
     @endif
 
     <section class="panel p-4" aria-label="{{ $this->current()->title }}">

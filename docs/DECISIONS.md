@@ -45,3 +45,7 @@ Small choices made while building, so nobody has to guess later. Newest last.
 - Adding dishes to a sent order creates a new round (batch) shown as its own kitchen ticket; an order that was Ready goes back to Preparing; a paid order becomes unpaid for the difference.
 - The customer display reads the till's state from the cache every second (no socket needed); broadcasting stays optional.
 - Split by item fills the amount from the ticked items; it does not track which items were paid.
+- Multi-currency: currencies are a config list (config/currencies.php). One currency per restaurant, never converted; it locks after the first order. Symbol position, decimal places ("Automatic" = 2 for dollars, 0 for rupees), thousands separator and "Show currency code" (A$/US$/C$) are restaurant settings on Languages and region.
+- Fewer decimal places only change what is shown (rounded half up); amounts stay in integer minor units, so totals and tax never change.
+- Exports, reports and loyalty maths convert minor units with the currency's own exponent instead of dividing by 100.
+- Tax names stay free text on each tax (GST, Sales tax) and do not follow the currency. A new restaurant starts in USD, or in its country's currency once a country is set and before any order.

@@ -13,15 +13,19 @@ final readonly class MoneyFormat
     /** Menus in these currencies leave out empty decimals: Rs 12,500 rather than Rs 12,500.00. */
     private const array PLAIN_WHOLE = ['PKR', 'INR', 'BDT', 'LKR', 'NPR', 'IDR', 'PHP', 'THB', 'NGN', 'KES', 'EGP', 'RUB', 'TRY'];
 
-    public function __construct(public string $currency, public string $locale) {}
+    public function __construct(public string $currency, public string $locale, public ?CurrencyStyle $style = null) {}
 
     public static function for(Tenant $tenant): self
     {
-        return new self($tenant->currency_code, $tenant->locale.($tenant->country_code ? '_'.$tenant->country_code : ''));
+        return new self($tenant->currency_code, $tenant->locale.($tenant->country_code ? '_'.$tenant->country_code : ''), CurrencyStyle::for($tenant));
     }
 
     public function format(int $minor): string
     {
+        if ($this->style !== null) {
+            return $this->style->format($minor);
+        }
+
         $money = new Money($minor, $this->currency);
         // Western digits everywhere: prices are read at a glance and compared with receipts.
         $formatter = new NumberFormatter($this->locale.'@numbers=latn', NumberFormatter::CURRENCY);
@@ -30,7 +34,7 @@ final readonly class MoneyFormat
         return (string) $formatter->formatCurrency((float) $money->toDecimal(), $this->currency);
     }
 
-    /** @return array{currency: string, locale: string, exponent: int, plainWhole: bool} */
+    /** @return array<string, mixed> */
     public function forBrowser(): array
     {
         return [
@@ -38,6 +42,7 @@ final readonly class MoneyFormat
             'locale' => str_replace('_', '-', $this->locale).'-u-nu-latn',
             'exponent' => Money::exponent($this->currency),
             'plainWhole' => in_array($this->currency, self::PLAIN_WHOLE, true),
+            ...($this->style !== null ? ['style' => $this->style->forBrowser()] : []),
         ];
     }
 

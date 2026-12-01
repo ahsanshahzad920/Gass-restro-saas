@@ -137,7 +137,7 @@ abstract class ReportGroupPage extends Page
 
     private function cell(string $type, mixed $value): string|int|float|bool|null
     {
-        return RunDataExport::safe($type === 'money' ? ((int) $value) / 100 : (is_scalar($value) || $value === null ? $value : (string) $value));
+        return RunDataExport::safe($type === 'money' ? Money::major((int) $value) : (is_scalar($value) || $value === null ? $value : (string) $value));
     }
 
     private function export(string $format): StreamedResponse

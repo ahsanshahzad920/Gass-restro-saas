@@ -12,6 +12,8 @@ use App\Models\Branch;
 use App\Models\Integration;
 use App\Models\Membership;
 use App\Models\Menu;
+use App\Models\MenuCategory;
+use App\Models\MenuItem;
 use App\Models\OnlineMenu;
 use App\Models\Plan;
 use App\Models\PlanPrice;
@@ -81,8 +83,20 @@ class DemoSeeder extends Seeder
             // more demo data per module below
         });
 
-        $other = $this->restaurant('harbour-noodles', 'Harbour Noodle Bar', 'other-owner@example.com', 'Mei Lin', 'AUD', 'Australia/Sydney', 'AU');
-        $other->run(fn () => Tax::query()->firstOrCreate(['name' => 'GST'], ['rate' => '10.0000', 'is_inclusive' => true, 'is_default' => true, 'is_active' => true]));
+        $other = $this->restaurant('harbour-noodles', 'Harbour Noodle Bar', 'other-owner@example.com', 'Mei Lin', 'PKR', 'Asia/Karachi', 'PK');
+        $other->run(function (): void {
+            Tax::query()->where('name', 'GST')->update(['name' => 'Sales tax', 'rate' => '16.0000']);
+            Tax::query()->firstOrCreate(['name' => 'Sales tax'], ['rate' => '16.0000', 'is_inclusive' => true, 'is_default' => true, 'is_active' => true]);
+            app(TenantSettings::class)->set('money.decimals', '0');
+            app(TenantSettings::class)->set('taxes.inclusive', true);
+            if (! MenuItem::query()->exists()) {
+                $category = MenuCategory::query()->create(['name' => ['en' => 'Noodles'], 'is_active' => true]);
+                foreach ([['Beef chow mein', 145000], ['Chicken ramen', 165000], ['Veg dumplings', 89000]] as [$name, $price]) {
+                    MenuItem::query()->create(['menu_category_id' => $category->id, 'name' => ['en' => $name], 'price_minor' => $price, 'is_active' => true]);
+                }
+                Menu::query()->create(['name' => ['en' => 'Menu'], 'is_active' => true])->categories()->sync([$category->id]);
+            }
+        });
     }
 
     /** A demo plan with every module, so every screen can be tried. */

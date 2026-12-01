@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Support\Growth;
 
 use App\Enums\OrderStatus;
+use App\Filament\Restaurant\Concerns\Money;
 use App\Models\Customer;
 use App\Models\LoyaltyGift;
 use App\Models\LoyaltyProgram;
@@ -42,7 +43,7 @@ final class Loyalty
         return DB::transaction(function () use ($order, $program): ?LoyaltyTransaction {
             $customer = Customer::query()->lockForUpdate()->findOrFail($order->customer_id);
             $tier = LoyaltyTier::query()->find($customer->getAttribute('loyalty_tier_id'));
-            $spent = ($order->total_minor - $order->tip_minor - $order->refunded_minor) / 100;
+            $spent = Money::major($order->total_minor - $order->tip_minor - $order->refunded_minor);
             $points = $this->withPromotions($order, $customer, $program, $spent * (float) $program->points_per_unit * (float) ($tier->multiplier ?? 1));
 
             if ($points <= 0) {
@@ -73,7 +74,7 @@ final class Loyalty
 
         foreach ($promotions->where('type', 'category_boost') as $p) {
             $inCategory = (int) $order->items()->whereIn('menu_item_id', MenuItem::query()->where('menu_category_id', $p->menu_category_id)->select('id'))->sum('total_minor');
-            $points += $inCategory / 100 * (float) $program->points_per_unit * max(0, (float) $p->value - 1);
+            $points += Money::major($inCategory) * (float) $program->points_per_unit * max(0, (float) $p->value - 1);
         }
 
         foreach ($promotions->where('type', 'bonus_points') as $p) {

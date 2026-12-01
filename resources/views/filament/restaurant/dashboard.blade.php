@@ -47,7 +47,7 @@
                     @case('bars')
                         @if (array_sum(array_merge(...array_values($d['series'] ?: [[0]]))) > 0)
                             <x-chart.bars class="mt-3 !p-0 !shadow-none !border-0" :title="''" :labels="$d['labels']" :series="$d['series']"
-                                :format="($d['money'] ?? false) ? $money : null" :scale="($d['money'] ?? false) ? 100 : 1" />
+                                :format="($d['money'] ?? false) ? $money : null" :scale="($d['money'] ?? false) ? \App\Filament\Restaurant\Concerns\Money::scale() : 1" />
                         @else<p class="mt-3 text-ink-soft">{{ __('Nothing in this period.') }}</p>@endif
                         @break
                     @case('split')

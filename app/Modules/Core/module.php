@@ -55,6 +55,10 @@ return [
         'locale.content_languages' => ['type' => 'list', 'default' => ['en'], 'page' => 'localization', 'label' => 'Content languages'],
         'locale.date_format' => ['type' => 'enum', 'options' => ['d/m/Y', 'm/d/Y', 'Y-m-d', 'd M Y'], 'default' => 'd/m/Y', 'page' => 'localization', 'label' => 'Date format'],
         'locale.time_format' => ['type' => 'enum', 'options' => ['H:i', 'g:i a'], 'default' => 'g:i a', 'page' => 'localization', 'label' => 'Time format'],
+        'money.position' => ['type' => 'enum', 'options' => ['before', 'after'], 'default' => 'before', 'page' => 'localization', 'label' => 'Currency symbol position'],
+        'money.decimals' => ['type' => 'enum', 'options' => ['auto', '0', '1', '2', '3'], 'default' => 'auto', 'page' => 'localization', 'label' => 'Decimal places shown'],
+        'money.thousands' => ['type' => 'enum', 'options' => ['comma', 'dot', 'space', 'none'], 'default' => 'comma', 'page' => 'localization', 'label' => 'Thousands separator'],
+        'money.show_code' => ['type' => 'bool', 'default' => false, 'page' => 'localization', 'label' => 'Show currency code (A$, US$, C$)'],
         'security.failed_login_alert' => ['type' => 'int', 'default' => 5, 'min' => 3, 'max' => 50, 'label' => 'Email the owner after this many failed sign-ins in 15 minutes'],
     ],
 ];

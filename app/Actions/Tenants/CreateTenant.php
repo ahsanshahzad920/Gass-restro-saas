@@ -13,6 +13,7 @@ use App\Models\Tenant;
 use App\Models\TenantSite;
 use App\Models\User;
 use App\Support\Modules\ModulePermissions;
+use App\Support\Money\CurrencyStyle;
 use Illuminate\Support\Facades\DB;
 
 final class CreateTenant
@@ -30,6 +31,7 @@ final class CreateTenant
                 'slug' => $slug,
                 'owner_id' => $owner->id,
                 'status' => TenantStatus::Pending,
+                'currency_code' => CurrencyStyle::forCountry(null),
                 'locale' => $owner->locale,
                 'timezone' => $owner->timezone,
             ]);

@@ -18,6 +18,18 @@ final class Money
         return (int) (Currency::query()->whereKey(tenant()->currency_code ?? 'USD')->value('decimals') ?? 2);
     }
 
+    /** Minor units to a plain number for exports and points maths (A$12.50 → 12.5). */
+    public static function major(int $minor): float
+    {
+        return $minor / (10 ** self::decimals());
+    }
+
+    /** Divide chart values by this to plot whole currency units. */
+    public static function scale(): int
+    {
+        return 10 ** self::decimals();
+    }
+
     public static function format(?int $minor): string
     {
         $tenant = tenant();
