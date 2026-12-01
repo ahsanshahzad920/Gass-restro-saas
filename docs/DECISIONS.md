@@ -36,3 +36,4 @@ Small choices made while building, so nobody has to guess later. Newest last.
 - Gift card "recharge" is a positive balance change; "expired" counts cards whose status is expired.
 - Rewards are redeemed into gifts first (points are spent then); applying a gift at the till uses it. A voucher-code reward is a fixed amount off with its own code on the gift; a tier upgrade applies at once and is recorded as a used gift.
 - Loyalty promotions: the highest multiplier wins (they do not stack); category boost adds points for the category's share of the order; bonus and new-member points are added per order.
+- Reports live on six group pages with a report picker instead of ~50 separate menu items. Reports that read timestamps (gift cards, loyalty, stock, cash) use calendar days in the same range; order reports use business days.

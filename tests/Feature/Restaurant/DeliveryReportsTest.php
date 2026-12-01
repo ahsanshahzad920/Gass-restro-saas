@@ -29,7 +29,7 @@ it('DeliveryReports: owner opens every screen, webhooks reach only their own res
         app(TakePayment::class)->pay($order, 'cash', 5000);
     });
 
-    moduleSmoke($tenant, $other, ['hub', 'delivery-apps', 'reports/sales-report', 'reports/products-report', 'reports/categories-report', 'reports/payments-report', 'reports/tax-report', 'reports/staff-report', 'reports/inventory-report']);
+    moduleSmoke($tenant, $other, ['hub', 'delivery-apps', 'reports/sales', 'reports/pos', 'reports/giftcards', 'reports/inventory', 'reports/loyalty', 'reports/reservations']);
 
     $payload = json_encode(FakeUberEatsDriver::sample([$item->ulid]));
     $post = fn (string $signature) => $this->call('POST', central('webhooks/delivery/'.$integration->ulid), [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_X_UBER_SIGNATURE' => $signature], $payload);

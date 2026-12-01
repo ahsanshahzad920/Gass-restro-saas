@@ -3,6 +3,9 @@
 @php($chart = $this->chart())
 <x-filament-panels::page>
     <div class="flex flex-wrap items-end gap-4">
+        <label class="grid gap-1"><span class="font-medium">{{ __('Report') }}</span>
+            <select wire:model.live="report" class="input">@foreach ($this->reports() as $key => $r)<option value="{{ $key }}">{{ $r->title }}</option>@endforeach</select>
+        </label>
         <label class="grid gap-1"><span class="font-medium">{{ __('Branch') }}</span>
             <select wire:model.live="branch" class="input"><option value="">{{ __('All branches') }}</option>@foreach ($this->branchOptions() as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select>
         </label>
@@ -15,7 +18,8 @@
             :format="($chart['money'] ?? false) ? fn ($v) => \App\Filament\Restaurant\Concerns\Money::format((int) $v) : null" :scale="($chart['money'] ?? false) ? 100 : 1" />
     @endif
 
-    <section class="panel p-4" aria-label="{{ $this->getTitle() }}">
+    <section class="panel p-4" aria-label="{{ $this->current()->title }}">
+        <h2 class="mb-3 text-lg font-bold">{{ $this->current()->title }}</h2>
         <div class="scroll" tabindex="0" role="region" aria-label="{{ __('Report table') }}">
             <table class="grid-table">
                 <thead><tr>@foreach ($columns as [$label, $type])<th scope="col" @class(['num' => $type !== 'text'])>{{ $label }}</th>@endforeach</tr></thead>
