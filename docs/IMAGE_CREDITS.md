@@ -8,13 +8,13 @@ Generated 2026-12-01.
 
 | Subject | Source | Author | Licence |
 |---|---|---|---|
-| ice cream | Drawn placeholder | Drawn by the website:demo-images command | Project artwork, no third-party rights |
-| waffles | Drawn placeholder | Drawn by the website:demo-images command | Project artwork, no third-party rights |
-| cake slice | Drawn placeholder | Drawn by the website:demo-images command | Project artwork, no third-party rights |
-| milkshake | Drawn placeholder | Drawn by the website:demo-images command | Project artwork, no third-party rights |
-| cookies | Drawn placeholder | Drawn by the website:demo-images command | Project artwork, no third-party rights |
-| donuts | Drawn placeholder | Drawn by the website:demo-images command | Project artwork, no third-party rights |
-| team | Drawn placeholder | Drawn by the website:demo-images command | Project artwork, no third-party rights |
+| ice cream | https://unsplash.com/photos/raspberry-popsicles-on-marble-surface-3sl9_ubYIno | Daniel Öberg (https://unsplash.com/@artic_studios) | Unsplash License, https://unsplash.com/license |
+| waffles | https://unsplash.com/photos/waffle-pancake-on-blue-ceramic-plate-Wns3U-oVoLA | Joseph Gonzalez (https://unsplash.com/@miracletwentyone) | Unsplash License, https://unsplash.com/license |
+| cake slice | https://unsplash.com/photos/sliced-cake-top-with-star-raisins-on-cake-stand-6SHd7Q-l1UQ | Annie Spratt (https://unsplash.com/@anniespratt) | Unsplash License, https://unsplash.com/license |
+| milkshake | https://unsplash.com/photos/a-glass-jar-filled-with-cookies-and-whipped-cream-WiWnYSShNnY | Kofi Buckley (https://unsplash.com/@kofi_buckley) | Unsplash License, https://unsplash.com/license |
+| cookies | https://unsplash.com/photos/brown-cookies-on-blue-and-white-ceramic-plate-DoK5qEy2L60 | American Heritage Chocolate (https://unsplash.com/@americanheritagechocolate) | Unsplash License, https://unsplash.com/license |
+| donuts | https://unsplash.com/photos/a-variety-of-doughnuts-sitting-on-top-of-a-piece-of-paper-9pf74eJrb74 | Kivanc Erdirik (https://unsplash.com/@erdirik) | Unsplash License, https://unsplash.com/license |
+| chef portrait | https://unsplash.com/photos/man-in-white-button-up-shirt-and-black-vest-FMh5o5m5N9E | Rc Cf (https://unsplash.com/@rccf) | Unsplash License, https://unsplash.com/license |
 
 ## Bite
 
@@ -22,13 +22,13 @@ Generated 2026-12-01.
 
 | Subject | Source | Author | Licence |
 |---|---|---|---|
-| burger | Drawn placeholder | Drawn by the website:demo-images command | Project artwork, no third-party rights |
-| pizza | Drawn placeholder | Drawn by the website:demo-images command | Project artwork, no third-party rights |
-| french fries | Drawn placeholder | Drawn by the website:demo-images command | Project artwork, no third-party rights |
-| wrap sandwich | Drawn placeholder | Drawn by the website:demo-images command | Project artwork, no third-party rights |
-| fried chicken | Drawn placeholder | Drawn by the website:demo-images command | Project artwork, no third-party rights |
-| soft drink | Drawn placeholder | Drawn by the website:demo-images command | Project artwork, no third-party rights |
-| team | Drawn placeholder | Drawn by the website:demo-images command | Project artwork, no third-party rights |
+| burger | https://unsplash.com/photos/burger-with-lettuce-and-tomato-E94j3rMcxlw | David Foodphototasty (https://unsplash.com/@phototastyfood) | Unsplash License, https://unsplash.com/license |
+| pizza | https://unsplash.com/photos/pizza-with-pepperoni-and-ham-_P76trHTWDE | Fernando Andrade (https://unsplash.com/@thisisnando) | Unsplash License, https://unsplash.com/license |
+| french fries | https://unsplash.com/photos/french-fries-on-white-background-nXjvUlE8418 | Mockup Graphics (https://unsplash.com/@mockupgraphics) | Unsplash License, https://unsplash.com/license |
+| wrap sandwich | https://unsplash.com/photos/a-sandwich-on-a-cutting-board-UEuZZIl6vg4 | Andrew Relf (https://unsplash.com/@andrew_relf) | Unsplash License, https://unsplash.com/license |
+| fried chicken | https://unsplash.com/photos/fried-chicken-YgirePmHPZU | Huynh Quyet (https://unsplash.com/@huynhquyet9682) | Unsplash License, https://unsplash.com/license |
+| soft drink | https://unsplash.com/photos/clear-drinking-glass-with-red-liquid-and-sliced-lemon-puYGQBdD9Ic | Jonas Allert (https://unsplash.com/@visuallert) | Unsplash License, https://unsplash.com/license |
+| chef portrait | https://unsplash.com/photos/man-in-white-button-up-shirt-and-black-vest-FMh5o5m5N9E | Rc Cf (https://unsplash.com/@rccf) | Unsplash License, https://unsplash.com/license |
 
 ## Masala
 
@@ -36,11 +36,11 @@ Generated 2026-12-01.
 
 | Subject | Source | Author | Licence |
 |---|---|---|---|
-| chicken biryani | Drawn placeholder | Drawn by the website:demo-images command | Project artwork, no third-party rights |
-| indian curry | Drawn placeholder | Drawn by the website:demo-images command | Project artwork, no third-party rights |
-| karahi | Drawn placeholder | Drawn by the website:demo-images command | Project artwork, no third-party rights |
-| naan bread | Drawn placeholder | Drawn by the website:demo-images command | Project artwork, no third-party rights |
-| bbq skewers | Drawn placeholder | Drawn by the website:demo-images command | Project artwork, no third-party rights |
-| masala chai | Drawn placeholder | Drawn by the website:demo-images command | Project artwork, no third-party rights |
-| indian thali | Drawn placeholder | Drawn by the website:demo-images command | Project artwork, no third-party rights |
-| team | Drawn placeholder | Drawn by the website:demo-images command | Project artwork, no third-party rights |
+| chicken biryani | https://unsplash.com/photos/a-plate-of-food-with-carrots-onions-and-other-vegetables-L07CScWpHhk | Nosh Caterers (https://unsplash.com/@noshcaterers) | Unsplash License, https://unsplash.com/license |
+| indian curry | https://unsplash.com/photos/a-table-filled-with-lots-of-different-types-of-food-DUOpUlw4uLY | Perspective Studio (https://unsplash.com/@perspectievstudio) | Unsplash License, https://unsplash.com/license |
+| karahi | https://unsplash.com/photos/a-bowl-of-food-on-a-table-next-to-other-dishes-ZiVed-NKIC0 | aboodi vesakaran (https://unsplash.com/@aboodi_vm) | Unsplash License, https://unsplash.com/license |
+| naan bread | https://unsplash.com/photos/a-white-plate-topped-with-a-sandwich-next-to-a-cup-of-coffee-HdA8eoz9UK8 | Natalie Sum (https://unsplash.com/@nutellasum) | Unsplash License, https://unsplash.com/license |
+| bbq skewers | https://unsplash.com/photos/meat-skewers-cooking-over-open-flames-qv8za-wHGqE | Sushanta Rokka (https://unsplash.com/@sanoyatra) | Unsplash License, https://unsplash.com/license |
+| masala chai | https://unsplash.com/photos/clear-drinking-glass-with-brown-liquid-zzJO0o4M184 | Shubham Dhage (https://unsplash.com/@theshubhamdhage) | Unsplash License, https://unsplash.com/license |
+| indian thali | https://unsplash.com/photos/a-tray-of-food-with-rice-sauces-and-pita-bread-yxZlyvmqORo | Jinish Shah (https://unsplash.com/@jinishshah_) | Unsplash License, https://unsplash.com/license |
+| chef portrait | https://unsplash.com/photos/man-in-white-button-up-shirt-and-black-vest-FMh5o5m5N9E | Rc Cf (https://unsplash.com/@rccf) | Unsplash License, https://unsplash.com/license |
