@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" font-family="Georgia, serif">
+  <rect width="640" height="400" fill="#FBF6F0"/>
+  <rect width="640" height="18" fill="#C8A06A"/>
+  <rect y="18" width="640" height="40" fill="#fff"/>
+  <circle cx="34" cy="38" r="11" fill="#C8A06A"/>
+  <g fill="#2A1E16" opacity=".55"><rect x="220" y="34" width="34" height="6" rx="3"/><rect x="266" y="34" width="34" height="6" rx="3"/><rect x="312" y="34" width="34" height="6" rx="3"/><rect x="358" y="34" width="34" height="6" rx="3"/></g>
+  <rect x="540" y="28" width="76" height="20" rx="10" fill="#C8A06A"/>
+  <text x="40" y="128" font-size="30" font-weight="700" fill="#2A1E16">Slow-cooked</text>
+  <text x="40" y="164" font-size="30" font-weight="700" fill="#2A1E16">flavour, served</text>
+  <rect x="40" y="184" width="220" height="8" rx="4" fill="#2A1E16" opacity=".3"/>
+  <rect x="40" y="198" width="180" height="8" rx="4" fill="#2A1E16" opacity=".3"/>
+  <rect x="40" y="222" width="104" height="30" rx="15" fill="#C8A06A"/>
+  <rect x="154" y="222" width="104" height="30" rx="15" fill="none" stroke="#D9692B" stroke-width="2"/>
+  <circle cx="470" cy="170" r="104" fill="none" stroke="#D9692B" stroke-width="3" stroke-dasharray="8 8" opacity=".6"/>
+  <path d="M380 90l40-8 50 6 46-6 40 10 2 50 6 50-6 52-40 14-48-6-46 6-42-10-6-50 4-56z" fill="#C8A06A"/>
+  <circle cx="470" cy="172" r="62" fill="#fff"/><circle cx="470" cy="172" r="46" fill="#D9692B"/><circle cx="456" cy="160" r="10" fill="#FBF6F0"/>
+  <g fill="#fff" stroke="#E8DCCB"><circle cx="90" cy="320" r="34"/><circle cx="190" cy="320" r="34"/><circle cx="290" cy="320" r="34"/><circle cx="390" cy="320" r="34"/><circle cx="490" cy="320" r="34"/></g>
+  <g fill="#C8A06A"><circle cx="90" cy="320" r="22"/><circle cx="190" cy="320" r="22"/><circle cx="290" cy="320" r="22"/><circle cx="390" cy="320" r="22"/><circle cx="490" cy="320" r="22"/></g>
+  <text x="560" y="390" font-size="14" fill="#2A1E16" opacity=".6">Masala</text>
+</svg>

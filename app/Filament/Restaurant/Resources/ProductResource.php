@@ -95,6 +95,13 @@ class ProductResource extends RestaurantResource
                     Toggle::make('is_active')->label(__('On sale'))->default(true),
                     Toggle::make('is_featured')->label(__('Featured')),
                 ]),
+                Tab::make(__('Website extras'))->columns(3)->schema([
+                    Select::make('spice_level')->label(__('Spice level'))->options([0 => __('Not spicy'), 1 => __('Mild'), 2 => __('Medium'), 3 => __('Hot')])->default(0)->selectablePlaceholder(false),
+                    Select::make('is_veg')->label(__('Veg or non-veg'))->options([1 => __('Vegetarian'), 0 => __('Non-vegetarian')])->placeholder(__('Not shown')),
+                    TextInput::make('serves')->label(__('Serves (people)'))->integer()->minValue(1)->maxValue(50),
+                    Toggle::make('is_halal')->label(__('Show a Halal badge')),
+                    TextInput::make('contains_note')->label(__('Contains note'))->placeholder(__('e.g. Contains nuts and dairy'))->maxLength(160)->columnSpan(2),
+                ]),
                 Tab::make(__('Sizes and options'))->schema([
                     Repeater::make('variations')->label(__('Sizes'))->relationship('variations')->orderColumn('sort')->columns(3)->defaultItems(0)
                         ->mutateRelationshipDataBeforeFillUsing(fn (array $data): array => [...$data, 'name' => is_array($data['name'] ?? null) ? $data['name'] : json_decode((string) ($data['name'] ?? '{}'), true)])
