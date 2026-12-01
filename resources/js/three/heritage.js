@@ -45,6 +45,51 @@ function handi() {
     return group;
 }
 
+/** Warm dark stone: mottled colour with fine speckles, and a matching roughness variation. */
+function stoneMaps() {
+    const size = 256;
+    const colour = document.createElement('canvas');
+    const rough = document.createElement('canvas');
+    colour.width = colour.height = rough.width = rough.height = size;
+    const c = colour.getContext('2d');
+    const r = rough.getContext('2d');
+    c.fillStyle = '#3a2c24';
+    c.fillRect(0, 0, size, size);
+    r.fillStyle = '#c8c8c8';
+    r.fillRect(0, 0, size, size);
+    for (let i = 0; i < 160; i++) {
+        // Soft mottling blotches.
+        const x = Math.random() * size;
+        const y = Math.random() * size;
+        const rad = 8 + Math.random() * 30;
+        const g = c.createRadialGradient(x, y, 0, x, y, rad);
+        const warm = Math.random() > 0.5;
+        g.addColorStop(0, warm ? 'rgba(92,64,46,0.35)' : 'rgba(26,19,15,0.35)');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        c.fillStyle = g;
+        c.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+        const gr = r.createRadialGradient(x, y, 0, x, y, rad);
+        gr.addColorStop(0, warm ? 'rgba(150,150,150,0.5)' : 'rgba(240,240,240,0.5)');
+        gr.addColorStop(1, 'rgba(0,0,0,0)');
+        r.fillStyle = gr;
+        r.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+    }
+    for (let i = 0; i < 2200; i++) {
+        // Fine speckles (quartz and dark grains).
+        const v = Math.random();
+        c.fillStyle = v > 0.7 ? 'rgba(190,160,130,0.35)' : 'rgba(15,10,8,0.45)';
+        c.fillRect(Math.random() * size, Math.random() * size, 1, 1);
+    }
+    const color = new THREE.CanvasTexture(colour);
+    color.colorSpace = THREE.SRGBColorSpace;
+    const roughTex = new THREE.CanvasTexture(rough);
+    [color, roughTex].forEach((t) => {
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.repeat.set(2, 2);
+    });
+    return { color, rough: roughTex };
+}
+
 export async function mount(canvas, host) {
     const { renderer, scene } = setup(canvas, { exposure: 1.05 });
     const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
@@ -60,7 +105,8 @@ export async function mount(canvas, host) {
     const group = new THREE.Group();
     scene.add(group);
 
-    const plate = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 2.25, 0.2, 96), new THREE.MeshPhysicalMaterial({ color: 0x2b2826, roughness: 0.85, metalness: 0.05, clearcoat: 0.1 }));
+    const stone = stoneMaps();
+    const plate = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 2.25, 0.2, 96), new THREE.MeshPhysicalMaterial({ map: stone.color, roughnessMap: stone.rough, roughness: 1, metalness: 0.02, clearcoat: 0.08, envMapIntensity: 0.6 }));
     plate.position.y = -0.1;
     group.add(plate);
     const shadow = contactShadow(1.9, 0.55);

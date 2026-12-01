@@ -20,8 +20,14 @@
     <div data-item-body></div>
 </dialog>
 
-<div class="ws-orderbar" data-orderbar @if ($cart->count() === 0) hidden @endif>
-    <a href="{{ route('tenant.site.menu') }}" class="ws-orderbar-link">
+{{-- Mobile dock: the concierge and the order bar share one fixed bottom strip, so they never cover
+     content (the page gets matching bottom padding). On desktop the concierge is a round button in
+     the right margin and the order bar is hidden. --}}
+<div class="ws-dock">
+    @if ($website->flag('enable_ai', true, $site))
+        <button type="button" class="ws-dock-ask" data-concierge-open aria-haspopup="dialog"><x-ui.icon name="sparkles" class="size-5" /><span>{{ __('Ask') }}</span><span class="sr-only">{{ __('What should I eat?') }}</span></button>
+    @endif
+    <a href="{{ route('tenant.site.menu') }}" class="ws-orderbar-link" data-orderbar @if ($cart->count() === 0) hidden @endif>
         <span class="ws-orderbar-count"><x-ui.icon name="shopping-bag" class="size-5" /><span data-cart-count>{{ $cart->count() }}</span></span>
         <span>{{ __('View order') }}</span>
         <span class="ws-orderbar-total"><span data-cart-total>{{ $money->format($cart->total()) }}</span>@if ($note = \App\Support\Website\Website::priceNote())<small> {{ $note }}</small>@endif</span>
@@ -35,7 +41,7 @@
 </div>
 
 @if ($website->flag('enable_ai', true, $site))
-    <button type="button" class="ws-concierge-fab" data-concierge-open aria-haspopup="dialog"><x-ui.icon name="sparkles" class="size-5" /><span>{{ __('What should I eat?') }}</span></button>
+    <button type="button" class="ws-concierge-fab" data-concierge-open aria-haspopup="dialog" title="{{ __('What should I eat?') }}"><x-ui.icon name="sparkles" class="size-6" /><span class="sr-only">{{ __('What should I eat?') }}</span></button>
     <dialog id="ws-concierge" class="ws-modal ws-concierge" aria-labelledby="ws-concierge-title">
         <form method="dialog" class="ws-modal-close"><button class="ws-icon-btn" aria-label="{{ __('Close') }}"><x-ui.icon name="x" class="size-5" /></button></form>
         <h2 id="ws-concierge-title" class="ws-h text-2xl font-bold">{{ __('What should I eat?') }}</h2>

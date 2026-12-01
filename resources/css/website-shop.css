@@ -145,3 +145,27 @@
 .ws { overflow-x: clip; }
 .ws :where(.ws-flavour-card, .ws-byo-card, .ws-menu-grid, .ws-hscroll, .grid) > * { min-width: 0; }
 .ws-byo-preview svg { max-height: 15rem; }
+
+/* Mobile bottom dock: "Ask" (concierge) + the order bar in one strip; the page gets matching padding,
+   so nothing (headings, prices, Add buttons) ever sits under it. */
+.ws-dock { backdrop-filter: blur(10px); background: color-mix(in srgb, var(--ws-bg) 92%, transparent); border-top: 1px solid var(--ws-border); bottom: 0; display: flex; gap: .5rem; inset-inline: 0; padding: .5rem .75rem calc(.5rem + env(safe-area-inset-bottom)); position: fixed; z-index: 45; }
+.ws-dock:not(:has(> :not([hidden]))) { display: none; }
+.ws-dock-ask { align-items: center; background: var(--ws-accent); border-radius: var(--ws-radius-md, 12px); color: var(--color-on-accent); display: inline-flex; flex: none; font-weight: 800; gap: .4rem; min-height: 3.25rem; padding: .4rem 1rem; }
+.ws-dock .ws-orderbar-link { box-shadow: none; flex: 1; min-height: 3.25rem; }
+.ws-dock .ws-orderbar-link[hidden] { display: none; }
+body:has(.ws-dock > :not([hidden])) { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
+.ws-cookie-open .ws-dock { bottom: 72px; }
+.ws-concierge-fab { display: none; }
+@media (max-width: 1023px) {
+    .ws-backtop { bottom: 5.5rem; }
+    .ws-whatsapp { bottom: 9.25rem; }
+}
+/* Desktop: round concierge button in the right margin, above back-to-top; sections keep 5rem side space. */
+@media (min-width: 1024px) {
+    .ws-dock { display: none !important; }
+    body:has(.ws-dock > :not([hidden])) { padding-bottom: 0; }
+    .ws-concierge-fab { bottom: 4.75rem; display: grid; gap: 0; height: 3.25rem; inset-inline-end: 1rem; inset-inline-start: auto; padding: 0; place-items: center; width: 3.25rem; }
+    .ws-backtop { bottom: 1rem; }
+    .ws-whatsapp { bottom: 8.5rem; }
+    .ws-container { max-width: min(1240px, calc(100vw - 10rem)); }
+}

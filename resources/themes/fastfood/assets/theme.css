@@ -58,8 +58,7 @@
 @media (prefers-reduced-motion: reduce) { .ws-fastfood .ws-marquee { transform: none; } .ws-ff-cart.is-bump { animation: none; } }
 
 /* Anchors land below the sticky header (4.5rem) and category tabs (~4rem). */
-html:has(.ws-fastfood) { scroll-padding-top: 9rem; }
-.ws-fastfood .ws-quick-group { scroll-margin-top: 9rem; }
+.ws-fastfood .ws-quick-group { scroll-margin-top: var(--ff-offset, 9rem); }
 .ws-fastfood .ws-quick-tabs { top: 4.4rem; }
 html:has(.ws-fastfood) { overflow-x: clip; }
 .ws-fastfood .ws-marquee { margin-inline: -1rem; }

@@ -9,8 +9,8 @@
                 @foreach ($cats as $c)<a href="#qcat-{{ $c->id }}" class="ws-quick-tab">{{ $c->name }}</a>@endforeach
             </nav>
             @foreach ($cats as $c)
-                <div id="qcat-{{ $c->id }}" class="ws-quick-group" data-spy-target>
-                    <h3 class="ws-h mb-3 mt-8 text-3xl">{{ $c->name }}</h3>
+                <div id="qcat-{{ $c->id }}" class="ws-quick-group mb-8" data-spy-target>
+                    <h3 class="ws-h mb-3 text-3xl">{{ $c->name }}</h3>
                     <div class="grid gap-3 md:grid-cols-2">@foreach ($catalog->inCategory($c->id, 40) as $item)@include('website.partials.item', ['item' => $item, 'layout' => 'row'])@endforeach</div>
                 </div>
             @endforeach
