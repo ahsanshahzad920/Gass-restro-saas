@@ -17,3 +17,6 @@ Small choices made while building, so nobody has to guess later. Newest last.
 - Recipes and purchases use the ingredient's own unit. Units store conversions for reference; converting purchase units automatically is left for later.
 - Sales always deduct stock, even below zero; the negative-stock setting only blocks manual changes and transfers.
 - Waitlist "Table ready" only records the time until the SMS/WhatsApp drivers exist; staff call or wave the guest over.
+- Discounts, vouchers and promotions share the coupons table (kind = manual, voucher, promotion). Manual and promotion rows get an internal code because the column is unique and required.
+- One coupon per order (a manual discount, otherwise the better of the voucher and the best promotion) plus at most one loyalty reward.
+- Points are earned on completed orders at 1 point per currency unit times the tier multiplier, on the total less tips and refunds. Gift cards are a payment method, not a discount.

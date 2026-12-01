@@ -83,10 +83,11 @@
                 @unless ($diningTable)
                     <label class="grid gap-1"><span class="font-medium">{{ __('Phone') }}</span><input type="tel" wire:model="phone" class="input" maxlength="32" autocomplete="tel"></label>
                 @endunless
-                @if (class_exists(\App\Models\LoyaltyProgram::class))
+                @if (tenant() && app(\App\Support\Modules\TenantModules::class)->enabled(tenant(), 'growth'))
                     <label class="grid gap-1"><span class="font-medium">{{ __('Voucher or gift code') }}</span><input type="text" wire:model="code" class="input" maxlength="40"></label>
                 @endif
                 <label class="grid gap-1"><span class="font-medium">{{ __('Notes for the kitchen') }}</span><textarea wire:model="notes" class="input" rows="2" maxlength="200"></textarea></label>
+                @error('code')<p role="alert">{{ $message }}</p>@enderror
                 @error('lines')<p role="alert">{{ $message }}</p>@enderror
                 @error('cart')<p role="alert">{{ $message }}</p>@enderror
                 <button type="submit" class="btn btn-primary" @disabled($cart === [])>{{ __('Place order') }}</button>

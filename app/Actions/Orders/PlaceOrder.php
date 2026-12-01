@@ -11,7 +11,11 @@ use App\Enums\PaymentStatus;
 use App\Events\Orders\OrderPlaced;
 use App\Models\Addon;
 use App\Models\Branch;
+use App\Models\Coupon;
+use App\Models\CouponRedemption;
+use App\Models\Customer;
 use App\Models\DiningTable;
+use App\Models\LoyaltyReward;
 use App\Models\MenuItem;
 use App\Models\MenuItemVariation;
 use App\Models\Order;
@@ -21,7 +25,9 @@ use App\Models\OrderStatusHistory;
 use App\Models\OrderTax;
 use App\Models\Tax;
 use App\Models\Tenant;
+use App\Models\VoucherCode;
 use App\Support\Branches\BusinessDay;
+use App\Support\Growth\Loyalty;
 use App\Support\Orders\OrderNumbers;
 use App\Support\Settings\TenantSettings;
 use App\Support\Tax\TaxEngine;
@@ -158,6 +164,8 @@ final readonly class PlaceOrder
                 ])->save();
             }
 
+            $this->recordRedemptions($order, $discounts);
+
             (new OrderStatusHistory)->forceFill(['order_id' => $order->id, 'user_id' => $context['created_by_id'] ?? null, 'from_status' => null, 'to_status' => $status])->save();
 
             DB::afterCommit(fn () => OrderPlaced::dispatch($order));
@@ -219,6 +227,28 @@ final readonly class PlaceOrder
             'addons_total' => $perUnit * $quantity, 'total' => ($unit + $perUnit) * $quantity, 'tax' => $item->tax?->is_active ? $item->tax : null,
             'discount' => 0, 'notes' => isset($line['notes']) ? mb_substr((string) $line['notes'], 0, 255) : null,
         ];
+    }
+
+    /**
+     * Coupons, voucher codes and loyalty rewards used on the order are counted once, with the order.
+     *
+     * @param  list<array<string, mixed>>  $discounts
+     */
+    private function recordRedemptions(Order $order, array $discounts): void
+    {
+        foreach ($discounts as $discount) {
+            if (isset($discount['coupon_id'])) {
+                CouponRedemption::query()->create(['coupon_id' => $discount['coupon_id'], 'order_id' => $order->id, 'customer_id' => $discount['customer_id'] ?? $order->customer_id, 'discount_minor' => (int) $discount['amount_minor']]);
+                Coupon::query()->whereKey($discount['coupon_id'])->increment('used_count');
+                if (isset($discount['voucher_code_id'])) {
+                    VoucherCode::query()->whereKey($discount['voucher_code_id'])->increment('used_count');
+                }
+            }
+
+            if (isset($discount['reward_id'], $discount['customer_id'])) {
+                app(Loyalty::class)->redeem(Customer::query()->findOrFail($discount['customer_id']), LoyaltyReward::query()->findOrFail($discount['reward_id']), $order);
+            }
+        }
     }
 
     /**

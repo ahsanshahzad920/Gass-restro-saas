@@ -18,6 +18,7 @@ use App\Http\Middleware\HandleImpersonation;
 use App\Http\Middleware\InitializePanelTenancy;
 use App\Http\Middleware\InitializeTenancyByHost;
 use App\Http\Middleware\ScopeSessionToHost;
+use App\Listeners\Growth\RewardCompletedOrders;
 use App\Listeners\Inventory\DeductStockOnCompletion;
 use App\Listeners\RecordAuthEvents;
 use App\Models\PersonalAccessToken;
@@ -62,6 +63,7 @@ class AppServiceProvider extends ServiceProvider
         Event::subscribe(RecordAuthEvents::class);
         Reservation::observe(ReservationObserver::class);
         Event::listen([OrderCompleted::class, OrderRefunded::class], DeductStockOnCompletion::class);
+        Event::listen(OrderCompleted::class, RewardCompletedOrders::class);
         Date::use(CarbonImmutable::class);
 
         $strict = ! $this->app->isProduction();

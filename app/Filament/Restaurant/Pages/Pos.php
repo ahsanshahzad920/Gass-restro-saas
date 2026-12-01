@@ -16,7 +16,10 @@ use App\Enums\PaymentStatus;
 use App\Filament\Restaurant\Concerns\Money;
 use App\Filament\Restaurant\RestaurantResource;
 use App\Models\Branch;
+use App\Models\Coupon;
+use App\Models\Customer;
 use App\Models\DiningTable;
+use App\Models\LoyaltyReward;
 use App\Models\Membership;
 use App\Models\Menu;
 use App\Models\MenuCategory;
@@ -25,6 +28,8 @@ use App\Models\Order;
 use App\Models\PosSession;
 use App\Models\Register;
 use App\Models\User;
+use App\Support\Growth\GiftCards;
+use App\Support\Growth\Pricing;
 use App\Support\Settings\TenantSettings;
 use BackedEnum;
 use Filament\Notifications\Notification;
@@ -73,6 +78,18 @@ class Pos extends Page
     public string $customerName = '';
 
     public string $code = '';
+
+    public ?int $customerId = null;
+
+    public string $customerSearch = '';
+
+    public string $newPhone = '';
+
+    public ?int $manualDiscountId = null;
+
+    public ?int $rewardId = null;
+
+    public string $giftCode = '';
 
     public ?int $editingItem = null;
 
@@ -295,7 +312,74 @@ class Pos extends Page
      */
     public function discounts(): array
     {
-        return [];
+        if (! RestaurantResource::moduleOn('growth') || $this->cart === []) {
+            return [];
+        }
+
+        if ($this->manualDiscountId !== null && ! (auth()->user()?->can('pos.discount.override') ?? false)) {
+            throw ValidationException::withMessages(['code' => __('You cannot give manual discounts.')]);
+        }
+
+        return app(Pricing::class)->discounts(
+            $this->branch() ?? abort(404), OrderType::from($this->orderType),
+            array_map(fn ($l) => ['menu_item_id' => $l['item'], 'quantity' => $l['quantity'], 'unit' => $l['unit']], $this->cart),
+            $this->customer(), $this->code !== '' ? $this->code : null, $this->manualDiscountId, $this->rewardId,
+        );
+    }
+
+    /** Discounts shown under the cart before sending; errors are shown, not thrown. */
+    public function preview(): int
+    {
+        try {
+            return array_sum(array_map(fn ($d) => (int) $d['amount_minor'], $this->discounts()));
+        } catch (ValidationException) {
+            return 0;
+        }
+    }
+
+    public function customer(): ?Customer
+    {
+        return $this->customerId === null ? null : Customer::query()->find($this->customerId);
+    }
+
+    /** @return Collection<int, Customer> */
+    public function customerMatches(): Collection
+    {
+        $q = trim($this->customerSearch);
+
+        return mb_strlen($q) < 2 ? collect() : Customer::query()->where(fn ($w) => $w->where('name', 'like', "%{$q}%")->orWhere('phone', 'like', "%{$q}%")->orWhere('email', 'like', "%{$q}%"))->limit(6)->get();
+    }
+
+    public function pickCustomer(int $id): void
+    {
+        $this->customerId = Customer::query()->findOrFail($id)->id;
+        $this->customerSearch = '';
+        $this->rewardId = null;
+    }
+
+    public function addCustomer(): void
+    {
+        $this->validate(['customerSearch' => ['required', 'string', 'max:120'], 'newPhone' => ['nullable', 'string', 'max:32']]);
+        $customer = new Customer;
+        $customer->forceFill(['name' => $this->customerSearch, 'phone' => $this->newPhone ?: null])->save();
+        $this->pickCustomer($customer->id);
+        $this->newPhone = '';
+    }
+
+    /** @return array<int, string> */
+    public function manualDiscounts(): array
+    {
+        return RestaurantResource::moduleOn('growth') && (auth()->user()?->can('pos.discount.override') ?? false)
+            ? Coupon::query()->where('kind', 'manual')->where('is_active', true)->pluck('name', 'id')->all() : [];
+    }
+
+    /** @return array<int, string> */
+    public function rewards(): array
+    {
+        $customer = $this->customer();
+
+        return $customer === null ? [] : LoyaltyReward::query()->where('is_active', true)->where('points_cost', '<=', (int) $customer->getAttribute('points_balance'))
+            ->get()->mapWithKeys(fn (LoyaltyReward $r) => [$r->id => $r->name.' · '.$r->points_cost.' '.__('points')])->all();
     }
 
     public function send(): void
@@ -311,7 +395,7 @@ class Pos extends Page
         $order = app(PlaceOrder::class)->handle($this->branch() ?? abort(404), $type, OrderChannel::Pos, array_map(fn ($l) => [
             'menu_item_id' => $l['item'], 'variation_id' => $l['variation'], 'quantity' => $l['quantity'], 'addons' => $l['addons'], 'notes' => $l['notes'] ?: null,
         ], $this->cart), [
-            'table_id' => $type === OrderType::DineIn ? $this->tableId : null, 'customer_name' => $this->customerName ?: null,
+            'table_id' => $type === OrderType::DineIn ? $this->tableId : null, 'customer_name' => $this->customerName ?: $this->customer()?->name, 'customer_id' => $this->customerId,
             'pos_session_id' => $session->id, 'created_by_id' => $operator->id, 'discounts' => $this->discounts(),
             'idempotency_key' => 'pos-'.Str::uuid()->toString(),
         ]);
@@ -324,6 +408,9 @@ class Pos extends Page
         $this->payAmount = number_format($order->total_minor / (10 ** Money::decimals()), Money::decimals(), '.', '');
         $this->cart = [];
         $this->code = '';
+        $this->manualDiscountId = null;
+        $this->rewardId = null;
+        $this->customerId = null;
         Notification::make()->success()->title(__('Order #:n sent to the kitchen', ['n' => $order->daily_number]))->send();
     }
 
@@ -353,7 +440,9 @@ class Pos extends Page
         $order = $this->order() ?? throw ValidationException::withMessages(['payAmount' => __('Choose an order to pay.')]);
         $tendered = Money::toMinor($this->payAmount);
 
-        $payment = app(TakePayment::class)->pay($order, $this->payMethod, $tendered, $this->payMethod === 'cash' ? $tendered : null, by: $operator);
+        $payment = $this->payMethod === 'gift_card'
+            ? (app(GiftCards::class)->pay($this->giftCode, $order, $tendered, $operator) ?? throw ValidationException::withMessages(['amount' => __('Nothing is due.')]))
+            : app(TakePayment::class)->pay($order, $this->payMethod, $tendered, $this->payMethod === 'cash' ? $tendered : null, by: $operator);
         $due = $order->total_minor - app(TakePayment::class)->paid($order);
         $change = $this->payMethod === 'cash' ? max(0, $tendered - $payment->amount_minor) : 0;
 

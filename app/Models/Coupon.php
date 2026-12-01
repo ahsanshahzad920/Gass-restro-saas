@@ -36,7 +36,10 @@ class Coupon extends Model
     use BelongsToTenant, SoftDeletes;
 
     protected $fillable = [
+        'kind',
         'code',
+        'name',
+        'rules',
         'type',
         'percent',
         'amount_minor',
@@ -57,6 +60,7 @@ class Coupon extends Model
             'type' => CouponType::class,
             'percent' => 'decimal:2',
             'order_types' => 'array',
+            'rules' => 'array',
             'starts_at' => 'datetime',
             'ends_at' => 'datetime',
             'is_active' => 'boolean',
@@ -67,5 +71,11 @@ class Coupon extends Model
     public function redemptions(): HasMany
     {
         return $this->hasMany(CouponRedemption::class);
+    }
+
+    /** @return HasMany<VoucherCode, $this> */
+    public function codes(): HasMany
+    {
+        return $this->hasMany(VoucherCode::class);
     }
 }

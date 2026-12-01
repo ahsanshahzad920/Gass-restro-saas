@@ -9,13 +9,18 @@ use App\Enums\DiningTableStatus;
 use App\Enums\OrderChannel;
 use App\Enums\OrderType;
 use App\Models\Branch;
+use App\Models\Customer;
 use App\Models\DiningTable;
 use App\Models\Membership;
 use App\Models\Menu;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\Order;
+use App\Models\Tenant;
 use App\Models\User;
+use App\Support\Growth\GiftCards;
+use App\Support\Growth\Pricing;
+use App\Support\Modules\TenantModules;
 use App\Support\Notifications\NotificationHub;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
@@ -145,7 +150,35 @@ class OnlineOrderPage extends Component
      */
     public function discounts(): array
     {
-        return [];
+        if (! $this->growthOn() || $this->cart === []) {
+            return [];
+        }
+
+        // A gift card code pays for the order after it is placed; any other code is a voucher.
+        $code = trim($this->code);
+        $voucher = $code !== '' && ! app(Pricing::class)->isGiftCard($code) ? $code : null;
+
+        return app(Pricing::class)->discounts($this->branch(), $this->diningTable() ? OrderType::DineIn : OrderType::Pickup, $this->basket(), $this->customer(), $voucher);
+    }
+
+    private function growthOn(): bool
+    {
+        $tenant = tenant();
+
+        return $tenant instanceof Tenant && app(TenantModules::class)->enabled($tenant, 'growth');
+    }
+
+    /** @return list<array{menu_item_id: int, quantity: int, unit: int}> */
+    private function basket(): array
+    {
+        return array_map(fn ($l) => ['menu_item_id' => $l['item'], 'quantity' => $l['quantity'], 'unit' => $l['unit']], $this->cart);
+    }
+
+    public function customer(): ?Customer
+    {
+        $customer = auth('customer')->user();
+
+        return $customer instanceof Customer ? $customer : null;
     }
 
     public function place(): void
@@ -163,11 +196,15 @@ class OnlineOrderPage extends Component
             array_map(fn ($l) => ['menu_item_id' => $l['item'], 'variation_id' => $l['variation'], 'quantity' => $l['quantity'], 'addons' => $l['addons']], $this->cart),
             [
                 'table_id' => $table?->id, 'customer_name' => $this->name ?: null, 'customer_phone' => $this->phone ?: null, 'notes' => $this->notes ?: null,
-                'discounts' => $this->discounts(), 'idempotency_key' => 'web-'.Str::uuid()->toString(),
+                'discounts' => $this->discounts(), 'idempotency_key' => 'web-'.Str::uuid()->toString(), 'customer_id' => $this->customer()?->id,
             ]);
 
         if ($table !== null) {
             $table->forceFill(['status' => DiningTableStatus::Occupied])->save();
+        }
+
+        if ($this->growthOn() && trim($this->code) !== '' && app(Pricing::class)->isGiftCard($this->code)) {
+            app(GiftCards::class)->pay($this->code, $order);
         }
 
         $this->notifyStaff($order);

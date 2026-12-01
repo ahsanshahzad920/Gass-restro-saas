@@ -110,8 +110,34 @@
                         @error('tableId')<p class="text-danger-ink" role="alert">{{ $message }}</p>@enderror
                     @endif
                     <label class="grid gap-1"><span class="font-medium">{{ __('Customer name') }}</span><input type="text" wire:model="customerName" class="input" maxlength="80"></label>
-                    @if (class_exists(\App\Models\LoyaltyProgram::class))
-                        <label class="grid gap-1"><span class="font-medium">{{ __('Voucher or discount code') }}</span><input type="text" wire:model="code" class="input" maxlength="40"></label>
+                    @if (\App\Filament\Restaurant\RestaurantResource::moduleOn('growth'))
+                        <div class="grid gap-2">
+                            @if ($picked = $this->customer())
+                                <p class="flex items-center justify-between gap-2"><span>{{ $picked->name }} · {{ trans_choice(':count point|:count points', (int) $picked->points_balance, ['count' => (int) $picked->points_balance]) }}</span>
+                                    <button type="button" class="btn btn-secondary" wire:click="$set('customerId', null)">{{ __('Change') }}</button></p>
+                                @if ($this->rewards() !== [])
+                                    <label class="grid gap-1"><span class="font-medium">{{ __('Use a reward') }}</span>
+                                        <select wire:model.live="rewardId" class="input"><option value="">{{ __('None') }}</option>@foreach ($this->rewards() as $id => $label)<option value="{{ $id }}">{{ $label }}</option>@endforeach</select>
+                                    </label>
+                                @endif
+                            @else
+                                <label class="grid gap-1"><span class="font-medium">{{ __('Customer (name or phone)') }}</span><input type="search" wire:model.live.debounce.300ms="customerSearch" class="input" maxlength="120"></label>
+                                @foreach ($this->customerMatches() as $match)
+                                    <button type="button" class="btn btn-secondary justify-start" wire:click="pickCustomer({{ $match->id }})">{{ $match->name }} @if ($match->phone)· {{ $match->phone }}@endif</button>
+                                @endforeach
+                                @if (mb_strlen(trim($customerSearch)) >= 2)
+                                    <div class="flex gap-2"><input type="tel" wire:model="newPhone" class="input" placeholder="{{ __('Phone') }}" aria-label="{{ __('Phone for the new customer') }}"><button type="button" class="btn btn-secondary" wire:click="addCustomer">{{ __('Add customer') }}</button></div>
+                                @endif
+                            @endif
+                            @if ($this->manualDiscounts() !== [])
+                                <label class="grid gap-1"><span class="font-medium">{{ __('Discount') }}</span>
+                                    <select wire:model.live="manualDiscountId" class="input"><option value="">{{ __('None') }}</option>@foreach ($this->manualDiscounts() as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select>
+                                </label>
+                            @endif
+                            <label class="grid gap-1"><span class="font-medium">{{ __('Voucher code') }}</span><input type="text" wire:model.live.debounce.500ms="code" class="input" maxlength="40"></label>
+                            @error('code')<p role="alert">{{ $message }}</p>@enderror
+                            @error('rewardId')<p role="alert">{{ $message }}</p>@enderror
+                        </div>
                     @endif
 
                     <ul class="grid gap-2">
@@ -129,6 +155,7 @@
                             <li class="text-ink-soft">{{ __('Tap dishes to add them.') }}</li>
                         @endforelse
                     </ul>
+                    @if ($cart !== [] && ($off = $this->preview()) > 0)<p class="flex justify-between"><span>{{ __('Discounts') }}</span><span class="tabular-nums">−{{ $money($off) }}</span></p>@endif
                     <p class="flex justify-between text-lg font-bold"><span>{{ __('Estimate') }}</span><span class="tabular-nums">{{ $money($this->cartTotal()) }}</span></p>
                     @error('lines')<p class="text-danger-ink" role="alert">{{ $message }}</p>@enderror
                     <button type="button" class="btn btn-primary" wire:click="send" @disabled($cart === [])>{{ __('Send to kitchen') }}</button>
@@ -144,10 +171,11 @@
                     @if ($order = $this->order())
                         <p>{{ __('Total') }}: <strong class="tabular-nums">{{ $money($order->total_minor) }}</strong></p>
                         <div class="flex gap-2" role="radiogroup" aria-label="{{ __('Method') }}">
-                            @foreach (['card' => __('Card'), 'cash' => __('Cash')] as $value => $label)
+                            @foreach (array_filter(['card' => __('Card'), 'cash' => __('Cash'), 'gift_card' => \App\Filament\Restaurant\RestaurantResource::moduleOn('growth') ? __('Gift card') : null]) as $value => $label)
                                 <label @class(['btn', 'btn-primary' => $payMethod === $value, 'btn-secondary' => $payMethod !== $value])><input type="radio" class="sr-only" wire:model.live="payMethod" value="{{ $value }}">{{ $label }}</label>
                             @endforeach
                         </div>
+                        @if ($payMethod === 'gift_card')<label class="grid gap-1"><span class="font-medium">{{ __('Gift card code') }}</span><input type="text" wire:model="giftCode" class="input" maxlength="24"></label>@error('code')<p role="alert">{{ $message }}</p>@enderror @endif
                         <label class="grid gap-1"><span class="font-medium">{{ $payMethod === 'cash' ? __('Cash given') : __('Amount') }}</span><input type="number" step="0.01" min="0" wire:model="payAmount" class="input"></label>
                         <p class="text-ink-soft">{{ __('Enter less than the total to split the bill.') }}</p>
                         @error('amount')<p class="text-danger-ink" role="alert">{{ $message }}</p>@enderror

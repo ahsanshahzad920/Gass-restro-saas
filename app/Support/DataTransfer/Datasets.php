@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Support\DataTransfer;
 
 use App\Models\Branch;
+use App\Models\Customer;
+use App\Models\GiftCard;
 use App\Models\Ingredient;
 use App\Models\Membership;
 use App\Models\MenuItem;
@@ -82,6 +84,22 @@ final class Datasets
                 'Cost per unit' => fn (Ingredient $i) => $i->cost_minor / 100,
                 'Reorder level' => fn (Ingredient $i) => (float) $i->reorder_level,
                 'Stock' => fn (Ingredient $i) => $i->levels->map(fn ($l) => $l->branch?->name.': '.(float) $l->quantity)->implode('; '),
+            ]),
+            self::make('customers', 'Customers', 'customers', fn () => Customer::query()->orderBy('name'), [
+                'Name' => fn (Customer $c) => $c->name,
+                'Email' => fn (Customer $c) => $c->email,
+                'Phone' => fn (Customer $c) => $c->phone,
+                'Orders' => fn (Customer $c) => $c->orders_count,
+                'Spent' => fn (Customer $c) => $c->total_spent_minor / 100,
+                'Points' => fn (Customer $c) => (int) $c->getAttribute('points_balance'),
+                'Accepts offers' => fn (Customer $c) => $c->accepts_marketing ? 'yes' : 'no',
+            ]),
+            self::make('giftcards', 'Gift cards', 'giftcards', fn () => GiftCard::query()->latest(), [
+                'Code' => fn (GiftCard $g) => $g->code,
+                'Issued' => fn (GiftCard $g) => $g->initial_minor / 100,
+                'Balance' => fn (GiftCard $g) => $g->balance_minor / 100,
+                'Status' => fn (GiftCard $g) => $g->status,
+                'Expires' => fn (GiftCard $g) => $g->expires_on?->toDateString(),
             ]),
         ];
 
