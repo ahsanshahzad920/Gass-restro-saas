@@ -30,3 +30,5 @@ Small choices made while building, so nobody has to guess later. Newest last.
 - An open order loaded from Tables or Orders is shown read-only with Pay and Cancel; adding dishes to an order already sent is left for later.
 - Split payment is by amount (pay part, then the rest with any method). Split by item, Assign waiter and the customer-facing second screen are not built yet, so their buttons are hidden.
 - Receipts print from the browser (Tax invoice, ABN, GST included) after full payment; ESC/POS printers come with the printing work.
+- Dashboard widgets are drawn on the server with the existing chart components (bars, split, lists, KPI tiles); drag and drop uses plain HTML5 drag events, so no new JavaScript library. "Sales performance" shows this period against the previous one as bars; the order count is in the Total orders tile.
+- Dashboard layouts are saved per person per restaurant per dashboard; widgets added later appear hidden at the end of the list.

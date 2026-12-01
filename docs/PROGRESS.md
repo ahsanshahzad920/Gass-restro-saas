@@ -12,3 +12,14 @@ Next session: read this file and DECISIONS.md, then continue from the first unti
 - [x] W8 Customers & Growth (tag `w8`): customers (notes, history, points, tier), manual discounts (till only, needs permission), vouchers with single codes and bulk-generated codes, promotions by day/time/category/product, loyalty program (rate, expiry, tiers with multipliers, rewards amount/percent/free dish), points ledger with manual adjust and daily expiry (loyalty:expire), gift cards (sell, batches, balance changes, void, liability shown), all applied by one Pricing service at the POS (customer lookup and quick add, discount, voucher, reward, gift card payment) and online (voucher or gift card code, signed-in customer earns points). Exports: customers, gift cards. Demo: 4 customers with points, program Baobab Circle, WELCOME10, an afternoon drinks promotion, two staff discounts, 7 gift cards.
 - [x] W9 Delivery, Reports, Hub (tag `w9`): Uber Eats behind AggregatorDriver (live driver with OAuth, menu sync, status push; fake driver for local work with a test-order button), signed idempotent webhook /webhooks/delivery/{integration} creating Delivery orders that reach the KDS, status changes pushed back; Delivery apps screen with encrypted credentials. Reports (sales, products, categories, payments, tax/GST, staff, inventory) by branch and business days with charts and CSV export. Hub: today per branch (sales vs last week, orders, average ticket, tables in use, low stock, best sellers, 7-day chart); the panel opens on it.
 - [x] W10 Administration (tag `w10`): media library (every photo with preview, what it is used for, size, upload to the library, delete, storage against the plan limit with the W1 quota on every upload), owner-only Backups screen (restaurant data zip in the background, signed 24-hour links for the owner only), nightly platform database backups with spatie/laravel-backup (backup:clean 01:00, backup:run --only-db 01:30). Sidebar order: Hub · POS · KDS · Operations · Menu & Catalog · Inventory · Customers & Growth · Reports · Administration · Settings.
+
+## Feature parity pass
+
+- [x] P1 Hub (tag `p1`): reusable dashboard framework (Widget, DashboardFilters with business-day presets and previous period, DashboardPage with per-person layouts, drag to reorder, customize drawer with search, show/hide and reset), Hub with 20 widgets (8 shown by default). Demo: 30 days of orders at both branches.
+- [ ] P2 Inventory overview
+- [ ] P3 Gift card analytics
+- [ ] P4 Online menus
+- [ ] P5 Loyalty, completed
+- [ ] P6 Reports, expanded
+- [ ] P7 Integrations and printing
+- [ ] P8 Database restore and POS leftovers

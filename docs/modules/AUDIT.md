@@ -68,7 +68,7 @@ Every model in `app/Models` has exactly one owner. `platform` is the central app
 | platform | Tenant, Domain, Plan, PlanPrice, Subscription, SubscriptionPayment, Invoice, InvoiceItem, PlatformGateway, UsageCounter, WebhookEvent, Currency, Language, TranslationOverride, Setting, Template, Post, PostCategory, Tag, Page, Faq, LandingSection, Testimonial, NewsletterSubscriber, ContactMessage, EmailTemplate, Ticket, TicketMessage, PersonalAccessToken, AuthLog |
 | branches | Branch, OpeningHour, SpecialHour |
 | staff | User, Membership, StaffInvitation |
-| core | TenantModule, TenantSetting, Reason, DataExport, DataImport, NotificationChannel, NotificationPreference |
+| core | DashboardLayout, TenantModule, TenantSetting, Reason, DataExport, DataImport, NotificationChannel, NotificationPreference |
 | logs | Activity |
 | media | Media |
 | taxes | Tax |

@@ -64,6 +64,7 @@ class DemoSeeder extends Seeder
             Demo\InventoryDemo::run();
             Demo\ReservationsDemo::run();
             Demo\GrowthDemo::run();
+            Demo\HistoryDemo::run();
             if (! Integration::query()->exists()) {
                 Integration::query()->create(['provider' => 'uber_eats', 'driver' => 'fake', 'is_enabled' => true, 'branch_id' => Branch::query()->where('is_default', true)->value('id'), 'config' => ['store_id' => 'demo-store']]);
             }
