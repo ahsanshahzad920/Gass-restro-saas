@@ -39,6 +39,11 @@ class DemoSeeder extends Seeder
 
     public function run(): void
     {
+        // Demo passwords and the demo print-agent token must never exist on a live platform.
+        if (app()->environment('production')) {
+            throw new \RuntimeException('DemoSeeder does not run in production.');
+        }
+
         $this->call(DatabaseSeeder::class);
 
         $baobab = $this->restaurant('baobab-table', 'Baobab Table', 'owner@example.com', 'Amara Okafor', 'AUD', 'Australia/Melbourne', 'AU');

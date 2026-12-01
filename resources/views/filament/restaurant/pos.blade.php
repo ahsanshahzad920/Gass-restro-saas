@@ -172,11 +172,11 @@
                     @if ($cart !== [])<button type="button" class="btn min-h-12 border border-primary bg-primary-soft text-on-primary-soft" wire:click="send">{{ __('Send new items to the kitchen') }}</button>@endif
                     <div class="rounded-xl bg-sunken p-3">
                         <p class="flex justify-between"><span>{{ __('Paid') }}</span><span class="tabular-nums">{{ $money($loaded->total_minor - $this->due($loaded)) }}</span></p>
-                        <p class="flex justify-between text-2xl font-extrabold text-primary-ink"><span>{{ __('Due') }}</span><span class="tabular-nums">{{ $money($this->due($loaded)) }}</span></p>
+                        <p class="flex justify-between text-2xl font-extrabold text-primary-ink"><span>{{ $loaded->total_minor - $this->due($loaded) > 0 && $this->due($loaded) > 0 ? __('Balance due') : __('Due') }}</span><span class="tabular-nums">{{ $money($this->due($loaded)) }}</span></p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
                         @can('orders.cancel')<button type="button" class="btn btn-danger btn-small min-h-11" x-on:click="modal = 'cancel'">{{ __('Cancel order') }}</button>@endcan
-                        <button type="button" class="btn btn-primary ms-auto min-h-14 flex-1 text-lg" wire:click="startPayment" @disabled($this->due($loaded) === 0)>{{ __('Pay') }} · {{ $money($this->due($loaded)) }}</button>
+                        <button type="button" class="btn btn-primary ms-auto min-h-14 flex-1 text-lg" wire:click="startPayment" @disabled($this->due($loaded) === 0)>{{ $loaded->total_minor - $this->due($loaded) > 0 && $this->due($loaded) > 0 ? __('Pay balance due') : __('Pay') }} · {{ $money($this->due($loaded)) }}</button>
                     </div>
                 @else
                     <div class="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="{{ __('Order type') }}">
@@ -308,7 +308,7 @@
                     @forelse ($this->openOrders() as $open)
                         <button type="button" wire:click="selectOrder({{ $open->id }})" @class(['flex items-center justify-between gap-2 rounded-2xl border bg-card p-3 text-start', 'border-primary ring-2 ring-primary' => $orderId === $open->id, 'border-line' => $orderId !== $open->id])>
                             <span><span class="font-bold">#{{ str_pad((string) $open->daily_number, 2, '0', STR_PAD_LEFT) }}</span> · {{ $open->table_name ? __('Table :name', ['name' => $open->table_name]) : __(ucfirst(str_replace('_', ' ', $open->type->value))) }}
-                                <span class="block text-sm text-ink-soft">{{ $open->placed_at?->format('H:i') }} · {{ __(ucfirst(str_replace('_', ' ', $open->status->value))) }}</span></span>
+                                <span class="block text-sm text-ink-soft">{{ $open->placed_at?->format('H:i') }} · {{ __(ucfirst(str_replace('_', ' ', $open->status->value))) }}@if ($open->payments()->exists()) · <strong class="text-danger">{{ __('Balance due') }}</strong>@endif</span></span>
                             <span class="font-semibold tabular-nums">{{ $money($open->total_minor) }}</span>
                         </button>
                     @empty
@@ -497,8 +497,11 @@
                 @if ($payOrder->items->count() > 1)
                     <details class="rounded-xl border border-line p-2"><summary class="cursor-pointer font-medium">{{ __('Split by item') }}</summary>
                         <div class="mt-2 grid max-h-40 gap-1 overflow-y-auto">
+                            @php($paidLines = $this->paidLines())
                             @foreach ($payOrder->items as $item)
-                                <label class="flex min-h-11 items-center justify-between gap-2 rounded-lg px-2 hover:bg-sunken"><span class="flex items-center gap-2"><input type="checkbox" wire:model.live="splitItems" value="{{ $item->id }}">{{ $item->quantity }} × {{ $item->name }}</span><span class="tabular-nums">{{ $money($item->total_minor) }}</span></label>
+                                @php($isPaid = ($paidLines[$item->id] ?? 0) >= $item->quantity)
+                                <label @class(['flex min-h-11 items-center justify-between gap-2 rounded-lg px-2', 'hover:bg-sunken' => ! $isPaid, 'opacity-60' => $isPaid])><span class="flex items-center gap-2"><input type="checkbox" wire:model.live="splitItems" value="{{ $item->id }}" @disabled($isPaid)>{{ $item->quantity }} × {{ $item->name }}</span>
+                                    <span class="tabular-nums">@if ($isPaid)<span class="pill">{{ __('Paid') }}</span>@else{{ $money($item->total_minor) }}@endif</span></label>
                             @endforeach
                         </div></details>
                 @endif

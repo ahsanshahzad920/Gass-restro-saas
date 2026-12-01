@@ -1,6 +1,8 @@
 @php($s = $this->screen())
 @php($money = fn ($m) => \App\Filament\Restaurant\Concerns\Money::format((int) $m))
-<div wire:poll.1s class="flex h-dvh flex-col bg-paper p-8 text-ink">
+<div class="flex h-dvh flex-col bg-paper p-8 text-ink"
+    x-data="{ timer: null, start() { this.stop(); this.timer = setInterval(() => $wire.$refresh(), 2000) }, stop() { clearInterval(this.timer) } }"
+    x-init="start()" x-on:visibilitychange.document="document.hidden ? stop() : ($wire.$refresh(), start())">
     <header class="flex items-center justify-between">
         <div class="flex items-center gap-3"><x-brand.mark class="size-10" /><span class="text-2xl font-extrabold">{{ tenant()->name }}</span></div>
         @if ($s['order'] ?? null)<span class="text-xl text-ink-soft">{{ __('Order #:n', ['n' => $s['order']['number']]) }}</span>@endif

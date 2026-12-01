@@ -49,3 +49,12 @@ Small choices made while building, so nobody has to guess later. Newest last.
 - Fewer decimal places only change what is shown (rounded half up); amounts stay in integer minor units, so totals and tax never change.
 - Exports, reports and loyalty maths convert minor units with the currency's own exponent instead of dividing by 100.
 - Tax names stay free text on each tax (GST, Sales tax) and do not follow the currency. A new restaurant starts in USD, or in its country's currency once a country is set and before any order.
+
+## Post-P8 fixes (2026-12-01)
+- Split by item: each payment stores the lines it covers in `meta.items` (order item id => qty). A line can't be paid twice; the amount for chosen lines is their share of the line total (discounts and inclusive tax already in it). A refunded payment stops counting in both `paid()` and `paidItems()`, so its lines are due again (one rule for money and lines).
+- Balance due: an order with a payment can't be Completed while paid < total − refunded. The POS shows "Balance due" on the order card, the open-orders list and the Pay button. The payments report and daily finance already count every paid payment by order business date, which a test now covers.
+- FCM: the owner uploads the service-account JSON (stored in the encrypted channel config, never sent back to the page). The driver signs an RS256 JWT, gets an OAuth token and caches it until 5 minutes before expiry. The pasted access token is gone.
+- Print agent: /print-agent is a dependency-free Node 18+ CLI. It polls with the bearer token, sends ESC/POS over raw TCP (port 9100), makes 3 tries with backoff per job, then reports done or failed. It backs off on server errors and exits when the token is rejected. Network printers only.
+- DemoSeeder throws in production. Demo passwords and the demo agent token come only from DemoSeeder.
+- Customer display: Alpine 2s interval that stops when the tab is hidden and refreshes right away when it is visible again (replaces wire:poll.1s).
+- `backups:verify {file}`: imports into a temporary `<db>_test_verify_xxxxxx` database (inside the app user's grant), compares tables and row counts with the live database, and always drops it. `DB_DUMP_PATH` sets the mysql/mysqldump folder. VerifyBackup is allow-listed for raw queries (platform-only, reads no tenant data into the app).

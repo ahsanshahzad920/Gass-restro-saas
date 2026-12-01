@@ -29,6 +29,11 @@ final class ChangeOrderStatus
                 return $order;
             }
 
+            $paid = app(TakePayment::class)->paid($order);
+            if ($next === OrderStatus::Completed && $paid > 0 && $paid < $order->total_minor - $order->refunded_minor) {
+                throw ValidationException::withMessages(['status' => __('This order has a balance due. Take the payment before closing it.')]);
+            }
+
             if (! $from->canBecome($next, $order->type)) {
                 throw ValidationException::withMessages(['status' => __('An order that is :from cannot become :to.', ['from' => __($from->value), 'to' => __($next->value)])]);
             }

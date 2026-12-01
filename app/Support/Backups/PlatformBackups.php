@@ -65,13 +65,23 @@ final class PlatformBackups
 
         $this->make('safety') ?? throw new RuntimeException('The safety backup could not be made, so nothing was restored.');
 
+        $this->import(Storage::disk($backup->disk)->path($backup->path), (string) config('database.connections.'.config('database.default').'.database'));
+
+        $backup->forceFill(['restored_at' => now(), 'restored_by_id' => $by->id])->save();
+        activity('platform')->causedBy($by)->performedOn($backup)->event('database.restored')->withProperties(['path' => $backup->path])->log('Database restored');
+    }
+
+    /** Loads the SQL dump inside a backup zip into the given database on the default connection. */
+    public function import(string $zipPath, string $database): void
+    {
         $zip = new ZipArchive;
-        $zip->open(Storage::disk($backup->disk)->path($backup->path));
+        if ($zip->open($zipPath) !== true) {
+            throw new RuntimeException('The backup file could not be opened.');
+        }
         $sql = null;
         for ($i = 0; $i < $zip->numFiles; $i++) {
             if (str_ends_with((string) $zip->getNameIndex($i), '.sql')) {
-                $sql = tempnam(sys_get_temp_dir(), 'restore');
-                file_put_contents((string) $sql, $zip->getFromIndex($i));
+                $sql = (string) $zip->getFromIndex($i);
                 break;
             }
         }
@@ -83,15 +93,11 @@ final class PlatformBackups
 
         $db = config('database.connections.'.config('database.default'));
         $binary = rtrim((string) ($db['dump']['dump_binary_path'] ?? ''), '/\\');
-        $result = Process::timeout(3600)->env(['MYSQL_PWD' => (string) ($db['password'] ?? '')])->input((string) file_get_contents($sql))
-            ->run([($binary !== '' ? $binary.DIRECTORY_SEPARATOR : '').'mysql', '--host='.$db['host'], '--port='.$db['port'], '--user='.$db['username'], (string) $db['database']]);
-        @unlink($sql);
+        $result = Process::timeout(3600)->env(['MYSQL_PWD' => (string) ($db['password'] ?? '')])->input($sql)
+            ->run([($binary !== '' ? $binary.DIRECTORY_SEPARATOR : '').'mysql', '--host='.$db['host'], '--port='.$db['port'], '--user='.$db['username'], $database]);
 
         if ($result->failed()) {
-            throw new RuntimeException('The restore failed: '.mb_substr($result->errorOutput(), 0, 200));
+            throw new RuntimeException('The import failed: '.mb_substr($result->errorOutput(), 0, 200));
         }
-
-        $backup->forceFill(['restored_at' => now(), 'restored_by_id' => $by->id])->save();
-        activity('platform')->causedBy($by)->performedOn($backup)->event('database.restored')->withProperties(['path' => $backup->path])->log('Database restored');
     }
 }

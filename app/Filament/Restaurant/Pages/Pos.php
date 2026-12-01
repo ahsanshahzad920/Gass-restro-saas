@@ -679,8 +679,31 @@ class Pos extends Page
     {
         $order = $this->order();
         if ($order !== null && $this->splitItems !== []) {
-            $this->payAmount = $this->major(min($this->due($order), (int) $order->items->whereIn('id', array_map(intval(...), $this->splitItems))->sum('total_minor')));
+            $this->payAmount = $this->major(min($this->due($order), app(TakePayment::class)->itemsAmount($order, $this->splitSelection($order))));
         }
+    }
+
+    /** @return array<int, int> Ticked unpaid lines with their remaining quantity. */
+    private function splitSelection(Order $order): array
+    {
+        $paid = app(TakePayment::class)->paidItems($order);
+        $chosen = [];
+        foreach ($order->items->whereIn('id', array_map(intval(...), $this->splitItems)) as $item) {
+            $left = $item->quantity - ($paid[$item->id] ?? 0);
+            if ($left > 0) {
+                $chosen[$item->id] = $left;
+            }
+        }
+
+        return $chosen;
+    }
+
+    /** @return array<int, int> */
+    public function paidLines(): array
+    {
+        $order = $this->order();
+
+        return $order === null ? [] : app(TakePayment::class)->paidItems($order);
     }
 
     /** What the customer-facing screen shows, refreshed on every change. */
@@ -803,7 +826,8 @@ class Pos extends Page
 
         $payment = $this->payMethod === 'gift_card'
             ? (app(GiftCards::class)->pay($this->giftCode, $order, $tendered, $operator) ?? throw ValidationException::withMessages(['payAmount' => __('Nothing is due.')]))
-            : app(TakePayment::class)->pay($order, $this->payMethod, $tendered, $this->payMethod === 'cash' ? $tendered : null, by: $operator);
+            : app(TakePayment::class)->pay($order, $this->payMethod, $tendered, $this->payMethod === 'cash' ? $tendered : null, by: $operator, items: $this->splitItems !== [] ? $this->splitSelection($order) : null);
+        $this->splitItems = [];
 
         $due = $this->due($order);
         $change = $this->payMethod === 'cash' ? max(0, $tendered - $payment->amount_minor) : 0;

@@ -64,6 +64,8 @@ return [
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
+            // Folder holding mysqldump/mysql (backups and restores). Empty = on PATH.
+            'dump' => ['dump_binary_path' => env('DB_DUMP_PATH', '')],
         ],
 
         'mariadb' => [
@@ -84,6 +86,8 @@ return [
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
+            // Folder holding mysqldump/mysql (backups and restores). Empty = on PATH.
+            'dump' => ['dump_binary_path' => env('DB_DUMP_PATH', '')],
         ],
 
         'pgsql' => [

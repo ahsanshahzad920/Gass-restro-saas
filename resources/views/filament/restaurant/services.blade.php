@@ -15,8 +15,13 @@
                         <select wire:model.live="channels.{{ $channel }}.driver" class="input">@foreach ($this->driverOptions($channel) as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach</select></label>
                     @foreach ($this->fields($channel) as $name => $field)
                         <label class="grid gap-1"><span class="font-medium">{{ $field['label'] }}@if ($field['required'] ?? false) <span aria-hidden="true">*</span>@endif</span>
+                            @if ($field['file'] ?? false)
+                            <input type="file" accept="application/json,.json" wire:model="uploads.{{ $channel }}.{{ $name }}" class="input">
+                            @if ($this->hasSecret($channel, $name))<span class="text-sm text-ink-soft">{{ __('Saved. Upload a new file to replace it.') }}</span>@endif
+                            @else
                             <input type="{{ ($field['secret'] ?? false) ? 'password' : 'text' }}" autocomplete="off" wire:model="channels.{{ $channel }}.config.{{ $name }}" class="input"
-                                @if (($field['secret'] ?? false) && $this->hasSecret($channel, $name)) placeholder="{{ __('Saved. Leave empty to keep it.') }}" @endif></label>
+                                @if (($field['secret'] ?? false) && $this->hasSecret($channel, $name)) placeholder="{{ __('Saved. Leave empty to keep it.') }}" @endif>
+                            @endif</label>
                     @endforeach
                     <label class="grid gap-1"><span class="font-medium">{{ $channel === 'mail' ? __('Send the test to (email)') : ($channel === 'push' ? __('Send the test to (device token)') : __('Send the test to (phone)')) }}</span>
                         <input type="text" wire:model="testTo.{{ $channel }}" class="input"></label>

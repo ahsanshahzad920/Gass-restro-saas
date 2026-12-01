@@ -24,13 +24,16 @@ final class TakePayment
 {
     public const array METHODS = ['cash', 'card', 'gift_card', 'online'];
 
-    public function pay(Order $order, string $method, int $amount, ?int $tendered = null, ?string $reference = null, ?User $by = null): OrderPayment
+    /**
+     * @param  array<int, int>|null  $items  Split by item: order item id => quantity this payment covers.
+     */
+    public function pay(Order $order, string $method, int $amount, ?int $tendered = null, ?string $reference = null, ?User $by = null, ?array $items = null): OrderPayment
     {
         if (! in_array($method, self::METHODS, true) || $amount <= 0) {
             throw ValidationException::withMessages(['amount' => __('Enter an amount and a payment method.')]);
         }
 
-        return DB::transaction(function () use ($order, $method, $amount, $reference, $by): OrderPayment {
+        return DB::transaction(function () use ($order, $method, $amount, $reference, $by, $items): OrderPayment {
             $order = Order::query()->lockForUpdate()->findOrFail($order->id);
 
             if ($reference !== null && ($existing = OrderPayment::query()->where('order_id', $order->id)->where('gateway_reference', $reference)->first()) !== null) {
@@ -47,7 +50,16 @@ final class TakePayment
                 throw ValidationException::withMessages(['amount' => __('Only cash can be more than the amount due.')]);
             }
 
-            $applied = min($amount, $due);
+            if ($items !== null && $items !== []) {
+                $itemsAmount = $this->itemsAmount($order, $items);
+                if ($method !== 'cash' && $amount !== min($itemsAmount, $due)) {
+                    throw ValidationException::withMessages(['amount' => __('The amount must match the items chosen.')]);
+                }
+                $amount = $method === 'cash' ? max($amount, $itemsAmount) : $amount;
+                $applied = min($itemsAmount, $due);
+            } else {
+                $applied = min($amount, $due);
+            }
             $payment = new OrderPayment;
             $payment->forceFill([
                 'order_id' => $order->id,
@@ -58,7 +70,7 @@ final class TakePayment
                 'currency_code' => $order->currency_code,
                 'amount_minor' => $applied,
                 'tendered_minor' => $method === 'cash' ? max($amount, $applied) : null,
-                'meta' => ['by' => $by?->id],
+                'meta' => array_filter(['by' => $by?->id, 'items' => $items ?: null]),
                 'paid_at' => now(),
             ])->save();
 
@@ -94,6 +106,48 @@ final class TakePayment
 
             return $refund;
         });
+    }
+
+    /**
+     * Lines already covered by split-by-item payments: order item id => quantity.
+     * Same rule as paid(): a refunded payment no longer counts, so its lines (and their amount) are due again.
+     *
+     * @return array<int, int>
+     */
+    public function paidItems(Order $order): array
+    {
+        $paid = [];
+        foreach (OrderPayment::query()->where('order_id', $order->id)->where('status', PaymentStatus::Paid)->get() as $payment) {
+            foreach ((array) ($payment->meta['items'] ?? []) as $id => $qty) {
+                $paid[(int) $id] = ($paid[(int) $id] ?? 0) + (int) $qty;
+            }
+        }
+
+        return $paid;
+    }
+
+    /**
+     * What the chosen lines cost (their share of the line total, which already has discounts and tax).
+     * Refuses lines of another order and lines already paid.
+     *
+     * @param  array<int, int>  $items
+     */
+    public function itemsAmount(Order $order, array $items): int
+    {
+        $lines = $order->items()->get()->keyBy('id');
+        $paid = $this->paidItems($order);
+        $amount = 0;
+
+        foreach ($items as $id => $qty) {
+            $line = $lines->get((int) $id);
+            $qty = (int) $qty;
+            if ($line === null || $qty < 1 || $qty > $line->quantity - ($paid[(int) $id] ?? 0)) {
+                throw ValidationException::withMessages(['amount' => __('Some of these items are already paid.')]);
+            }
+            $amount += intdiv($line->total_minor * $qty, $line->quantity);
+        }
+
+        return $amount;
     }
 
     public function paid(Order $order): int

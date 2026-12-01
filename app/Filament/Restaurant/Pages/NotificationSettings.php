@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace App\Filament\Restaurant\Pages;
 
 use App\Models\NotificationChannel;
+use App\Support\Notifications\Drivers\FcmPush;
 use App\Support\Notifications\NotificationHub;
 use BackedEnum;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Livewire\WithFileUploads;
 use Throwable;
 use UnitEnum;
 
@@ -19,6 +22,8 @@ use UnitEnum;
  */
 class NotificationSettings extends Page
 {
+    use WithFileUploads;
+
     protected static string|BackedEnum|null $navigationIcon = 'lucide-plug-zap';
 
     protected static string|UnitEnum|null $navigationGroup = 'Settings';
@@ -34,6 +39,9 @@ class NotificationSettings extends Page
 
     /** @var array<string, string> */
     public array $testTo = [];
+
+    /** @var array<string, array<string, TemporaryUploadedFile|null>> Credential files (e.g. a Firebase service account). */
+    public array $uploads = [];
 
     public static function getNavigationLabel(): string
     {
@@ -87,7 +95,7 @@ class NotificationSettings extends Page
         return array_map(fn ($d) => $d->label(), NotificationHub::catalogue()[$channel] ?? []);
     }
 
-    /** @return array<string, array{label: string, secret?: bool, required?: bool}> */
+    /** @return array<string, array{label: string, secret?: bool, required?: bool, file?: bool}> */
     public function fields(string $channel): array
     {
         return (NotificationHub::catalogue()[$channel][$this->channels[$channel]['driver']] ?? null)?->fields() ?? [];
@@ -107,6 +115,18 @@ class NotificationSettings extends Page
 
         foreach ($this->fields($channel) as $name => $field) {
             $value = $state['config'][$name] ?? null;
+            if (($field['file'] ?? false) && ($upload = $this->uploads[$channel][$name] ?? null) instanceof TemporaryUploadedFile) {
+                $value = (string) file_get_contents($upload->getRealPath());
+                try {
+                    FcmPush::account($value);
+                } catch (Throwable) {
+                    Notification::make()->danger()->title(__('That file is not a Firebase service-account JSON.'))->send();
+
+                    return;
+                }
+                $upload->delete();
+                $this->uploads[$channel][$name] = null;
+            }
             $config[$name] = ($field['secret'] ?? false) && blank($value) && $existing?->driver === $state['driver'] ? ($existing->config[$name] ?? null) : $value;
         }
 

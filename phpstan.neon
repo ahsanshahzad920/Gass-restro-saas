@@ -19,6 +19,7 @@ parameters:
     tenancyRawQueryAllowList:
         - App\Support\Database\TenantBuilder
         - App\Jobs\ExportRestaurantData
+        - App\Console\Commands\VerifyBackup
 
 services:
     -

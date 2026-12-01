@@ -17,7 +17,7 @@ interface Driver
     /** The channel this driver serves: mail, sms, whatsapp or push. */
     public function channel(): string;
 
-    /** @return array<string, array{label: string, secret?: bool, required?: bool}> */
+    /** @return array<string, array{label: string, secret?: bool, required?: bool, file?: bool}> */
     public function fields(): array;
 
     /** @param array<string, string|null> $config */
