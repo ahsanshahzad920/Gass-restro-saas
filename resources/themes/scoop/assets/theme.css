@@ -1,0 +1,130 @@
+/* Scoop: rich and sweet. Dark chocolate hero and footer with cream text, soft cream/pastel sections,
+   caramel accent with a pastel pink second colour, elegant serif headings, soft round buttons.
+   The chocolate is the brand's ink colour, so a restaurant's own colours still apply. */
+@import '../../../css/website.css';
+
+.ws-scoop {
+    --scoop-choc: var(--ws-ink);
+    --scoop-cream: #fff3e6;
+}
+.ws-scoop-dark {
+    background: var(--scoop-choc);
+    color: var(--scoop-cream);
+}
+.ws-scoop-dark .ws-eyebrow {
+    color: var(--ws-accent);
+}
+.ws-scoop-dark .ws-arrow {
+    color: var(--scoop-cream);
+}
+.ws-scoop .ws-topbar {
+    border-bottom: 1px solid rgb(255 243 230 / 0.12);
+    font-size: 0.8rem;
+}
+.ws-scoop .ws-navlink {
+    opacity: 0.85;
+}
+.ws-scoop .ws-navlink:hover,
+.ws-scoop .ws-navlink.is-active {
+    opacity: 1;
+    text-decoration: underline;
+    text-decoration-color: var(--ws-accent);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 6px;
+}
+.ws-scoop-reserve {
+    background: #120b08;
+    border-color: rgb(255 243 230 / 0.35);
+    color: var(--scoop-cream);
+}
+.ws-scoop-reserve:hover {
+    background: var(--ws-primary);
+}
+.ws-scoop-dark .ws-btn-outline {
+    color: var(--scoop-cream);
+}
+
+.ws-scoop .ws-hero h1 {
+    font-style: italic;
+}
+.ws-drip path {
+    fill: var(--ws-bg);
+}
+.ws-scoop .ws-hero .ws-shape-arch,
+.ws-scoop .ws-hero .ws-shape-blob {
+    box-shadow: 0 20px 40px rgb(0 0 0 / 0.35);
+}
+
+.ws-scoop-cat {
+    background: color-mix(in srgb, var(--ws-accent) 28%, #fff);
+}
+.ws-scoop-cat:nth-child(3n + 2) {
+    background: color-mix(in srgb, var(--ws-primary) 14%, #fff);
+}
+.ws-scoop-cat:nth-child(3n) {
+    background: #f3eadf;
+}
+
+.ws-scoop .ws-card {
+    border-radius: 1.5rem;
+    box-shadow: 0 10px 30px rgb(42 26 20 / 0.08);
+}
+.ws-scoop .ws-chip {
+    background: color-mix(in srgb, var(--ws-accent) 45%, #fff);
+    color: var(--scoop-choc);
+}
+.ws-scoop-band {
+    position: relative;
+}
+
+.ws-scoop .ws-about-img {
+    border-radius: 999px 999px 2rem 2rem;
+}
+.ws-scoop .ws-years {
+    aspect-ratio: 1;
+    background: var(--ws-accent);
+    color: var(--scoop-choc);
+    width: 8rem;
+}
+
+.ws-scoop .ws-promo {
+    border-radius: 2rem;
+}
+.ws-scoop .ws-promo-a {
+    background: var(--ws-accent);
+    color: var(--scoop-choc);
+}
+.ws-scoop .ws-promo-b {
+    background: var(--ws-primary);
+    color: var(--color-on-primary);
+}
+.ws-scoop .ws-promo-b .ws-btn-solid {
+    background: var(--scoop-cream);
+    color: var(--scoop-choc);
+}
+
+.ws-scoop .ws-tabs,
+.ws-scoop .ws-testimonials {
+    background: color-mix(in srgb, var(--ws-accent) 16%, var(--ws-bg));
+}
+.ws-scoop .ws-price-card {
+    background: #fff;
+    border: 2px dashed color-mix(in srgb, var(--ws-primary) 35%, transparent);
+}
+
+.ws-scoop .ws-newsletter-box {
+    background: var(--ws-accent);
+    color: var(--scoop-choc);
+}
+.ws-scoop .ws-newsletter-box .ws-btn-solid {
+    background: var(--scoop-choc);
+    color: var(--scoop-cream);
+}
+
+.ws-scoop .ws-footer {
+    background: var(--scoop-choc);
+    color: var(--scoop-cream);
+}
+.ws-scoop .ws-footer a:hover {
+    color: var(--ws-accent);
+}

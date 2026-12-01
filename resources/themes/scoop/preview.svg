@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" font-family="Georgia, serif">
+  <rect width="640" height="400" fill="#FFF7F2"/>
+  <rect width="640" height="240" fill="#2A1A14"/>
+  <circle cx="30" cy="30" r="11" fill="#F2B8C6"/>
+  <g fill="#FFF3E6" opacity=".6"><rect x="220" y="26" width="34" height="6" rx="3"/><rect x="266" y="26" width="34" height="6" rx="3"/><rect x="312" y="26" width="34" height="6" rx="3"/><rect x="358" y="26" width="34" height="6" rx="3"/></g>
+  <rect x="540" y="16" width="80" height="24" rx="12" fill="#120B08" stroke="#FFF3E6" stroke-opacity=".4"/>
+  <polygon points="80,60 92,80 116,74 112,98 132,110 112,122 116,146 92,140 80,160 68,140 44,146 48,122 28,110 48,98 44,74 68,80" fill="#F2B8C6"/>
+  <polygon points="560,64 568,88 594,90 574,106 581,131 560,116 539,131 546,106 526,90 552,88" fill="#8B5A3C"/>
+  <path d="M90 170c30-20 60 0 56 24s-36 36-58 22-28-34 2-46z" fill="#E8C4A0"/>
+  <rect x="510" y="150" width="60" height="70" rx="30" fill="#F2B8C6"/>
+  <text x="320" y="118" font-size="34" font-style="italic" font-weight="700" fill="#FFF3E6" text-anchor="middle">Sweet little</text>
+  <text x="320" y="156" font-size="34" font-style="italic" font-weight="700" fill="#FFF3E6" text-anchor="middle">moments</text>
+  <rect x="262" y="176" width="116" height="28" rx="14" fill="#8B5A3C"/>
+  <path d="M0 240h640v8c-20 0-22 18-38 18s-16-14-32-14-20 22-40 22-18-18-38-18-20 12-40 12-22-16-42-16-20 14-40 14-22-10-40-10-24 20-46 20-18-18-38-18-22 10-42 10-20-14-40-14-20 20-42 20-18-16-36-16-24 8-44 8-18-12-36-12-18 14-38 14-20-16-40-16-22 6-36 6V240z" fill="#2A1A14"/>
+  <g><rect x="40" y="300" width="130" height="80" rx="20" fill="#FBE0E7"/><rect x="190" y="300" width="130" height="80" rx="20" fill="#F1E3DA"/><rect x="340" y="300" width="130" height="80" rx="20" fill="#FBE0E7"/><rect x="490" y="300" width="110" height="80" rx="20" fill="#F1E3DA"/></g>
+  <g fill="#8B5A3C"><circle cx="105" cy="330" r="18"/><circle cx="255" cy="330" r="18"/><circle cx="405" cy="330" r="18"/><circle cx="545" cy="330" r="18"/></g>
+  <text x="566" y="394" font-size="14" fill="#2A1A14" opacity=".6">Scoop</text>
+</svg>

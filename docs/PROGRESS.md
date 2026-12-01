@@ -33,3 +33,4 @@ Push warning banner + owner bell when Firebase has no service account; partial r
 ## Website themes
 - T1 done: theme system (registry, shared sections, page cache, preview links), website module and permissions, Appearance, Sections and Website settings admin, website:theme command.
 - T2 done: Masala theme.
+- T3 done: Scoop theme.
