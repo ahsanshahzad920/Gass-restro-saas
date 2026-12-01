@@ -17,6 +17,7 @@ parameters:
         - customer_addresses
         - customer_password_reset_tokens
         - customers
+        - dashboard_layouts
         - data_exports
         - data_imports
         - day_closes
@@ -34,7 +35,9 @@ parameters:
         - integrations
         - invoice_items
         - invoices
+        - loyalty_gifts
         - loyalty_programs
+        - loyalty_promotions
         - loyalty_rewards
         - loyalty_tiers
         - loyalty_transactions
@@ -51,6 +54,7 @@ parameters:
         - notification_channels
         - notification_preferences
         - notifications
+        - online_menus
         - opening_hours
         - order_counters
         - order_item_addons
@@ -62,6 +66,9 @@ parameters:
         - orders
         - personal_access_tokens
         - pos_sessions
+        - print_agents
+        - print_jobs
+        - printers
         - purchase_lines
         - purchases
         - reasons
