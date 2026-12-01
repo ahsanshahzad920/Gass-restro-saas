@@ -49,12 +49,20 @@ class TenantSite extends Model implements HasMedia
 
     public function registerMediaConversions(?Media $media = null): void
     {
-        $this->addMediaConversion('web')->performOnCollections('hero')->nonQueued()->format('webp')->width(1600);
+        $this->addMediaConversion('web')->performOnCollections('hero', 'about_image', 'flex_bg')->nonQueued()->format('webp')->width(1600);
+        $this->addMediaConversion('card')->performOnCollections('hero_images', 'about_cards')->nonQueued()->format('webp')->width(720);
     }
 
     public function registerMediaCollections(): void
     {
         $this->addMediaCollection('logo')->singleFile()->acceptsMimeTypes(['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml']);
+        // Heritage layout images: hero collage (up to 6), about photo, about cards (3), offer image, set-meal band.
+        foreach (['hero_images', 'about_cards'] as $many) {
+            $this->addMediaCollection($many)->acceptsMimeTypes(['image/png', 'image/jpeg', 'image/webp']);
+        }
+        foreach (['about_image', 'flex_bg'] as $one) {
+            $this->addMediaCollection($one)->singleFile()->acceptsMimeTypes(['image/png', 'image/jpeg', 'image/webp']);
+        }
         $this->addMediaCollection('hero')->singleFile()->acceptsMimeTypes(['image/png', 'image/jpeg', 'image/webp']);
         $this->addMediaCollection('favicon')->singleFile()->acceptsMimeTypes(['image/png', 'image/x-icon', 'image/svg+xml', 'image/vnd.microsoft.icon']);
     }

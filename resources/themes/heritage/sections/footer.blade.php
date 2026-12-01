@@ -1,25 +1,50 @@
-@php($hours = \App\Support\Website\Hours::state($catalog->branch()))
-@php($days = [1 => __('Mon'), 2 => __('Tue'), 3 => __('Wed'), 4 => __('Thu'), 5 => __('Fri'), 6 => __('Sat'), 7 => __('Sun')])
-<footer class="ws-footer ws-heritage-footer">
-    @include('theme-heritage::partials.divider')
-    <div class="ws-container grid gap-10 py-14 md:grid-cols-3">
-        <div class="grid content-start gap-4">@include('website.partials.logo')@if ($site->tagline)<p class="opacity-80">{{ $site->tagline }}</p>@endif @include('website.partials.socials')</div>
-        <div>
-            <h2 class="ws-h text-lg font-semibold">{{ __('Hours') }}</h2>
-            <dl class="mt-3 grid gap-1 text-sm">
-                @foreach ($days as $n => $day)
-                    <div @class(['flex justify-between gap-3', 'font-bold text-[var(--ws-gold)]' => $n === $hours['today']])><dt>{{ $day }}</dt><dd class="tabular-nums">{{ ($s = $hours['week']->get($n)) ? $s->map(fn ($h) => substr($h->opens_at, 0, 5).'–'.substr($h->closes_at, 0, 5))->implode(', ') : __('Closed') }}</dd></div>
-                @endforeach
-            </dl>
+@php
+    $branch = $catalog->branch();
+    $address = $website->setting('address', $site) ?? trim(implode(', ', array_filter([$branch?->address_line1, $branch?->city])));
+    $phone = $website->setting('phone', $site) ?? $branch?->phone;
+    $email = $website->setting('email', $site) ?? $branch?->email;
+    $note = \App\Support\Website\Website::priceNote();
+@endphp
+<footer class="hx-footer">
+    <div class="hx-container hx-footer-grid">
+        <div class="grid content-start gap-4">
+            @include('website.partials.logo')
+            <p>{{ $website->setting('footer_about', $site) ?? ($site->tagline ?: __('Family recipes, fresh spices and a warm welcome.')) }}</p>
+            @include('website.partials.socials')
         </div>
         <div>
-            <h2 class="ws-h text-lg font-semibold">{{ __('Visit') }}</h2>
-            <ul class="mt-3 grid gap-2 text-sm">
-                <li><a href="{{ route('tenant.site.menu') }}" class="hover:underline">{{ __('Order online') }}</a></li>
-                <li><a href="{{ route('tenant.site.contact') }}" class="hover:underline">{{ __('Contact & catering') }}</a></li>
-                @foreach (\App\Models\TenantPage::query()->where('is_published', true)->where('show_in_footer', true)->orderBy('sort')->get() as $page)<li><a href="{{ route('tenant.site.page', $page->slug) }}" class="hover:underline">{{ $page->title }}</a></li>@endforeach
+            <h2 class="hx-footer-title">{{ __('Useful Links') }}</h2>
+            <ul class="hx-footer-links">
+                <li><a href="{{ route('tenant.site.menu') }}">{{ __('Menu') }}</a></li>
+                <li><a href="{{ route('tenant.site.about') }}">{{ __('About us') }}</a></li>
+                @if (\App\Filament\Restaurant\RestaurantResource::moduleOn('reservations'))<li><a href="{{ route('tenant.site.reservations') }}">{{ __('Reservations') }}</a></li>@endif
+                <li><a href="{{ route('tenant.site.blog') }}">{{ __('Blog') }}</a></li>
+                @foreach (\App\Models\TenantPage::query()->where('is_published', true)->where('show_in_footer', true)->orderBy('sort')->get() as $page)<li><a href="{{ route('tenant.site.page', $page->slug) }}">{{ $page->title }}</a></li>@endforeach
             </ul>
         </div>
+        <div>
+            <h2 class="hx-footer-title">{{ __('Contact') }}</h2>
+            <ul class="grid gap-4">
+                @if ($address)<li class="hx-contact"><span class="hx-contact-icon"><x-ui.icon name="map-pin" class="size-4" /></span>{{ $address }}</li>@endif
+                @if ($phone)<li class="hx-contact"><span class="hx-contact-icon"><x-ui.icon name="phone" class="size-4" /></span><a href="tel:{{ preg_replace('/[^\d+]/', '', $phone) }}">{{ $phone }}</a></li>@endif
+                @if ($email)<li class="hx-contact"><span class="hx-contact-icon"><x-ui.icon name="mail" class="size-4" /></span><a href="mailto:{{ $email }}">{{ $email }}</a></li>@endif
+            </ul>
+        </div>
+        <div>
+            <h2 class="hx-footer-title">{{ __('Subscribe Here') }}</h2>
+            <p class="mb-4">{{ __('New dishes, events and offers in your inbox. No spam.') }}</p>
+            <form method="post" action="{{ route('tenant.site.newsletter') }}" class="hx-subscribe">
+                <input type="text" name="website" class="hidden" tabindex="-1" autocomplete="off" aria-hidden="true">
+                <label for="hx-sub" class="sr-only">{{ __('Email') }}</label>
+                <input id="hx-sub" type="email" name="email" required maxlength="160" autocomplete="email" placeholder="{{ __('Your email') }}">
+                <button type="submit">{{ __('Subscribe') }}</button>
+            </form>
+            @if (session('subscribed'))<p class="mt-2 text-sm" role="status">{{ session('subscribed') }}</p>@endif
+        </div>
     </div>
-    <p class="ws-container border-t border-white/10 py-5 text-xs opacity-70">© {{ now()->year }} {{ tenant()->name }} · {{ __('Powered by :name', ['name' => config('app.name')]) }}</p>
+    <div class="hx-container hx-footer-bottom">
+        <p>© {{ now()->year }} {{ tenant()->name }}</p>
+        <p class="flex items-center gap-3" aria-label="{{ __('We accept') }}"><x-ui.icon name="credit-card" class="size-5" /><x-ui.icon name="banknote" class="size-5" /><x-ui.icon name="wallet" class="size-5" /><x-ui.icon name="smartphone" class="size-5" /></p>
+        @if ($note)<p>{{ __('Prices in :currency :note', ['currency' => tenant()->currency_code, 'note' => $note]) }}</p>@endif
+    </div>
 </footer>

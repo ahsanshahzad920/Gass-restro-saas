@@ -55,7 +55,7 @@
             @endforelse
         </div>
 
-        <aside class="grid content-start gap-4" aria-label="{{ __('Your order') }}">
+        <aside id="cart" class="grid content-start gap-4 scroll-mt-24" aria-label="{{ __('Your order') }}">
             @if ($editing = $this->editing())
                 <form wire:submit="confirmItem" class="panel grid gap-3 p-4">
                     <h2 class="text-lg font-bold">{{ $editing->name }}</h2>
@@ -98,7 +98,7 @@
                     </fieldset>
                 @endif
                 <p class="flex justify-between font-bold"><span>{{ __('Total') }}@if ($note = \App\Support\Website\Website::priceNote()) <small class="font-normal text-ink-soft">({{ $note }})</small>@endif</span><x-money :minor="$this->total() + $this->tip()" :format="$format" /></p>
-                <label class="grid gap-1"><span class="font-medium">{{ __('Your name') }}</span><input type="text" wire:model="name" class="input" maxlength="80" autocomplete="name"></label>
+                <label id="checkout" class="grid scroll-mt-24 gap-1"><span class="font-medium">{{ __('Your name') }}</span><input type="text" wire:model="name" class="input" maxlength="80" autocomplete="name"></label>
                 @error('name')<p role="alert">{{ $message }}</p>@enderror
                 @unless ($diningTable)
                     <label class="grid gap-1"><span class="font-medium">{{ __('Phone') }}</span><input type="tel" wire:model="phone" class="input" maxlength="32" autocomplete="tel"></label>

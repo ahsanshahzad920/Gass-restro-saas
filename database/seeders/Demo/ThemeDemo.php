@@ -16,6 +16,8 @@ use App\Models\MenuItem;
 use App\Models\OnlineMenu;
 use App\Models\OpeningHour;
 use App\Models\SiteBlock;
+use App\Models\SitePost;
+use App\Models\SitePostCategory;
 use App\Models\TenantSite;
 use Illuminate\Support\Str;
 
@@ -178,6 +180,8 @@ final class ThemeDemo
         ]);
 
         if (MenuItem::query()->exists()) {
+            self::extras($spec);
+
             return;
         }
 
@@ -222,6 +226,54 @@ final class ThemeDemo
         SiteBlock::query()->create(['type' => 'team', 'title' => ['en' => 'Head chef'], 'subtitle' => ['en' => 'Kitchen'], 'sort' => 0]);
         foreach (range(1, 6) as $i) {
             GalleryImage::query()->create(['caption' => ['en' => Str::headline($spec['theme']).' moment '.$i], 'is_visible' => true, 'sort' => $i]);
+        }
+        self::extras($spec);
+    }
+
+    /**
+     * Content the orange heritage homepage needs: discounts, set meals, one active offer, blog posts and
+     * homepage texts. Safe to run again.
+     *
+     * @param  array<string, mixed>  $spec
+     */
+    private static function extras(array $spec): void
+    {
+        if ($spec['theme'] !== 'heritage') {
+            return;
+        }
+
+        foreach (['Butter Chicken' => 2990, 'Suya Skewers' => 2490, 'Vegetable Biryani' => 2690, 'Mango Lassi' => 950] as $name => $old) {
+            MenuItem::query()->where('name->en', $name)->update(['compare_at_minor' => $old]);
+        }
+        MenuItem::query()->whereIn('name->en', ['Chicken Dum Biryani', 'Lamb Nihari', 'Tandoori Lamb Chops'])->update(['is_set_meal' => true]);
+
+        $site = TenantSite::query()->firstOrCreate([]);
+        $site->update(['settings' => [...(array) $site->settings,
+            'hero_headline' => 'Tradition Meets Taste — Desi Dining Elevated',
+            'hero_subtext' => 'Slow-cooked curries, smoky grills and naan from the tandoor, made the way our family always has.',
+            'about_title' => 'Discover the Real Taste of the Desi Kitchen',
+            'about_text' => 'We toast and grind every spice blend in-house, buy halal meat from butchers we have known for years and cook our nihari overnight. Come for dinner, order for pickup, or let us cater your next celebration.',
+            'about_card_1' => 'Online Ordering & Delivery', 'about_card_2' => 'Fresh, Halal Ingredients', 'about_card_3' => 'Table Reservations',
+            'promo_bar_text' => 'Get 10% off your first online order with code WELCOME10',
+            'sale_title' => 'Anniversary sale',
+            'footer_about' => 'Family recipes from Lahore, Hyderabad and Lagos, cooked fresh in Surry Hills since 1998.',
+        ]]);
+
+        if (SiteBlock::query()->where('type', 'promo')->doesntExist()) {
+            SiteBlock::query()->create(['type' => 'promo', 'title' => ['en' => 'Explore Our Menu and Get 20% Discount'], 'subtitle' => ['en' => 'Tuesday to Thursday, on pickup and dine-in orders.'],
+                'meta' => ['badge' => 'We provide regular deals and offers', 'coupon' => 'SAFFRON20', 'collection' => 'Anniversary sale'], 'link_label' => ['en' => 'Get Discount Now'], 'ends_at' => now()->addDays(30)]);
+        }
+
+        if (SitePost::query()->doesntExist()) {
+            $cat = SitePostCategory::query()->firstOrCreate(['slug' => 'kitchen'], ['name' => ['en' => 'From the kitchen']]);
+            foreach ([
+                ['How we make our dum biryani', 'how-we-make-dum-biryani', 'Layered, sealed and slow-cooked: the four hours behind every plate.'],
+                ['Five spices we grind every week', 'five-spices-we-grind', 'Cumin, coriander, black cardamom, clove and Kashmiri chilli, and why fresh matters.'],
+                ['Planning a party menu for 50', 'party-menu-for-50', 'Our chef’s guide to feeding a crowd without the stress.'],
+            ] as $i => [$title, $slug, $excerpt]) {
+                SitePost::query()->create(['site_post_category_id' => $cat->id, 'title' => ['en' => $title], 'slug' => $slug, 'excerpt' => ['en' => $excerpt],
+                    'body' => ['en' => '<p>'.$excerpt.'</p><p>Ask our team for the full story next time you visit.</p>'], 'published_at' => now()->subDays(4 + $i * 7)]);
+            }
         }
     }
 }

@@ -13,6 +13,7 @@ use BackedEnum;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
@@ -41,6 +42,9 @@ class WebsiteAppearance extends Page
 
     /** @var array<string, mixed> */
     public array $data = [];
+
+    /** Homepage texts kept in the website settings JSON (edited here, not in Website settings). */
+    public const array TEXTS = ['about_title', 'about_text', 'about_card_1', 'about_card_2', 'about_card_3', 'sale_title', 'footer_about', 'promo_bar_text'];
 
     public static function getNavigationLabel(): string
     {
@@ -117,6 +121,20 @@ class WebsiteAppearance extends Page
                 Toggle::make('enable_3d')->label(__('Allow 3D on this website'))->default(true),
                 Toggle::make('enable_ai')->label(__('Show the “What should I eat?” helper'))->default(true),
             ]),
+            Section::make(__('Homepage images and text (Spice & Heritage)'))->description(__('Empty fields use your dishes and the theme’s wording.'))->collapsible()->columns(2)->schema([
+                SpatieMediaLibraryFileUpload::make('hero_images')->label(__('Hero collage dishes (top-down photos, up to 6)'))->collection('hero_images')->image()->multiple()->reorderable()->maxFiles(6)->maxSize(4096)->columnSpanFull(),
+                SpatieMediaLibraryFileUpload::make('about_image')->label(__('About photo'))->collection('about_image')->image()->maxSize(5120),
+                SpatieMediaLibraryFileUpload::make('flex_bg')->label(__('Set-meal band background'))->collection('flex_bg')->image()->maxSize(5120),
+                TextInput::make('about_title')->label(__('About heading'))->maxLength(90),
+                TextInput::make('promo_bar_text')->label(__('Top bar promo text'))->maxLength(120),
+                Textarea::make('about_text')->label(__('About text'))->rows(3)->maxLength(600)->columnSpanFull(),
+                SpatieMediaLibraryFileUpload::make('about_cards')->label(__('About cards (3 images, in order)'))->collection('about_cards')->image()->multiple()->reorderable()->maxFiles(3)->maxSize(4096)->columnSpanFull(),
+                TextInput::make('about_card_1')->label(__('Card 1 caption'))->maxLength(60),
+                TextInput::make('about_card_2')->label(__('Card 2 caption'))->maxLength(60),
+                TextInput::make('about_card_3')->label(__('Card 3 caption'))->maxLength(60),
+                TextInput::make('sale_title')->label(__('Sale heading (e.g. Anniversary sale)'))->maxLength(60),
+                Textarea::make('footer_about')->label(__('Footer about text'))->rows(2)->maxLength(300)->columnSpanFull(),
+            ]),
         ]);
     }
 
@@ -128,6 +146,9 @@ class WebsiteAppearance extends Page
         [$heading, $body] = Website::FONT_PAIRS[$state['font_pair']] ?? Website::FONT_PAIRS['fraunces-inter'];
         $branding = array_intersect_key($state, array_flip(Website::COLOURS)) + ['heading_font' => $heading, 'body_font' => $body];
         $hero = ['hero_headline' => trim((string) ($state['hero_headline'] ?? '')), 'hero_subtext' => trim((string) ($state['hero_subtext'] ?? '')), 'hero_media' => $state['hero_media'] === 'image' ? 'image' : '3d', 'enable_3d' => $state['enable_3d'] ? '1' : '0', 'enable_ai' => $state['enable_ai'] ? '1' : '0'];
+        foreach (self::TEXTS as $key) {
+            $hero[$key] = trim((string) ($state[$key] ?? ''));
+        }
         $site->update(['branding' => $branding, 'settings' => array_filter([...(array) ($site->settings ?? []), ...$hero], fn ($v) => $v !== '')]);
         $this->form->model($site)->saveRelationships();
         activity('website')->causedBy(auth()->user())->performedOn($site)->event('website.branding')->withProperties($branding)->log('Website branding changed');
@@ -154,6 +175,6 @@ class WebsiteAppearance extends Page
             'font_pair' => $pair === false ? 'fraunces-inter' : $pair,
             'hero_headline' => $website->setting('hero_headline', $site), 'hero_subtext' => $website->setting('hero_subtext', $site),
             'hero_media' => $website->setting('hero_media', $site) ?? '3d', 'enable_3d' => $website->flag('enable_3d', true, $site), 'enable_ai' => $website->flag('enable_ai', true, $site),
-        ]);
+        ] + array_combine(self::TEXTS, array_map(fn (string $k): ?string => $website->setting($k, $site), self::TEXTS)));
     }
 }

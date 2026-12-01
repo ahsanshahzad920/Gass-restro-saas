@@ -33,7 +33,7 @@ class WebsiteDemoImages extends Command
 
     /** @var array<string, array{restaurant: string, hint: string, subjects: list<string>}> */
     private const array THEMES = [
-        'heritage' => ['restaurant' => 'saffron-house', 'hint' => 'food', 'subjects' => ['chicken biryani', 'indian curry', 'naan bread', 'kebab grill', 'masala chai', 'indian thali']],
+        'heritage' => ['restaurant' => 'saffron-house', 'hint' => 'top view', 'subjects' => ['chicken biryani', 'indian curry', 'naan bread', 'kebab grill', 'masala chai', 'indian thali']],
         'dessert' => ['restaurant' => 'sweet-swirl', 'hint' => 'dessert', 'subjects' => ['ice cream cone', 'waffles dessert', 'cake slice', 'milkshake', 'cookies', 'donuts']],
         'fastfood' => ['restaurant' => 'stackd-burgers', 'hint' => 'food', 'subjects' => ['smash burger', 'pizza slice', 'french fries', 'wrap sandwich', 'fried chicken', 'soft drink']],
     ];

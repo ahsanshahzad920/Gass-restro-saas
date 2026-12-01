@@ -95,6 +95,7 @@ class ProductResource extends RestaurantResource
                     TextInput::make('prep_minutes')->label(__('Preparation minutes'))->integer()->minValue(0),
                     Toggle::make('is_active')->label(__('On sale'))->default(true),
                     Toggle::make('is_featured')->label(__('Featured')),
+                    Toggle::make('is_set_meal')->label(__('Set meal (Flexible prices band)')),
                 ]),
                 Tab::make(__('Website extras'))->columns(3)->schema([
                     Select::make('spice_level')->label(__('Spice level'))->options([0 => __('Not spicy'), 1 => __('Mild'), 2 => __('Medium'), 3 => __('Hot')])->default(0)->selectablePlaceholder(false),

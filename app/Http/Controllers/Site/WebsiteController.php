@@ -35,7 +35,9 @@ final class WebsiteController
     {
         $slug = OnlineMenu::query()->where('is_default', true)->where('is_active', true)->value('slug');
 
-        return redirect($slug !== null ? route('tenant.online-menu', $slug) : route('tenant.order'));
+        $query = array_filter(request()->only(['cat', 'q', 'add']));
+
+        return redirect($slug !== null ? route('tenant.online-menu', ['slug' => $slug, ...$query]) : route('tenant.order', $query));
     }
 
     public function about(): View

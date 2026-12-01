@@ -58,6 +58,8 @@ final class Website
         'google_rating', 'google_reviews', 'google_url', 'ubereats_url', 'doordash_url', 'pickup_minutes', 'tips',
         'promo_strip', 'catering_title', 'catering_text', 'story_title', 'story_1', 'story_2', 'story_3', 'instagram',
         'flavour_item_id', 'flavour_label', 'combo_category_id', 'byo_item_id',
+        // Heritage layout
+        'about_title', 'about_text', 'about_card_1', 'about_card_2', 'about_card_3', 'footer_about', 'promo_bar_text', 'sale_title',
     ];
 
     public function __construct(private readonly ThemeRegistry $themes) {}

@@ -1,37 +1,34 @@
 {
     "name": "Spice & Heritage",
-    "description": "Warm modern luxury for desi, African and heritage kitchens: parchment tones, burnt saffron and deep teal, Fraunces headings, gold line patterns and a 3D copper handi in the hero.",
-    "preview": "preview.svg",
-    "sections": ["header", "hero", "signature", "categories", "menu_grid", "story", "reviews", "catering", "location_hours", "footer"],
+    "description": "Bright orange and white for desi and heritage kitchens: a dish collage on an orange blob, flower-framed categories, arch-framed product cards, a deals band, a filterable featured grid and a set-meal price band.",
+    "preview": "preview.png",
+    "sections": ["top_bar", "header", "hero", "categories", "about", "featured_slider", "promo_banners", "product_tabs", "price_list", "testimonials", "blog", "footer"],
     "defaults": {
-        "primary": "#C2410C",
-        "accent": "#0F766E",
-        "background": "#FBF6EE",
-        "alt": "#F5EBDD",
-        "text": "#4A3528",
-        "heading": "#2A1A12",
-        "border": "#E8D9C4",
-        "ink": "#2A1A12",
-        "gold": "#D4A24C",
-        "heading_font": "Fraunces",
-        "body_font": "Inter",
-        "body_weight": "400",
-        "radius": "999px",
-        "radius_sm": "10px",
-        "radius_md": "14px",
-        "radius_lg": "20px"
+        "primary": "#EA580C",
+        "accent": "#F97316",
+        "background": "#FFFFFF",
+        "alt": "#FFF7ED",
+        "text": "#5F5F5F",
+        "heading": "#1A1A1A",
+        "border": "#F3DCC8",
+        "ink": "#1A1A1A",
+        "heading_font": "Merriweather",
+        "body_font": "Outfit",
+        "body_weight": "500",
+        "radius": "6px",
+        "radius_sm": "6px",
+        "radius_md": "12px",
+        "radius_lg": "24px"
     },
     "surfaces": {
         "card": "#FFFFFF",
-        "sunken": "#F5EBDD",
-        "line": "#E8D9C4",
-        "line-strong": "#8A6F58",
-        "ink": "#2A1A12",
-        "ink-soft": "#4A3528"
+        "sunken": "#FFF7ED",
+        "line": "#F3DCC8",
+        "line-strong": "#9A9A9A",
+        "ink": "#1A1A1A",
+        "ink-soft": "#5F5F5F"
     },
     "variants": {
-        "card": "desi",
-        "catering": "Catering & events",
-        "catering_cta": "Get a catering quote"
+        "card": "desi"
     }
 }

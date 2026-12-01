@@ -1,9 +1,7 @@
 import '../../../js/website.js';
 
-// Header: transparent over the hero, solid with blur once the page scrolls.
-const header = document.querySelector('[data-scroll-header]');
-if (header) {
-    const set = () => header.classList.toggle('is-scrolled', scrollY > 24);
-    set();
-    addEventListener('scroll', set, { passive: true });
-}
+// Back-to-top ring shows how far down the page the visitor is.
+const root = document.documentElement;
+const progress = () => root.style.setProperty('--p', String(Math.min(1, scrollY / Math.max(1, root.scrollHeight - innerHeight))));
+addEventListener('scroll', progress, { passive: true });
+progress();

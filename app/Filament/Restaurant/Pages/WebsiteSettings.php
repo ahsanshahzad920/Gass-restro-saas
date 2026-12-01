@@ -126,7 +126,7 @@ class WebsiteSettings extends Page
 
         $site->update([
             'is_published' => (bool) $state['is_published'],
-            'settings' => $settings + array_intersect_key((array) ($site->settings ?? []), array_flip(['hero_headline', 'hero_subtext', 'hero_media', 'enable_3d', 'enable_ai'])),
+            'settings' => $settings + array_intersect_key((array) ($site->settings ?? []), array_flip(['hero_headline', 'hero_subtext', 'hero_media', 'enable_3d', 'enable_ai', ...WebsiteAppearance::TEXTS])),
             'social_links' => array_filter((array) ($state['social'] ?? [])),
             'tagline' => Translatable::clean(['tagline' => $state['tagline'] ?? []], ['tagline'])['tagline'],
             'about' => Translatable::clean(['about' => $state['about'] ?? []], ['about'])['about'],

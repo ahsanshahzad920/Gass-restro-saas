@@ -113,3 +113,17 @@ Small choices made while building, so nobody has to guess later. Newest last.
 - Demo content: Saffron House (AUD, heritage), Sweet Swirl (USD, dessert) and Stack'd Burgers (USD, fastfood), with no brand names. The brief's "Biscoff" and "Nutella" items became "Speculoos Cookie Shake" and "Hazelnut Cocoa Waffle". "US and AU prices": Saffron House is the AU demo (AUD with GST), and the two US demos show tips.
 - Demo photos: `website:demo-images {theme}` searches each dish by name (Unsplash or Pexels), caches downloads and credits, and draws placeholders when the API limit is hit. The Unsplash demo key allows about 50 requests per hour, so Stack'd Burgers got placeholders this time; run the command again later.
 - Page cache: the key now includes the build manifest time, so a deploy never serves pages that point at old assets.
+
+## Heritage rebuild: orange + white (2026-12-01)
+- The heritage theme keeps its key; its homepage now follows the requested section order (top bar, header, hero collage, flower categories, about with torn edge and 3 cards, special-food slider, offer + sale, filterable featured grid, set-meal price band, testimonials, blog, footer). The structure came from the written brief: no code, images, text or logo was taken from the reference site. All copy is our own.
+- The Three.js hero is removed from heritage (the loader and scenes stay for the other themes). The hero collage uses the admin "Hero collage dishes" uploads, falling back to dish photos.
+- Section keys are reused instead of adding new ones: promo_banners shows the offer + sale block, product_tabs the filterable featured grid, price_list the set-meal band. The Sections admin, ordering and the other themes keep working.
+- The "Offer" record is the first active promo banner (title, text, coupon, image, end date). Its meta.collection or the sale_title setting names the sale. There is no start date; banners show from creation until ends_at.
+- Set meals are a new product flag, menu_items.is_set_meal ("Set meal" toggle on the product form).
+- Product card: an anonymous component <x-heritage.product-card> with a tombstone frame, round dish, overlapping "Add to Cart" pill, diet/heat badges and name/price. It reuses the shared cart (one-tap add, or the item modal when options are required).
+- Carousels use the existing scroll-snap wsSlider (no new library), with dots, touch swipe, arrow keys and no autoplay.
+- Colours: the button orange is the theme primary (#EA580C) and the brand orange the accent (#F97316); both are owner-pickable. Orange text uses the palette's AA-safe "primary ink". Note that white text on #EA580C is 3.6:1, below AA for normal-size text; owners who need strict AA can pick a darker button colour.
+- Cut-out plates: there is no background-removal step. Demo photos are searched as "<dish> top view" and shown cropped round with a drop shadow, which reads as a top-down plate. Real transparent PNGs can be uploaded as hero collage images.
+- Category clicks open the menu filtered by that category (the /menu redirect now keeps cat, q and add). Header "Cart" and "Checkout" link to the anchors #cart and #checkout on the order page.
+- Theme CSS lives in the `components` cascade layer, so Tailwind utilities (hidden, xl:hidden…) always win.
+- New settings keys: about_title, about_text, about_card_1/2/3, sale_title, footer_about, promo_bar_text (edited on the Website theme page). New media collections on tenant_sites: hero_images (up to 6), about_image, about_cards (3), flex_bg.
