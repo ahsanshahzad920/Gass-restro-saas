@@ -119,6 +119,7 @@ class PlatformPanelProvider extends PanelProvider
                     ->url(fn (): string => route('admin.users'))->visible(fn (): bool => auth()->user()?->isSuperAdmin() ?? false),
             ])
             ->renderHook(PanelsRenderHook::BODY_START, fn (): string => view('filament.platform.impersonation-banner')->render())
+            ->renderHook(PanelsRenderHook::SIDEBAR_FOOTER, fn (): string => auth()->check() ? view('filament.platform.sidebar-status')->render() : '')
             // First sign-in: default the display timezone from the browser (once).
             ->renderHook(PanelsRenderHook::BODY_END, fn (): string => UserTime::needsBrowserDefault()
                 ? '<script>fetch('.json_encode(route('account.browser-timezone')).', {method: "POST", headers: {"Content-Type": "application/json", "X-CSRF-TOKEN": '.json_encode(csrf_token()).', "Accept": "application/json"}, body: JSON.stringify({tz: Intl.DateTimeFormat().resolvedOptions().timeZone})}).then(r => r.json()).then(d => d.changed && location.reload()).catch(() => {});</script>'

@@ -6,53 +6,72 @@ namespace App\Filament\Platform\Pages;
 
 use App\Billing\Metrics;
 use App\Filament\Platform\Concerns\HasPlatformPermission;
+use App\Filament\Platform\Widgets\OpsBanner;
 use App\Models\Tenant;
+use App\Support\Dashboard\PlatformOverview;
 use Carbon\CarbonImmutable;
-use Filament\Forms\Components\DatePicker;
-use Filament\Forms\Components\Select;
-use Filament\Forms\Components\Toggle;
 use Filament\Pages\Dashboard as BaseDashboard;
-use Filament\Pages\Dashboard\Concerns\HasFiltersForm;
-use Filament\Schemas\Components\Section;
-use Filament\Schemas\Components\Utilities\Get;
-use Filament\Schemas\Components\View;
-use Filament\Schemas\Schema;
+use Illuminate\Support\Facades\Cache;
 
-/** Platform overview. One filter bar (range, currency, include demo data) drives every widget. */
+/**
+ * Platform overview in the "Soft Coral" layout: KPI cards, revenue mix ring, revenue bars, top plans, a table card
+ * (payments / sign-ups / past due) and the team. Filters (currency, demo data, period toggles) live in card headers.
+ */
 class Dashboard extends BaseDashboard
 {
-    use HasFiltersForm, HasPlatformPermission;
+    use HasPlatformPermission;
 
     protected static ?string $permission = 'dashboard.access';
 
+    protected string $view = 'filament.platform.overview';
+
+    public string $currency = 'AUD';
+
+    public bool $demo = false;
+
+    public string $revenueView = 'monthly';
+
+    public string $tableView = 'payments';
+
     public function getTitle(): string
     {
-        return __('Platform overview');
+        return __('Overview');
     }
 
-    public function getColumns(): int|array
+    public function mount(): void
     {
-        return ['md' => 2, 'xl' => 2];
+        $currencies = $this->currencies();
+        $this->currency = in_array('AUD', $currencies, true) ? 'AUD' : ($currencies[0] ?? 'AUD');
+        // Off by default; each person's choice is remembered on their account.
+        $this->demo = (bool) (auth()->user()?->preferences['dashboard_demo'] ?? false);
     }
 
-    public function filtersForm(Schema $schema): Schema
+    public function updatedDemo(bool $value): void
     {
-        return $schema->components([
-            Section::make()->columns(['default' => 1, 'sm' => 2, 'lg' => 5])->schema([
-                Select::make('range')->label(__('Period'))->options(['30d' => __('Last 30 days'), '90d' => __('Last 90 days'), '12m' => __('Last 12 months'), 'custom' => __('Custom')])->default('12m')->selectablePlaceholder(false)->live()->extraFieldWrapperAttributes(['style' => 'min-width: 140px']),
-                DatePicker::make('from')->label(__('From'))->visible(fn (Get $get): bool => $get('range') === 'custom'),
-                DatePicker::make('until')->label(__('Until'))->visible(fn (Get $get): bool => $get('range') === 'custom'),
-                Select::make('currency')->label(__('Currency'))->options(fn (): array => array_combine($c = app(Metrics::class)->currencies(), $c) ?: ['USD' => 'USD'])->default('AUD')->selectablePlaceholder(false)->extraFieldWrapperAttributes(['style' => 'min-width: 140px']),
-                View::make('filament.platform.demo-note')->columnSpanFull()->visible(fn (Get $get): bool => ! $get('demo') && self::onlyDemoData()),
-                Toggle::make('demo')->label(__('Include demo data'))->inline(false)->live()
-                    // Off by default; each person's choice is remembered on their account.
-                    ->default(fn (): bool => (bool) (auth()->user()?->preferences['dashboard_demo'] ?? false))
-                    ->afterStateUpdated(function (bool $state): void {
-                        $user = auth()->user();
-                        $user?->forceFill(['preferences' => ['dashboard_demo' => $state] + (array) $user->preferences])->save();
-                    }),
-            ]),
-        ]);
+        $user = auth()->user();
+        $user?->forceFill(['preferences' => ['dashboard_demo' => $value] + (array) $user->preferences])->save();
+    }
+
+    /** @return list<string> */
+    public function currencies(): array
+    {
+        return app(Metrics::class)->currencies() ?: ['USD'];
+    }
+
+    public function overview(): PlatformOverview
+    {
+        return new PlatformOverview(in_array($this->currency, $this->currencies(), true) ? $this->currency : 'AUD', $this->demo);
+    }
+
+    /** @return list<string> Queue/scheduler problems (dismissable for 24 h on a developer machine). */
+    public function alerts(): array
+    {
+        return array_merge(array_map(fn (array $s): string => $s[0], (new OpsBanner)->setup()), (new OpsBanner)->problems());
+    }
+
+    public function dismissAlerts(): void
+    {
+        (new OpsBanner)->dismiss();
     }
 
     /** True when there are restaurants but every one is demo or test data, so "demo off" would show only zeros. */
@@ -62,6 +81,8 @@ class Dashboard extends BaseDashboard
     }
 
     /**
+     * Shared by the older dashboard widgets and reports.
+     *
      * @param  array<string, mixed>|null  $filters
      * @return array{from: CarbonImmutable, until: CarbonImmutable, months: int, currency: string, metrics: Metrics}
      */
@@ -84,5 +105,10 @@ class Dashboard extends BaseDashboard
             'currency' => (string) ($f['currency'] ?? 'AUD'),
             'metrics' => app(Metrics::class)->including((bool) ($f['demo'] ?? false)),
         ];
+    }
+
+    public static function dismissedAlerts(): bool
+    {
+        return app()->isLocal() && Cache::has('ops-banner:dismissed:'.auth()->id());
     }
 }
