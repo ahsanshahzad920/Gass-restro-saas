@@ -12,6 +12,8 @@ use App\Billing\SubscriptionService;
 use App\Enums\PaymentGateway as GatewayKey;
 use App\Enums\PaymentStatus;
 use App\Filament\Platform\PlatformResource;
+use App\Models\Invoice;
+use App\Models\Subscription;
 use App\Models\SubscriptionPayment;
 use App\Models\WebhookEvent;
 use App\Support\Money\Money;
@@ -21,6 +23,7 @@ use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\TextInput;
+use Filament\GlobalSearch\GlobalSearchResult;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
@@ -28,6 +31,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\HtmlString;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -51,6 +55,46 @@ class PaymentResource extends PlatformResource
     protected static ?int $navigationSort = 30;
 
     protected static ?string $slug = 'payments';
+
+    protected static ?string $recordTitleAttribute = 'gateway_reference';
+
+    /** @return list<string> */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['gateway_reference'];
+    }
+
+    /**
+     * Invoices are tenant-owned, so the search runs on them directly (unscoped) instead of through a whereHas.
+     *
+     * @return \Illuminate\Support\Collection<int, GlobalSearchResult>
+     */
+    public static function getGlobalSearchResults(string $search): \Illuminate\Support\Collection
+    {
+        $invoiceIds = Invoice::withoutTenancy()->where('number', 'like', '%'.$search.'%')->limit(10)->pluck('id');
+
+        return static::getEloquentQuery()->where(fn (Builder $q) => $q->whereIn('invoice_id', $invoiceIds)->orWhere('gateway_reference', 'like', '%'.$search.'%'))
+            ->limit(10)->get()
+            ->map(fn (SubscriptionPayment $p): GlobalSearchResult => new GlobalSearchResult(static::getGlobalSearchResultTitle($p), static::getGlobalSearchResultUrl($p), static::getGlobalSearchResultDetails($p)));
+    }
+
+    public static function getGlobalSearchResultTitle(Model $record): string
+    {
+        /** @var SubscriptionPayment $record */
+        return ($record->invoice->number ?? $record->gateway_reference ?? '?').' · '.($record->subscription->tenant->name ?? '');
+    }
+
+    public static function getGlobalSearchResultDetails(Model $record): array
+    {
+        /** @var SubscriptionPayment $record */
+        return [__('Invoice') => (string) $record->invoice?->number, __('Amount') => (new Money($record->amount_minor, $record->currency_code))->format()];
+    }
+
+    public static function getGlobalSearchResultUrl(Model $record): string
+    {
+        /** @var SubscriptionPayment $record */
+        return url('admin/payments').'?'.http_build_query(['tableSearch' => $record->invoice->number ?? $record->gateway_reference]);
+    }
 
     public static function getModelLabel(): string
     {

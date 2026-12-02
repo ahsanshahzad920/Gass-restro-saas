@@ -14,18 +14,24 @@ use App\Models\PlanPrice;
 use App\Models\PlatformGateway;
 use App\Models\Subscription;
 use App\Models\SubscriptionPayment;
+use App\Models\Tenant;
+use App\Models\User;
 use App\Support\Money\Money;
 use BackedEnum;
+use Carbon\CarbonInterface;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\GlobalSearch\GlobalSearchResult;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 use Illuminate\Support\HtmlString;
 use UnitEnum;
 
@@ -43,6 +49,46 @@ class SubscriptionResource extends PlatformResource
     protected static string|UnitEnum|null $navigationGroup = 'Billing';
 
     protected static ?int $navigationSort = 20;
+
+    protected static ?string $recordTitleAttribute = 'ulid';
+
+    /**
+     * Subscriptions are tenant-owned, so the search runs unscoped on restaurant name/subdomain and gateway ids.
+     *
+     * @return Collection<int, GlobalSearchResult>
+     */
+    public static function getGlobalSearchResults(string $search): Collection
+    {
+        $tenants = Tenant::query()->where(fn (Builder $q) => $q->where('name', 'like', '%'.$search.'%')->orWhere('slug', 'like', '%'.$search.'%'))->limit(20)->pluck('id');
+
+        return static::getEloquentQuery()->where(fn (Builder $q) => $q->whereIn('tenant_id', $tenants)->orWhere('gateway_subscription_id', 'like', '%'.$search.'%')->orWhere('ulid', $search))
+            ->limit(10)->get()
+            ->map(fn (Subscription $s): GlobalSearchResult => new GlobalSearchResult(static::getGlobalSearchResultTitle($s), static::getGlobalSearchResultUrl($s), static::getGlobalSearchResultDetails($s)));
+    }
+
+    /** @return list<string> */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['ulid', 'gateway_subscription_id', 'tenant.name', 'tenant.slug'];
+    }
+
+    public static function getGlobalSearchResultTitle(Model $record): string
+    {
+        /** @var Subscription $record */
+        return ($record->tenant->name ?? '?').' · '.($record->plan->name ?? '');
+    }
+
+    public static function getGlobalSearchResultDetails(Model $record): array
+    {
+        /** @var Subscription $record */
+        return [__('Restaurant') => (string) $record->tenant?->name, __('Status') => $record->status->value];
+    }
+
+    public static function getGlobalSearchResultUrl(Model $record): string
+    {
+        /** @var Subscription $record */
+        return url('admin/subscriptions').'?'.http_build_query(['tableSearch' => $record->tenant?->name]);
+    }
 
     public static function getModelLabel(): string
     {
@@ -82,9 +128,9 @@ class SubscriptionResource extends PlatformResource
             ->defaultSort('created_at', 'desc')
             ->columns([
                 TextColumn::make('tenant.name')->label(__('Restaurant'))->searchable(),
-                TextColumn::make('plan.name')->label(__('Plan'))
+                TextColumn::make('plan.name')->label(__('Plan'))->wrap()
                     ->description(fn (Subscription $record): ?string => $record->pendingPrice ? __('→ :plan at renewal', ['plan' => $record->pendingPrice->plan->name]) : null),
-                TextColumn::make('amount_minor')->label(__('Price'))
+                TextColumn::make('amount_minor')->label(__('Price'))->toggleable(isToggledHiddenByDefault: true)
                     ->formatStateUsing(fn (Subscription $record): string => (new Money($record->amount_minor, $record->currency_code))->format().' / '.$record->interval->value),
                 TextColumn::make('status')->label(__('Status'))->badge()
                     ->formatStateUsing(fn (Subscription $record): string => __(str_replace('_', ' ', ucfirst($record->status->value))).($record->cancel_at_period_end ? ' · '.__('ends') : ''))
@@ -94,7 +140,7 @@ class SubscriptionResource extends PlatformResource
                         SubscriptionStatus::PastDue => 'danger',
                         default => 'gray',
                     }),
-                TextColumn::make('gateway')->label(__('Gateway'))->formatStateUsing(fn (Subscription $record): string => $record->gateway->name),
+                TextColumn::make('gateway')->label(__('Gateway'))->formatStateUsing(fn (Subscription $record): string => $record->gateway->name)->toggleable(),
                 TextColumn::make('current_period_ends_at')->label(__('Renews / ends'))->date()->sortable(),
                 TextColumn::make('coupon.code')->label(__('Coupon'))->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('created_at')->label(__('Started'))->date()->sortable()->toggleable(),
@@ -170,10 +216,10 @@ class SubscriptionResource extends PlatformResource
     /** Status changes and payments of one subscription, newest first. */
     private static function timeline(Subscription $s): HtmlString
     {
-        /** @var \Illuminate\Support\Collection<int, array{at: \Carbon\CarbonInterface|null, text: string}> $events */
+        /** @var Collection<int, array{at: CarbonInterface|null, text: string}> $events */
         $events = collect([['at' => $s->created_at, 'text' => (string) __('Created · :plan · :status', ['plan' => $s->plan?->name, 'status' => $s->status->value])]]);
         foreach (Activity::query()->with('causer')->where('subject_type', $s->getMorphClass())->where('subject_id', $s->id)->get() as $a) {
-            $who = $a->causer instanceof \App\Models\User ? ' · '.$a->causer->name : '';
+            $who = $a->causer instanceof User ? ' · '.$a->causer->name : '';
             $events->push(['at' => $a->created_at, 'text' => (string) $a->description.$who]);
         }
         foreach (SubscriptionPayment::withoutTenancy()->where('subscription_id', $s->id)->get() as $p) {

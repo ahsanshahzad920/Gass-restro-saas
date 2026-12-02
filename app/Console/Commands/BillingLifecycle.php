@@ -15,6 +15,7 @@ use App\Models\Subscription;
 use App\Models\SubscriptionPayment;
 use App\Models\Tenant;
 use App\Notifications\BillingNotice;
+use App\Support\Platform\PlatformAlerts;
 use App\Support\Settings\PlatformSettings;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -45,6 +46,13 @@ final class BillingLifecycle extends Command
             $n++;
         }
         $count('Trial reminders', $n);
+
+        // 1a. Trials ending today ring the platform bell once.
+        foreach ($q()->where('status', SubscriptionStatus::Trialing)->whereBetween('trial_ends_at', [now(), now()->endOfDay()])->get() as $s) {
+            if (Cache::add('trial-today:'.$s->id, true, now()->addDays(2))) {
+                PlatformAlerts::send('trial', __('Trial ends today: :r', ['r' => (string) $s->tenant?->name]), (string) $s->plan?->name, url('admin/tenants'), 'tenants.view_any');
+            }
+        }
 
         // 1b. Trial ends within a day: one more reminder.
         foreach ($q()->where('status', SubscriptionStatus::Trialing)->whereBetween('trial_ends_at', [now(), now()->addDay()])->get() as $s) {

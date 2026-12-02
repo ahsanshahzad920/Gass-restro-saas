@@ -106,13 +106,13 @@ class PlanResource extends PlatformResource
             ->reorderable('sort')
             ->columns([
                 TextColumn::make('name')->label(__('Plan'))->description(fn (Plan $record): ?string => $record->tagline),
-                TextColumn::make('prices')->label(__('Prices'))
+                TextColumn::make('prices')->label(__('Prices'))->wrap()
                     ->state(fn (Plan $record): string => $record->prices->where('is_active', true)->sortBy(['currency_code', 'interval'])
                         ->map(fn ($p): string => $p->amount()->format().'/'.substr($p->interval->value, 0, 2))->implode(' · ')),
                 TextColumn::make('live_count')->label(__('Restaurants'))->numeric(),
                 IconColumn::make('is_popular')->label(__('Popular'))->boolean(),
                 IconColumn::make('is_active')->label(__('Offered'))->boolean(),
-                TextColumn::make('gateway_ids')->label(__('Synced'))
+                TextColumn::make('gateway_ids')->label(__('Synced'))->toggleable(isToggledHiddenByDefault: true)
                     ->state(fn (Plan $record): string => implode(', ', array_keys(array_filter($record->gateway_ids ?? []))) ?: '—'),
             ])
             ->headerActions([

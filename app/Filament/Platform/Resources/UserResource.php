@@ -56,6 +56,32 @@ class UserResource extends PlatformResource
 
     protected static ?string $slug = 'users';
 
+    protected static ?string $recordTitleAttribute = 'name';
+
+    /** @return list<string> */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['name', 'email'];
+    }
+
+    public static function getGlobalSearchResultTitle(Model $record): string
+    {
+        /** @var User $record */
+        return $record->name;
+    }
+
+    public static function getGlobalSearchResultDetails(Model $record): array
+    {
+        /** @var User $record */
+        return [__('Email') => $record->email];
+    }
+
+    public static function getGlobalSearchResultUrl(Model $record): string
+    {
+        /** @var User $record */
+        return static::getUrl('edit', ['record' => $record]);
+    }
+
     public static function getModelLabel(): string
     {
         return __('platform user');

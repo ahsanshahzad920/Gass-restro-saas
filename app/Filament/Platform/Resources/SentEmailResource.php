@@ -58,10 +58,10 @@ class SentEmailResource extends PlatformResource
             ->defaultSort('id', 'desc')
             ->columns([
                 TextColumn::make('created_at')->label(__('Sent'))->dateTime()->sortable(),
-                TextColumn::make('to')->label(__('To'))->searchable(),
-                TextColumn::make('subject')->label(__('Subject'))->searchable()->limit(50)->description(fn (SentEmail $record): ?string => $record->template),
-                TextColumn::make('tenant.name')->label(__('Restaurant'))->placeholder('—'),
-                TextColumn::make('status')->label(__('Status'))->badge()->color('success')->description(__('Opens not tracked')),
+                TextColumn::make('to')->label(__('To'))->searchable()->limit(32),
+                TextColumn::make('subject')->label(__('Subject'))->searchable()->limit(45)->wrap()->description(fn (SentEmail $record): ?string => $record->template),
+                TextColumn::make('tenant.name')->label(__('Restaurant'))->placeholder('—')->toggleable(),
+                TextColumn::make('status')->label(__('Status'))->badge()->color('success')->tooltip(__('Opens are not tracked')),
             ])
             ->filters([
                 SelectFilter::make('template')->label(__('Template'))->options(fn (): array => SentEmail::query()->whereNotNull('template')->distinct()->pluck('template', 'template')->all()),

@@ -13,12 +13,16 @@ use App\Http\Middleware\PlatformSecurity;
 use App\Http\Middleware\RedirectNonPlatformUsers;
 use App\Http\Middleware\ScopeSessionToHost;
 use App\Models\Activity;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
 use Filament\Facades\Filament;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Navigation\NavigationGroup;
 use Filament\Navigation\NavigationItem;
 use Filament\Panel;
 use Filament\PanelProvider;
+use Filament\Tables\Table;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Session\Middleware\AuthenticateSession;
@@ -39,6 +43,36 @@ class PlatformPanelProvider extends PanelProvider
     /** Every create, update and delete made from the Platform panel is written to the audit log. */
     public function boot(): void
     {
+        $platform = fn (): bool => Filament::getCurrentPanel()?->getId() === 'platform';
+        Table::configureUsing(function (Table $table) use ($platform): void {
+            if ($platform()) {
+                $table->emptyStateDescription(__('Nothing here yet. Add the first one with the button at the top, or clear the filters.'));
+            }
+        });
+        // Translatable fields (spatie) reach edit forms as all translations; give the form the current-locale text.
+        EditAction::configureUsing(function (EditAction $action) use ($platform): void {
+            if ($platform()) {
+                $action->mutateRecordDataUsing(function (array $data, Model $record): array {
+                    if (property_exists($record, 'translatable') && method_exists($record, 'getTranslation')) {
+                        foreach ((array) $record->translatable as $field) {
+                            $data[$field] = $record->getTranslation($field, app()->getLocale(), true);
+                        }
+                    }
+
+                    return $data;
+                });
+            }
+        });
+        DeleteAction::configureUsing(function (DeleteAction $action) use ($platform): void {
+            if ($platform()) {
+                $action->modalDescription(__('This deletes it permanently. It cannot be undone.'));
+            }
+        });
+        DeleteBulkAction::configureUsing(function (DeleteBulkAction $action) use ($platform): void {
+            if ($platform()) {
+                $action->modalDescription(__('This deletes the selected rows permanently. It cannot be undone.'));
+            }
+        });
         Event::listen(['eloquent.created: *', 'eloquent.updated: *', 'eloquent.deleted: *'], function (string $event, array $payload): void {
             $model = $payload[0] ?? null;
             if (! $model instanceof Model || $model instanceof Activity || Filament::getCurrentPanel()?->getId() !== 'platform' || ! auth()->check()) {
@@ -77,7 +111,9 @@ class PlatformPanelProvider extends PanelProvider
             ->renderHook(PanelsRenderHook::BODY_START, fn (): string => view('filament.platform.impersonation-banner')->render())
             ->homeUrl(fn (): string => auth()->user()?->canPlatform('dashboard.access') ? url('admin') : url('admin/my-account'))
             ->databaseNotifications()
-            ->globalSearch(false)
+            ->globalSearch()
+            ->globalSearchKeyBindings(['mod+k'])
+            ->globalSearchFieldKeyBindingSuffix()
             ->plugin(DineInTheme::make())
             ->middleware(['web', EnsureCentralContext::class, ScopeSessionToHost::class, AuthenticateSession::class, RedirectNonPlatformUsers::class, PlatformSecurity::class], isPersistent: true)
             ->authGuard('web')

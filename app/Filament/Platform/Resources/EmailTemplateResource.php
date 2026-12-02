@@ -84,9 +84,9 @@ class EmailTemplateResource extends PlatformResource
             })
             ->columns([
                 TextColumn::make('key')->label(__('Email'))->formatStateUsing(fn (string $state): string => __(EmailTemplates::DEFAULTS[$state][0] ?? $state))->description(fn (EmailTemplate $record): string => $record->key),
-                TextColumn::make('subject')->label(__('Subject'))->limit(60),
+                TextColumn::make('subject')->label(__('Subject'))->limit(50)->wrap(),
                 IconColumn::make('is_active')->label(__('Custom text on'))->boolean(),
-                TextColumn::make('updated_at')->label(__('Updated'))->since(),
+                TextColumn::make('updated_at')->label(__('Updated'))->since()->toggleable(isToggledHiddenByDefault: true),
             ])
             ->recordActions([
                 EditAction::make()->modalWidth('4xl'),
