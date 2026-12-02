@@ -27,7 +27,7 @@ class RestaurantAwaitingReview extends Notification implements ShouldQueue
         return (new MailMessage)
             ->subject(__(':restaurant is waiting for review', ['restaurant' => $this->tenant->name]))
             ->line(__(':restaurant is ready to go live and needs your decision.', ['restaurant' => $this->tenant->name]))
-            ->action(__('Review restaurant'), route('admin.restaurants.show', $this->tenant->ulid));
+            ->action(__('Review restaurant'), url('admin/tenants/'.$this->tenant->getRouteKey()));
     }
 
     /** @return array<string, mixed> */

@@ -28,7 +28,7 @@ final readonly class StopImpersonation
         // logoutCurrentDevice() leaves the owner's own sessions and remember token alone.
         Auth::guard('web')->logoutCurrentDevice();
 
-        if ($admin === null || ! $admin->isSuperAdmin()) {
+        if ($admin === null || ! $admin->canPlatform('tenants.impersonate')) {
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 

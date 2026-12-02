@@ -19,7 +19,7 @@ final readonly class StartImpersonation
     {
         $owner = $tenant->owner;
 
-        if (! $admin->isSuperAdmin() || $this->impersonation->active() || $owner === null || $owner->isSuperAdmin() || $owner->deactivated_at !== null) {
+        if (! $admin->canPlatform('tenants.impersonate') || $this->impersonation->active() || $owner === null || $owner->isSuperAdmin() || $owner->deactivated_at !== null) {
             throw new AuthorizationException(__('This restaurant cannot be viewed.'));
         }
 

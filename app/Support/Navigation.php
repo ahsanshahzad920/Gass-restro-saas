@@ -10,8 +10,8 @@ final class Navigation
     public static function admin(): array
     {
         return [
-            ['label' => __('Restaurants'), 'url' => route('admin.restaurants'), 'active' => request()->routeIs('admin.restaurants*')],
-            ['label' => __('People'), 'url' => route('admin.users'), 'active' => request()->routeIs('admin.users*')],
+            ['label' => __('← Platform'), 'url' => url('admin'), 'active' => false],
+            ['label' => __('Two-factor resets'), 'url' => route('admin.users'), 'active' => request()->routeIs('admin.users*')],
             ['label' => __('Backups'), 'url' => route('admin.backups'), 'active' => request()->routeIs('admin.backups*')],
         ];
     }

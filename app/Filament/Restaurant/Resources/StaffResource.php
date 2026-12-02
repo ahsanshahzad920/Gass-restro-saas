@@ -10,6 +10,7 @@ use App\Actions\Staff\PosPin;
 use App\Enums\MembershipStatus;
 use App\Filament\Restaurant\Resources\StaffResource\ManageStaff;
 use App\Filament\Restaurant\RestaurantResource;
+use App\Filament\Support\Autofill;
 use App\Models\Branch;
 use App\Models\Membership;
 use App\Models\User;
@@ -99,7 +100,7 @@ class StaffResource extends RestaurantResource
                     }),
                 Action::make('pin')->label(__('Set POS PIN'))->icon('lucide-key-round')
                     ->visible(fn (): bool => static::allowed('pin.set') || (auth()->user()?->can('staff.pin.set') ?? false))
-                    ->schema([TextInput::make('pin')->label(__('New PIN'))->password()->revealable()->required()->regex('/^\d{4,6}$/')
+                    ->schema([TextInput::make('pin')->label(__('New PIN'))->password()->revealable()->required()->autocomplete('new-password')->extraInputAttributes(Autofill::IGNORE, merge: true)->regex('/^\d{4,6}$/')
                         ->helperText(__('4 to 6 digits. Staff tap their own name first, so two people may share a PIN.'))])
                     ->action(function (Membership $m, array $data): void {
                         app(PosPin::class)->set($m, $data['pin']);

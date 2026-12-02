@@ -13,6 +13,7 @@ use App\Enums\MembershipStatus;
 use App\Enums\PaymentGateway as GatewayKey;
 use App\Enums\SubscriptionStatus;
 use App\Enums\TenantStatus;
+use App\Filament\Support\Autofill;
 use App\Jobs\ExportRestaurantData;
 use App\Models\DataExport;
 use App\Models\Membership;
@@ -92,13 +93,17 @@ final class TenantActions
                 ->visible(fn (Tenant $record): bool => ! $record->trashed())
                 ->modalDescription(__('You will see the back office as the owner sees it. Everything you do is logged under your name.'))
                 ->schema([
-                    TextInput::make('reason')->label(__('Reason (logged)'))->required()->minLength(5)->maxLength(255),
-                    TextInput::make('password')->label(__('Your password'))->password()->required()
+                    // Not a login form: the reason must never be autofilled with a saved username, and the password field starts empty.
+                    TextInput::make('reason')->label(__('Reason (logged)'))->required()->minLength(5)->maxLength(255)
+                        ->autocomplete('off')->extraInputAttributes(['name' => 'impersonation_reason', 'id' => 'impersonation-reason', ...Autofill::IGNORE], merge: true),
+                    TextInput::make('password')->label(__('Your password'))->password()->required()->default(null)
+                        ->autocomplete('current-password')->extraInputAttributes(['name' => 'impersonation_password_confirm', ...Autofill::IGNORE], merge: true)
                         ->rule(fn () => fn (string $attribute, mixed $value, \Closure $fail) => Hash::check((string) $value, (string) auth()->user()?->password) ? null : $fail(__('The password is incorrect.'))),
                 ])
                 ->action(function (Tenant $record, array $data): void {
                     app(StartImpersonation::class)->handle(request(), auth()->user(), $record, $data['reason']);
-                    redirect()->route('panel.home', $record->slug);
+                    // Straight into the restaurant's back office (Hub), with the "Viewing as" banner on every page.
+                    redirect()->to(url('manage/'.$record->slug.'/hub'));
                 }),
 
             Action::make('startPlan')->label(__('Give plan / start trial'))->icon('lucide-badge-plus')->color('success')
@@ -228,7 +233,7 @@ final class TenantActions
                 ->authorize(fn (): bool => self::can('tenants.delete'))
                 ->visible(fn (Tenant $record): bool => ! $record->trashed())
                 ->modalDescription(__('The website and back office go offline at once. It can be restored for 30 days; after that everything is deleted permanently.'))
-                ->schema(fn (Tenant $record): array => [TextInput::make('confirm')->label(__('Type :name to confirm', ['name' => $record->name]))->required()->in([$record->name])])
+                ->schema(fn (Tenant $record): array => [TextInput::make('confirm')->autocomplete('off')->extraInputAttributes(Autofill::IGNORE, merge: true)->label(__('Type :name to confirm', ['name' => $record->name]))->required()->in([$record->name])])
                 ->action(fn (Tenant $record) => self::run(function () use ($record): void {
                     $record->delete();
                     self::log($record, 'deleted', 'Deleted (restorable for 30 days)');

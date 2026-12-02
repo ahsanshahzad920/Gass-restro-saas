@@ -18,6 +18,7 @@ use App\Models\PlatformCoupon;
 use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Support\Money\Money;
+use App\Support\Tenancy\Impersonation;
 use App\Support\Tenancy\TenantPlan;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -163,6 +164,7 @@ class Billing extends Page implements HasTable
     {
         return Action::make('choosePlan')
             ->label(__('Choose'))
+            ->disabled(fn (): bool => app(Impersonation::class)->active())->tooltip(fn (): ?string => app(Impersonation::class)->active() ? __('Only the owner can change payment details or the plan.') : null)
             ->modalHeading(fn (array $arguments): string => __('Switch to :plan', ['plan' => PlanPrice::query()->with('plan')->find($arguments['price'] ?? 0)?->plan->name ?? '']))
             ->modalDescription(function (array $arguments): string {
                 $price = PlanPrice::query()->find($arguments['price'] ?? 0);
@@ -228,6 +230,7 @@ class Billing extends Page implements HasTable
     public function cancelAction(): Action
     {
         return Action::make('cancel')->label(__('Cancel plan'))->color('danger')->link()
+            ->disabled(fn (): bool => app(Impersonation::class)->active())->tooltip(fn (): ?string => app(Impersonation::class)->active() ? __('Only the owner can change payment details or the plan.') : null)
             ->visible(fn (): bool => $this->subscription()?->isLive() === true && ! $this->subscription()->cancel_at_period_end)
             ->requiresConfirmation()
             ->modalDescription(fn (): string => $this->subscription()?->onTrial()
@@ -262,6 +265,7 @@ class Billing extends Page implements HasTable
     public function paymentMethodAction(): Action
     {
         return Action::make('paymentMethod')->label(__('Update payment details'))->icon('lucide-wallet')->color('gray')
+            ->disabled(fn (): bool => app(Impersonation::class)->active())->tooltip(fn (): ?string => app(Impersonation::class)->active() ? __('Only the owner can change payment details or the plan.') : null)
             ->visible(fn (): bool => $this->subscription()?->gateway_subscription_id !== null)
             ->action(function (): void {
                 $s = $this->subscription();

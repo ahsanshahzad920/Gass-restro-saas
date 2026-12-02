@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Platform\Resources;
 
 use App\Filament\Platform\PlatformResource;
+use App\Filament\Support\Autofill;
 use App\Models\User;
 use App\Support\Platform\AccessManager;
 use App\Support\Platform\PermissionRegistry;
@@ -240,7 +241,7 @@ class UserResource extends PlatformResource
                 Action::make('remove')->label(__('Remove'))->icon('lucide-trash-2')->color('danger')
                     ->authorize(fn (): bool => self::allowed('users.manage'))
                     ->disabled(fn (User $record): bool => self::protectedReason($record) !== null)->tooltip(fn (User $record): ?string => self::protectedReason($record))
-                    ->schema(fn (User $record): array => [TextInput::make('confirm')->label(__('Type :email to confirm', ['email' => $record->email]))->required()->in([$record->email])])
+                    ->schema(fn (User $record): array => [TextInput::make('confirm')->autocomplete('off')->extraInputAttributes(Autofill::IGNORE, merge: true)->label(__('Type :email to confirm', ['email' => $record->email]))->required()->in([$record->email])])
                     ->modalDescription(__('Removes every platform role and permission and deactivates the account. The audit trail stays.'))
                     ->action(fn (User $record) => $guard(fn () => $manager()->remove($record, auth()->user()))),
             ])

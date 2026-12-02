@@ -112,18 +112,15 @@ Route::middleware(['auth:web', 'auth.session', 'account.active'])->group(functio
 
         // The original admin screens (backups, two-factor resets, approval setting) live under /admin/tools; the Platform panel owns /admin.
         Route::prefix('admin/tools')->name('admin.')->middleware('can:platform.admin')->group(function (): void {
-            Route::get('/', [RestaurantController::class, 'index'])->name('restaurants');
+            // Retired: the Platform panel owns restaurants. Old links redirect there.
+            Route::redirect('/', '/admin/tenants')->name('restaurants');
             Route::get('users', [UserController::class, 'index'])->name('users');
             Route::get('backups', [BackupController::class, 'index'])->name('backups');
             Route::post('backups', [BackupController::class, 'store'])->middleware('throttle:6,1')->name('backups.store');
             Route::post('backups/{backup}/restore', [BackupController::class, 'restore'])->middleware(['password.confirm', 'throttle:3,1'])->name('backups.restore');
             Route::get('users/{user}', [UserController::class, 'show'])->name('users.show');
             Route::post('users/{user}/reset-two-factor', [UserController::class, 'resetTwoFactor'])->middleware('throttle:two-factor')->name('users.reset-two-factor');
-            Route::put('settings/approval', [RestaurantController::class, 'settings'])->name('settings.approval');
-            Route::get('restaurants/{restaurant}', [RestaurantController::class, 'show'])->name('restaurants.show');
-            Route::put('restaurants/{restaurant}/status', [RestaurantController::class, 'status'])->name('restaurants.status');
-            Route::post('restaurants/{restaurant}/impersonate', [RestaurantController::class, 'impersonate'])
-                ->middleware('password.confirm')->name('restaurants.impersonate');
+            Route::get('restaurants/{restaurant}', fn (string $restaurant) => redirect()->to('/admin/tenants/'.$restaurant))->name('restaurants.show');
         });
     });
 

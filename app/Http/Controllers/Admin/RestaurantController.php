@@ -89,6 +89,6 @@ class RestaurantController extends Controller
 
         return $request->user() === null || $restaurant === null
             ? redirect()->route('login')
-            : redirect()->route('admin.restaurants.show', $restaurant->ulid)->with('notice', __('You are back in the admin panel.'));
+            : redirect()->to(url('admin/tenants/'.$restaurant->getRouteKey()))->with('notice', __('You are back in the admin panel.'));
     }
 }

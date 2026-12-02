@@ -63,6 +63,7 @@ class RestaurantPanelProvider extends PanelProvider
             ->databaseNotificationsPolling('30s')
             // Platform announcements for this restaurant's plan (Platform > Announcements).
             ->renderHook(PanelsRenderHook::CONTENT_START, fn (): string => view('filament.restaurant.announcements')->render())
+            ->renderHook(PanelsRenderHook::BODY_START, fn (): string => view('filament.restaurant.impersonation-banner')->render())
             ->renderHook(PanelsRenderHook::SIDEBAR_FOOTER, fn (): string => view('filament.restaurant.sidebar-upgrade')->render())
             ->plugin(DineInTheme::make())
             ->middleware(['web', EnsureCentralContext::class, ScopeSessionToHost::class, HandleImpersonation::class, AuthenticateSession::class], isPersistent: true)
