@@ -267,7 +267,7 @@ final readonly class SubscriptionService
      * Change plan or interval. Upgrades apply now (the provider prorates); downgrades wait for the end of
      * the paid period. Returns a URL when the payer has to approve the change at the provider.
      */
-    public function swap(Subscription $subscription, PlanPrice $price, string $returnUrl, ?User $by = null): ?string
+    public function swap(Subscription $subscription, PlanPrice $price, string $returnUrl, ?User $by = null, bool $charge = true): ?string
     {
         if ($price->id === $subscription->plan_price_id) {
             return null;
@@ -281,7 +281,7 @@ final readonly class SubscriptionService
 
         if ($upgrade) {
             if ($this->onGateway($subscription)) {
-                $url = $this->gateways->get($subscription->gateway)->swap($subscription, $price, $returnUrl);
+                $url = $this->gateways->get($subscription->gateway)->swap($subscription, $price, $returnUrl, $charge);
             }
             if ($url === null) {
                 $this->within($subscription->tenant, function () use ($subscription, $price): void {
@@ -301,6 +301,48 @@ final readonly class SubscriptionService
         }
 
         return $url;
+    }
+
+    /** A complimentary plan (no payment) until a date, e.g. for partners. Ends any live subscription first. */
+    public function giveComplimentary(Tenant $tenant, PlanPrice $price, CarbonInterface $until, string $reason, ?User $by = null): Subscription
+    {
+        $current = $this->current($tenant);
+        if ($current?->isLive() && $this->onGateway($current)) {
+            $this->gateways->get($current->gateway)->cancel($current, false);
+        }
+
+        $s = $this->within($tenant, function () use ($price, $until): Subscription {
+            $this->endLive(null, SubscriptionStatus::Canceled);
+            $s = $this->fresh($price, GatewayKey::Offline);
+            $s->forceFill(['status' => SubscriptionStatus::Active, 'amount_minor' => 0, 'current_period_starts_at' => now(), 'current_period_ends_at' => $until])->save();
+
+            return $s;
+        });
+        activity('billing')->causedBy($by)->performedOn($s)->event('subscription.complimentary')->withProperties(['tenant' => $tenant->slug, 'plan' => $price->plan->name ?? null, 'until' => $until->toDateString(), 'reason' => $reason])->log('Gave a complimentary plan to '.$tenant->name);
+        $this->changed($tenant);
+
+        return $s;
+    }
+
+    /** Attaches a coupon to the live subscription. Gateway subscriptions get it at the next checkout or renewal sync. */
+    public function applyCoupon(Subscription $subscription, PlatformCoupon $coupon, ?User $by = null): void
+    {
+        if (! $coupon->usableFor($subscription->planPrice)) {
+            throw new BillingException(__('That coupon does not apply to this plan or currency.'));
+        }
+        $this->within($subscription->tenant, fn () => $subscription->forceFill(['platform_coupon_id' => $coupon->id])->save());
+        PlatformCoupon::query()->whereKey($coupon->id)->increment('redeemed_count');
+        activity('billing')->causedBy($by)->performedOn($subscription)->event('subscription.coupon_applied')->withProperties(['coupon' => $coupon->code])->log('Applied coupon '.$coupon->code);
+    }
+
+    /** Pulls the gateway's state into the local row ("Sync from gateway"). */
+    public function refreshFromGateway(Subscription $subscription, ?User $by = null): void
+    {
+        if (! $this->onGateway($subscription)) {
+            throw new BillingException(__('This subscription is not on Stripe or PayPal.'));
+        }
+        $this->gateways->get($subscription->gateway)->refresh($subscription);
+        activity('billing')->causedBy($by)->performedOn($subscription)->event('subscription.synced')->log('Synced a subscription from '.$subscription->gateway->name);
     }
 
     /** Applies a downgrade chosen earlier, at the start of the new period. */
@@ -374,7 +416,7 @@ final readonly class SubscriptionService
         };
     }
 
-    private function onGateway(Subscription $subscription): bool
+    public function onGateway(Subscription $subscription): bool
     {
         return in_array($subscription->gateway, Gateways::SUPPORTED, true) && $subscription->gateway_subscription_id !== null;
     }

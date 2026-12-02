@@ -131,6 +131,7 @@ class DemoSeeder extends Seeder
 
         $plan = Plan::query()->updateOrCreate(['key' => 'demo-all'], ['type' => 'complimentary', 'name' => ['en' => 'Complimentary / Partner (all modules)'], 'limits' => [], 'features' => $features, 'is_active' => false]);
         $price = PlanPrice::query()->firstOrCreate(['plan_id' => $plan->id, 'interval' => 'monthly', 'currency_code' => 'AUD'], ['amount_minor' => 0, 'is_active' => true]);
+        PlanPrice::query()->firstOrCreate(['plan_id' => $plan->id, 'interval' => 'monthly', 'currency_code' => 'USD'], ['amount_minor' => 0, 'is_active' => true]);
 
         $tenant->run(fn () => Subscription::query()->where('status', 'active')->exists() || (new Subscription)->forceFill([
             'plan_id' => $plan->id, 'plan_price_id' => $price->id, 'status' => 'active', 'interval' => 'monthly', 'currency_code' => 'AUD',

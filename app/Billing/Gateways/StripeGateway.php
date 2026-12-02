@@ -128,7 +128,12 @@ final readonly class StripeGateway implements PaymentGateway
         $this->call('post', "subscriptions/{$subscription->gateway_subscription_id}", ['cancel_at_period_end' => 'false']);
     }
 
-    public function swap(Subscription $subscription, PlanPrice $price, string $returnUrl): ?string
+    public function refresh(Subscription $subscription): void
+    {
+        $this->apply($subscription, $this->call('get', 'subscriptions/'.$subscription->gateway_subscription_id));
+    }
+
+    public function swap(Subscription $subscription, PlanPrice $price, string $returnUrl, bool $prorate = true): ?string
     {
         $remote = $this->call('get', "subscriptions/{$subscription->gateway_subscription_id}");
         $item = $remote['items']['data'][0]['id'] ?? throw new BillingException(__('Stripe returned a subscription without items.'));
@@ -137,7 +142,7 @@ final readonly class StripeGateway implements PaymentGateway
         $this->call('post', "subscriptions/{$subscription->gateway_subscription_id}", [
             'items' => [['id' => $item, 'price' => $this->price($price)]],
             // Upgrades are charged the difference now; a downgrade only happens at renewal, with nothing to prorate.
-            'proration_behavior' => $upgrade ? 'always_invoice' : 'none',
+            'proration_behavior' => $upgrade && $prorate ? 'always_invoice' : 'none',
             'metadata' => ['subscription' => $subscription->ulid],
         ]);
 

@@ -42,7 +42,10 @@ interface PaymentGateway
     public function resume(Subscription $subscription): void;
 
     /** Moves to another price now. Returns a URL when the payer has to approve the change. */
-    public function swap(Subscription $subscription, PlanPrice $price, string $returnUrl): ?string;
+    public function swap(Subscription $subscription, PlanPrice $price, string $returnUrl, bool $prorate = true): ?string;
+
+    /** Pulls the provider's current state of the subscription into the local row. */
+    public function refresh(Subscription $subscription): void;
 
     public function refund(SubscriptionPayment $payment, int $amountMinor): void;
 

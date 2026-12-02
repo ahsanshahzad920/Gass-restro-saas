@@ -27,12 +27,12 @@ async function visit(email, paths) {
     return out;
 }
 
-const admin = ['/admin', '/admin/tenants', '/admin/plans', '/admin/plan-features', '/admin/subscriptions', '/admin/payments', '/admin/coupons', '/admin/gateways',
-    '/admin/landing', '/admin/faqs', '/admin/testimonials', '/admin/posts', '/admin/pages', '/admin/announcements', '/admin/settings', '/admin/admins',
+const admin = ['/admin', '/admin/tenants', '/admin/tenants/create', '/admin/tenants/01m8q2btn499d2292fd38z9dbk', '/admin/plans', '/admin/plan-features', '/admin/subscriptions', '/admin/payments', '/admin/coupons', '/admin/gateways',
+    '/admin/landing', '/admin/faqs', '/admin/testimonials', '/admin/posts', '/admin/pages', '/admin/announcements', '/admin/settings', '/admin/users', '/admin/roles', '/admin/permissions', '/admin/my-account',
     '/admin/audit', '/admin/health', '/admin/reports'];
 const results = {
     admin: await visit('admin@example.com', admin),
-    finance: await visit('finance@example.com', ['/admin', '/admin/payments', '/admin/settings']),
+    finance: await visit('finance@example.com', ['/admin', '/admin/payments']),
     owner: await visit('ember-and-oak@example.com', ['/manage/ember-and-oak/billing']),
 };
 for (const [who, rows] of Object.entries(results)) {

@@ -76,6 +76,7 @@ parameters:
         - registers
         - reservations
         - reviews
+        - signups
         - site_blocks
         - site_post_categories
         - site_posts
@@ -95,6 +96,7 @@ parameters:
         - tenant_counters
         - tenant_gateways
         - tenant_modules
+        - tenant_notes
         - tenant_pages
         - tenant_settings
         - tenant_sites

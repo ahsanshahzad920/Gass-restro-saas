@@ -42,6 +42,7 @@ Reports may need raw SQL. To allow one:
 | Allowed class | Reason |
 |---|---|
 | `App\Support\Database\TenantBuilder` | Implements the guard itself |
+| `App\Actions\Tenants\PurgeTenant` | Permanently deletes one restaurant: every table with its tenant_id (found from the schema) for that one id only. Only test restaurants and restaurants deleted more than 30 days ago. |
 
 Migrations are not analysed. They run without a restaurant and change structure rather than read data.
 

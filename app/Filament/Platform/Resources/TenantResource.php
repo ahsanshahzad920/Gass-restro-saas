@@ -4,41 +4,41 @@ declare(strict_types=1);
 
 namespace App\Filament\Platform\Resources;
 
-use App\Actions\Impersonation\StartImpersonation;
-use App\Actions\Tenants\ChangeTenantStatus;
-use App\Billing\SubscriptionService;
 use App\Enums\SubscriptionStatus;
 use App\Enums\TenantStatus;
 use App\Filament\Platform\PlatformResource;
+use App\Filament\Platform\Resources\TenantResource\TenantActions;
 use App\Models\Plan;
-use App\Models\PlanPrice;
 use App\Models\Tenant;
 use BackedEnum;
-use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
-use Filament\Forms\Components\Select;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
-use Filament\Notifications\Notification;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
+use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\HtmlString;
 use UnitEnum;
 
-/** Every restaurant: plan, subscription state, status changes, trial extensions, comped plans and impersonation. */
+/** Every restaurant: list with filters, a full restaurant page with tabs, manual creation and the actions in TenantActions. */
 class TenantResource extends PlatformResource
 {
     protected static ?string $model = Tenant::class;
 
     protected static string $permissionModule = 'tenants';
 
-    protected static array $permissionAbilities = ['view_any', 'update'];
+    protected static array $permissionAbilities = ['view_any', 'view', 'create', 'update'];
+
+    protected static array $abilityMap = ['delete' => 'tenants.delete', 'restore' => 'tenants.delete'];
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-store';
 
@@ -47,6 +47,8 @@ class TenantResource extends PlatformResource
     protected static ?int $navigationSort = 10;
 
     protected static ?string $slug = 'tenants';
+
+    protected static ?string $recordTitleAttribute = 'name';
 
     public static function getModelLabel(): string
     {
@@ -58,9 +60,22 @@ class TenantResource extends PlatformResource
         return __('Restaurants');
     }
 
-    public static function canCreate(): bool
+    /** @return Builder<Tenant> */
+    public static function getEloquentQuery(): Builder
     {
-        return false;
+        return Tenant::withTrashed()->with(['owner', 'liveSubscription.plan']);
+    }
+
+    /** @return list<string> */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['name', 'slug', 'owner.email', 'owner.phone'];
+    }
+
+    public static function getGlobalSearchResultDetails(Model $record): array
+    {
+        /** @var Tenant $record */
+        return [__('Owner') => (string) $record->owner?->email, __('Plan') => TenantActions::planLabel($record)];
     }
 
     public static function form(Schema $schema): Schema
@@ -68,46 +83,50 @@ class TenantResource extends PlatformResource
         return $schema->columns(2)->components([
             TextInput::make('name')->label(__('Name'))->required()->maxLength(120),
             TextInput::make('cuisine')->label(__('Cuisine'))->maxLength(64),
-            Toggle::make('show_on_landing')->label(__('Show on the landing page'))->helperText(__('Only with the owner\'s permission. Demo restaurants are never shown on a live site.')),
-            Toggle::make('is_demo')->label(__('Demo restaurant')),
+            Toggle::make('show_on_landing')->label(__('Show on the landing page'))->helperText(__('Only with the owner\'s permission.')),
             TextInput::make('featured_sort')->label(__('Landing order'))->numeric()->minValue(0)->default(0),
+            Toggle::make('is_demo')->label(__('Demo restaurant')),
+            Toggle::make('is_test')->label(__('Test restaurant (hidden, deleted by checks)')),
         ]);
     }
 
     public static function table(Table $table): Table
     {
+        $statusColor = fn (?SubscriptionStatus $s): string => match ($s) {
+            SubscriptionStatus::Active => 'success', SubscriptionStatus::Trialing => 'info', SubscriptionStatus::PastDue => 'danger', default => 'gray',
+        };
+
         return $table
-            ->modifyQueryUsing(fn (Builder $query) => $query->with(['owner', 'liveSubscription.plan']))
             ->defaultSort('created_at', 'desc')
+            ->recordUrl(fn (Tenant $record): ?string => static::can('view', $record) ? static::getUrl('view', ['record' => $record]) : null)
             ->columns([
-                TextColumn::make('name')->label(__('Restaurant'))->searchable()->sortable()
-                    ->description(fn (Tenant $record): string => $record->slug.'.'.config('dinein.central_domain'))
-                    ->url(fn (Tenant $record): string => $record->url(), shouldOpenInNewTab: true),
-                TextColumn::make('owner.email')->label(__('Owner'))->searchable()->toggleable(),
+                TextColumn::make('name')->label(__('Restaurant'))->searchable(['name', 'slug'])->sortable()->wrap()
+                    ->formatStateUsing(fn (Tenant $record): HtmlString => new HtmlString(
+                        '<span class="font-semibold">'.e($record->name).'</span>'
+                        .($record->is_demo ? ' <span class="rounded bg-gray-200 px-1.5 text-[10px] font-bold uppercase text-gray-700">'.e(__('Demo')).'</span>' : '')
+                        .($record->is_test ? ' <span class="rounded bg-warning-200 px-1.5 text-[10px] font-bold uppercase text-warning-800">'.e(__('Test')).'</span>' : '')
+                        .($record->trashed() ? ' <span class="rounded bg-danger-100 px-1.5 text-[10px] font-bold uppercase text-danger-700">'.e(__('Deleted')).'</span>' : '')
+                        .'<br><span class="text-xs text-gray-500">'.e($record->slug.'.'.config('dinein.central_domain')).' · '.e((string) $record->owner?->email).'</span>')),
+                TextColumn::make('owner.email')->label(__('Owner'))->searchable()->hidden(),
+                TextColumn::make('owner.phone')->searchable()->hidden(),
+                TextColumn::make('plan')->label(__('Plan'))
+                    ->state(fn (Tenant $record): HtmlString => new HtmlString(
+                        e(TenantActions::planLabel($record))
+                        .($record->liveSubscription ? '<br><span class="text-xs font-semibold text-'.$statusColor($record->liveSubscription->status).'-600">'.e(__(str_replace('_', ' ', ucfirst($record->liveSubscription->status->value)))).($record->liveSubscription->status === SubscriptionStatus::Trialing && $record->liveSubscription->trial_ends_at ? ' · '.e(__('ends :d', ['d' => $record->liveSubscription->trial_ends_at->toFormattedDateString()])) : '').'</span>' : ''))),
                 TextColumn::make('status')->label(__('Status'))->badge()
                     ->formatStateUsing(fn (Tenant $record): string => $record->status->label())
                     ->color(fn (Tenant $record): string => match ($record->status) {
-                        TenantStatus::Active => 'success',
-                        TenantStatus::Suspended, TenantStatus::Rejected, TenantStatus::Closed => 'danger',
-                        default => 'warning',
+                        TenantStatus::Active => 'success', TenantStatus::Suspended, TenantStatus::Rejected, TenantStatus::Closed => 'danger', default => 'warning',
                     }),
-                TextColumn::make('liveSubscription.plan.name')->label(__('Plan'))->placeholder(__('No plan')),
-                TextColumn::make('liveSubscription.status')->label(__('Billing'))->badge()->placeholder('—')
-                    ->formatStateUsing(fn ($state): string => __(str_replace('_', ' ', ucfirst($state instanceof SubscriptionStatus ? $state->value : (string) $state))))
-                    ->color(fn ($state): string => match ($state) {
-                        SubscriptionStatus::Active => 'success',
-                        SubscriptionStatus::Trialing => 'info',
-                        SubscriptionStatus::PastDue => 'danger',
-                        default => 'gray',
-                    }),
-                TextColumn::make('liveSubscription.trial_ends_at')->label(__('Trial ends'))->date()->placeholder('—')->toggleable(),
-                TextColumn::make('country_code')->label(__('Country'))->toggleable(),
-                IconColumn::make('show_on_landing')->label(__('On landing'))->boolean()->toggleable(),
+                TextColumn::make('country_code')->label(__('Country'))->toggleable(isToggledHiddenByDefault: true),
+                IconColumn::make('show_on_landing')->label(__('On landing'))->boolean()->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('created_at')->label(__('Joined'))->date()->sortable(),
             ])
             ->filters([
-                SelectFilter::make('status')->label(__('Status'))->options(collect(TenantStatus::cases())->mapWithKeys(fn (TenantStatus $s): array => [$s->value => $s->label()])->all()),
-                SelectFilter::make('plan')->label(__('Plan'))->options(fn (): array => Plan::query()->pluck('name', 'id')->all())
+                TernaryFilter::make('hide_test')->label(__('Test restaurants'))->placeholder(__('Hide'))->trueLabel(__('Show too'))->falseLabel(__('Only test'))
+                    ->queries(true: fn (Builder $query) => $query, false: fn (Builder $query) => $query->where('is_test', true), blank: fn (Builder $query) => $query->where('is_test', false)),
+                TernaryFilter::make('is_demo')->label(__('Demo')),
+                SelectFilter::make('plan')->label(__('Plan'))->options(fn (): array => Plan::query()->orderBy('sort')->pluck('name', 'id')->all())
                     ->query(fn (Builder $query, array $data) => $data['value'] ? $query->whereHas('liveSubscription', fn (Builder $s) => $s->where('plan_id', $data['value'])) : $query),
                 SelectFilter::make('billing')->label(__('Billing'))
                     ->options(['trialing' => __('Trialing'), 'active' => __('Active'), 'past_due' => __('Past due'), 'none' => __('No plan')])
@@ -116,56 +135,31 @@ class TenantResource extends PlatformResource
                         'none' => $query->whereDoesntHave('liveSubscription'),
                         default => $query->whereHas('liveSubscription', fn (Builder $s) => $s->where('status', $data['value'])),
                     }),
-                TernaryFilter::make('show_on_landing')->label(__('On landing')),
-                TernaryFilter::make('is_demo')->label(__('Demo')),
+                SelectFilter::make('gateway')->label(__('Gateway'))->options(['stripe' => 'Stripe', 'paypal' => 'PayPal', 'offline' => __('Manual / trial')])
+                    ->query(fn (Builder $query, array $data) => $data['value'] ? $query->whereHas('liveSubscription', fn (Builder $s) => $s->where('gateway', $data['value'])) : $query),
+                SelectFilter::make('country_code')->label(__('Country'))->options(fn (): array => Tenant::query()->whereNotNull('country_code')->distinct()->orderBy('country_code')->pluck('country_code', 'country_code')->all()),
+                Filter::make('trial_ending')->label(__('Trial ends within 7 days'))
+                    ->query(fn (Builder $query) => $query->whereHas('liveSubscription', fn (Builder $s) => $s->where('status', 'trialing')->whereBetween('trial_ends_at', [now(), now()->addDays(7)]))),
+                Filter::make('suspended')->label(__('Suspended'))->query(fn (Builder $query) => $query->where('status', TenantStatus::Suspended)),
+                Filter::make('created')->schema([DatePicker::make('from')->label(__('Joined from')), DatePicker::make('until')->label(__('Joined until'))])
+                    ->query(fn (Builder $query, array $data) => $query
+                        ->when($data['from'] ?? null, fn (Builder $q, $d) => $q->whereDate('created_at', '>=', $d))
+                        ->when($data['until'] ?? null, fn (Builder $q, $d) => $q->whereDate('created_at', '<=', $d))),
+                TrashedFilter::make(),
             ])
             ->recordActions([
-                ActionGroup::make([
-                    EditAction::make(),
-                    Action::make('impersonate')->label(__('Sign in as owner'))->icon('lucide-log-in')
-                        ->authorize(fn (): bool => self::allowed('tenants.impersonate'))
-                        ->schema([
-                            TextInput::make('reason')->label(__('Reason (logged)'))->required()->minLength(5)->maxLength(255),
-                            TextInput::make('password')->label(__('Your password'))->password()->required()
-                                ->rule(fn () => fn (string $attribute, mixed $value, \Closure $fail) => Hash::check((string) $value, (string) auth()->user()?->password) ? null : $fail(__('The password is incorrect.'))),
-                        ])
-                        ->action(function (Tenant $record, array $data): void {
-                            app(StartImpersonation::class)->handle(request(), auth()->user(), $record, $data['reason']);
-                            redirect()->route('panel.home', $record->slug);
-                        }),
-                    Action::make('suspend')->label(__('Suspend'))->icon('lucide-pause')->color('danger')
-                        ->authorize(fn (): bool => self::allowed('tenants.suspend'))->visible(fn (Tenant $record): bool => $record->status === TenantStatus::Active)
-                        ->schema([TextInput::make('reason')->label(__('Reason shown to the owner'))->required()->maxLength(255)])
-                        ->action(fn (Tenant $record, array $data) => app(ChangeTenantStatus::class)->handle($record, TenantStatus::Suspended, auth()->user(), $data['reason'])),
-                    Action::make('activate')->label(__('Activate'))->icon('lucide-play')->color('success')
-                        ->authorize(fn (): bool => self::allowed('tenants.suspend'))->visible(fn (Tenant $record): bool => in_array($record->status, [TenantStatus::Suspended, TenantStatus::PendingReview, TenantStatus::Rejected], true))
-                        ->requiresConfirmation()
-                        ->action(fn (Tenant $record) => app(ChangeTenantStatus::class)->handle($record, TenantStatus::Active, auth()->user())),
-                    Action::make('extendTrial')->label(__('Extend trial'))->icon('lucide-calendar-plus')
-                        ->authorize(fn (): bool => self::allowed('tenants.extend_trial'))->visible(fn (Tenant $record): bool => $record->liveSubscription?->status === SubscriptionStatus::Trialing)
-                        ->schema([TextInput::make('days')->label(__('Extra days'))->numeric()->required()->minValue(1)->maxValue(90)->default(7)])
-                        ->action(function (Tenant $record, array $data): void {
-                            app(SubscriptionService::class)->extendTrial($record->liveSubscription, (int) $data['days'], auth()->user());
-                            Notification::make()->title(__('Trial extended.'))->success()->send();
-                        }),
-                    Action::make('givePlan')->label(__('Start a trial or comped plan'))->icon('lucide-gift')
-                        ->authorize(fn (): bool => self::allowed('tenants.give_comp_plan'))->visible(fn (Tenant $record): bool => $record->liveSubscription === null)
-                        ->schema([
-                            Select::make('price')->label(__('Plan'))->required()
-                                ->options(fn (): array => PlanPrice::query()->with('plan')->where('is_active', true)->get()
-                                    ->mapWithKeys(fn (PlanPrice $p): array => [$p->id => $p->plan->name.' · '.$p->amount()->format().' / '.$p->interval->value])->all()),
-                            TextInput::make('days')->label(__('Days'))->numeric()->required()->minValue(1)->maxValue(365)->default(14),
-                        ])
-                        ->action(function (Tenant $record, array $data): void {
-                            app(SubscriptionService::class)->startTrial($record, PlanPrice::query()->with('plan')->findOrFail($data['price']), (int) $data['days']);
-                            Notification::make()->title(__('Plan started.'))->success()->send();
-                        }),
-                ]),
-            ]);
+                ActionGroup::make([EditAction::make(), ...TenantActions::all()]),
+            ])
+            ->emptyStateHeading(__('No restaurants match'))
+            ->emptyStateDescription(__('Clear the filters, or create a restaurant for a customer by hand.'));
     }
 
     public static function getPages(): array
     {
-        return ['index' => TenantResource\ManageTenants::route('/')];
+        return [
+            'index' => TenantResource\ListTenants::route('/'),
+            'create' => TenantResource\CreateTenantPage::route('/create'),
+            'view' => TenantResource\ViewTenant::route('/{record}'),
+        ];
     }
 }

@@ -1,0 +1,141 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\Platform\Resources\TenantResource;
+
+use App\Billing\SubscriptionService;
+use App\Enums\UsageMetric;
+use App\Filament\Platform\Resources\TenantResource;
+use App\Jobs\CheckCustomDomain;
+use App\Models\Activity;
+use App\Models\Branch;
+use App\Models\Domain;
+use App\Models\Membership;
+use App\Models\Subscription;
+use App\Models\SubscriptionPayment;
+use App\Models\Tenant;
+use App\Models\TenantNote;
+use App\Models\TenantSite;
+use App\Support\Tenancy\TenantPlan;
+use App\Support\Website\ThemeRegistry;
+use Filament\Actions\ActionGroup;
+use Filament\Notifications\Notification;
+use Filament\Resources\Pages\ViewRecord;
+use Illuminate\Support\Collection;
+
+/** One restaurant: header with status and plan, and tabs for overview, subscription, payments, domains, staff, activity and notes. */
+class ViewTenant extends ViewRecord
+{
+    protected static string $resource = TenantResource::class;
+
+    protected string $view = 'filament.platform.tenant-view';
+
+    public string $note = '';
+
+    public function tenant(): Tenant
+    {
+        /** @var Tenant */
+        return $this->getRecord();
+    }
+
+    public function getTitle(): string
+    {
+        return $this->tenant()->name;
+    }
+
+    protected function getHeaderActions(): array
+    {
+        $all = TenantActions::all();
+
+        return [...array_slice($all, 0, 2), ActionGroup::make(array_slice($all, 2))->label(__('Actions'))->button()->icon('lucide-ellipsis')];
+    }
+
+    /** @return array{site: ?TenantSite, logo: ?string, theme: ?string, branch: ?object, mrr: string} */
+    public function overview(): array
+    {
+        return $this->tenant()->run(function (): array {
+            $site = TenantSite::query()->first();
+
+            return [
+                'site' => $site,
+                'logo' => $site?->getFirstMediaUrl('logo') ?: null,
+                'theme' => app(ThemeRegistry::class)->find($site?->theme_key)?->name,
+                'branch' => Branch::query()->where('is_default', true)->first(),
+                'mrr' => TenantActions::mrr($this->tenant()),
+            ];
+        });
+    }
+
+    /** @return list<array{label: string, used: int, limit: int|null}> */
+    public function usage(): array
+    {
+        $plan = app(TenantPlan::class);
+
+        return array_map(fn (UsageMetric $m): array => ['label' => ucfirst($m->label()), 'used' => $plan->usage($this->tenant(), $m), 'limit' => $plan->limit($this->tenant(), $m)], UsageMetric::cases());
+    }
+
+    /** @return Collection<int, Subscription> */
+    public function subscriptions(): Collection
+    {
+        return Subscription::withoutTenancy()->with(['plan', 'coupon'])->where('tenant_id', $this->tenant()->id)->latest('id')->get();
+    }
+
+    public function currentSubscription(): ?Subscription
+    {
+        return app(SubscriptionService::class)->current($this->tenant());
+    }
+
+    /** @return Collection<int, SubscriptionPayment> */
+    public function payments(): Collection
+    {
+        return SubscriptionPayment::withoutTenancy()->with(['invoice' => fn ($q) => $q->withoutGlobalScopes()])->where('tenant_id', $this->tenant()->id)->latest('id')->limit(50)->get();
+    }
+
+    /** @return Collection<int, Domain> */
+    public function domains(): Collection
+    {
+        return Domain::withoutTenancy()->where('tenant_id', $this->tenant()->id)->orderByDesc('is_primary')->get();
+    }
+
+    /** @return Collection<int, Membership> */
+    public function staff(): Collection
+    {
+        return Membership::withoutTenancy()->with('user')->where('tenant_id', $this->tenant()->id)->get();
+    }
+
+    /** @return Collection<int, Activity> */
+    public function activity(): Collection
+    {
+        $t = $this->tenant();
+
+        return Activity::query()->with('causer')
+            ->where(fn ($q) => $q->where('tenant_id', $t->id)->orWhere(fn ($s) => $s->where('subject_type', $t->getMorphClass())->where('subject_id', $t->id)))
+            ->latest('id')->limit(100)->get();
+    }
+
+    /** @return Collection<int, TenantNote> */
+    public function notes(): Collection
+    {
+        return TenantNote::query()->with('user')->where('tenant_id', $this->tenant()->id)->latest('id')->get();
+    }
+
+    public function addNote(): void
+    {
+        abort_unless(auth()->user()?->canPlatform('tenants.update') ?? false, 403);
+        $this->validate(['note' => ['required', 'string', 'max:5000']]);
+        TenantNote::query()->create(['tenant_id' => $this->tenant()->id, 'user_id' => auth()->id(), 'body' => $this->note]);
+        activity('platform')->causedBy(auth()->user())->performedOn($this->tenant())->event('tenant.note_added')->log('Added a note — '.$this->tenant()->name);
+        $this->note = '';
+        Notification::make()->title(__('Note added.'))->success()->send();
+    }
+
+    public function verifyDomain(int $id): void
+    {
+        abort_unless(auth()->user()?->canPlatform('tenants.update') ?? false, 403);
+        $domain = Domain::withoutTenancy()->where('tenant_id', $this->tenant()->id)->findOrFail($id);
+        CheckCustomDomain::dispatch($domain->id);
+        activity('platform')->causedBy(auth()->user())->performedOn($this->tenant())->event('tenant.domain_check')->log('Started a DNS check for '.$domain->domain);
+        Notification::make()->title(__('Checking :domain. Refresh in a minute.', ['domain' => $domain->domain]))->success()->send();
+    }
+}

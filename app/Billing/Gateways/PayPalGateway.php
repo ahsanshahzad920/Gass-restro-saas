@@ -116,7 +116,12 @@ final readonly class PayPalGateway implements PaymentGateway
         $this->call('post', "v1/billing/subscriptions/{$subscription->gateway_subscription_id}/activate", ['reason' => 'Resumed']);
     }
 
-    public function swap(Subscription $subscription, PlanPrice $price, string $returnUrl): ?string
+    public function refresh(Subscription $subscription): void
+    {
+        $this->apply($subscription, $this->call('get', 'v1/billing/subscriptions/'.$subscription->gateway_subscription_id));
+    }
+
+    public function swap(Subscription $subscription, PlanPrice $price, string $returnUrl, bool $prorate = true): ?string
     {
         $remote = $this->call('post', "v1/billing/subscriptions/{$subscription->gateway_subscription_id}/revise", [
             'plan_id' => $this->planId($price),
