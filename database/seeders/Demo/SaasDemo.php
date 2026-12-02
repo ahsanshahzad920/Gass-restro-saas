@@ -96,7 +96,7 @@ final class SaasDemo
         $trialEnd = $joined->addDays(14);
         $paidFrom = $trialEnd;
         $periods = $state === 'trialing' ? 0 : ($price->interval->value === 'yearly' ? 1 : $months);
-        $periodEnd = $price->interval->value === 'yearly' ? $paidFrom->addYear() : $paidFrom->addMonths($periods);
+        $periodEnd = $price->interval->value === 'yearly' ? $paidFrom->addYear() : $paidFrom->addMonthsNoOverflow($periods);
         $gateway = $i % 3 === 2 ? 'paypal' : 'stripe';
 
         $sub = new Subscription(['plan_id' => $price->plan_id, 'plan_price_id' => $price->id, 'interval' => $price->interval, 'currency_code' => $price->currency_code, 'gateway' => $state === 'trialing' ? 'offline' : $gateway]);
@@ -125,8 +125,8 @@ final class SaasDemo
         ])->save();
 
         for ($p = 0; $p < $periods; $p++) {
-            $start = $price->interval->value === 'yearly' ? $paidFrom : $paidFrom->addMonths($p);
-            $end = $price->interval->value === 'yearly' ? $start->addYear() : $start->addMonth();
+            $start = $price->interval->value === 'yearly' ? $paidFrom : $paidFrom->addMonthsNoOverflow($p);
+            $end = $price->interval->value === 'yearly' ? $start->addYear() : $start->addMonthNoOverflow();
             if ($start->isFuture()) {
                 break;
             }

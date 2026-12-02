@@ -4,19 +4,20 @@ declare(strict_types=1);
 
 namespace App\Filament\Platform\Pages;
 
-use App\Billing\Metrics;
+use App\Billing\Reports as ReportData;
 use App\Filament\Platform\Concerns\HasPlatformPermission;
-use App\Models\SubscriptionPayment;
-use App\Support\Money\Money;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
-use Filament\Forms\Components\DatePicker;
 use Filament\Pages\Page;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use UnitEnum;
 
-/** Month by month: net revenue per currency, new restaurants and paying restaurants lost; CSV of payments. */
+/**
+ * Platform reports in tabs: monthly overview, MRR movement, cohorts, trial → paid, revenue breakdown,
+ * LTV/ARPA and failed-payment recovery. Date range, currency and "include demo data" apply to every tab;
+ * each tab exports its table as CSV.
+ */
 class Reports extends Page
 {
     use HasPlatformPermission;
@@ -33,6 +34,21 @@ class Reports extends Page
 
     protected string $view = 'filament.platform.reports';
 
+    public const array TABS = [
+        'monthly' => 'Monthly overview', 'mrrMovement' => 'MRR movement', 'cohorts' => 'Churn & retention', 'conversion' => 'Trial → paid',
+        'revenueBreakdown' => 'Revenue by plan / gateway / country', 'ltv' => 'LTV & ARPA', 'recovery' => 'Failed payment recovery',
+    ];
+
+    public string $tab = 'monthly';
+
+    public string $from = '';
+
+    public string $until = '';
+
+    public string $currency = 'AUD';
+
+    public bool $demo = false;
+
     public static function getNavigationLabel(): string
     {
         return __('Revenue & growth');
@@ -43,58 +59,40 @@ class Reports extends Page
         return __('Revenue & growth');
     }
 
-    /** @return array{currencies: list<string>, rows: list<array{month: string, revenue: list<string>, signups: int, churned: int}>, mrr: list<string>} */
+    public function mount(): void
+    {
+        $this->from = now()->startOfMonth()->subMonths(11)->toDateString();
+        $this->until = now()->toDateString();
+    }
+
+    /** @return array{columns: list<string>, rows: list<list<string|int>>, note: ?string} */
     public function report(): array
     {
-        $m = app(Metrics::class);
-        $currencies = $m->currencies();
-        $revenue = array_combine($currencies, array_map(fn (string $c): array => $m->revenueByMonth($c), $currencies)) ?: [];
-        $signups = $m->signupsByMonth();
-        $churn = $m->churnByMonth();
+        $tab = array_key_exists($this->tab, self::TABS) ? $this->tab : 'monthly';
+        $from = CarbonImmutable::parse($this->from ?: now()->subYear()->toDateString())->startOfDay();
+        $until = CarbonImmutable::parse($this->until ?: now()->toDateString())->endOfDay();
 
-        $rows = [];
-        foreach (array_reverse(array_keys($signups)) as $month) {
-            $rows[] = [
-                'month' => CarbonImmutable::createFromFormat('Y-m', $month)->format('F Y'),
-                'revenue' => array_map(fn (array $byMonth, string $c): string => (new Money($byMonth[$month] ?? 0, $c))->format(), $revenue, array_keys($revenue)),
-                'signups' => $signups[$month],
-                'churned' => $churn[$month] ?? 0,
-            ];
-        }
-
-        return [
-            'currencies' => $currencies,
-            'rows' => $rows,
-            'mrr' => array_map(fn (int $v, string $c): string => (new Money($v, $c))->format(), $m->mrr(), array_keys($m->mrr())),
-        ];
+        return (new ReportData($from, $until, in_array($this->currency, ['AUD', 'USD'], true) ? $this->currency : 'AUD', $this->demo))->{$tab}();
     }
 
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('csv')->label(__('Download payments (CSV)'))->icon('lucide-download')->authorize(fn (): bool => auth()->user()?->canPlatform('reports.export') ?? false)
-                ->schema([
-                    DatePicker::make('from')->label(__('From'))->required()->default(now()->startOfYear()),
-                    DatePicker::make('to')->label(__('To'))->required()->default(now()),
-                ])
-                ->action(fn (array $data): StreamedResponse => response()->streamDownload(function () use ($data): void {
-                    $out = fopen('php://output', 'w');
-                    fputcsv($out, ['paid_at', 'restaurant', 'plan', 'invoice', 'gateway', 'currency', 'amount', 'refunded', 'net', 'status']);
-                    SubscriptionPayment::withoutTenancy()->with(['subscription' => fn ($q) => $q->withoutGlobalScopes(), 'subscription.tenant', 'subscription.plan', 'invoice' => fn ($q) => $q->withoutGlobalScopes()])
-                        ->whereBetween('paid_at', [CarbonImmutable::parse($data['from'])->startOfDay(), CarbonImmutable::parse($data['to'])->endOfDay()])
-                        ->orderBy('paid_at')
-                        ->chunk(500, function ($payments) use ($out): void {
-                            foreach ($payments as $p) {
-                                fputcsv($out, [
-                                    $p->paid_at?->toDateTimeString(), $p->subscription->tenant->name ?? '', $p->subscription->plan->name ?? '', $p->invoice->number ?? '',
-                                    $p->gateway->value, $p->currency_code,
-                                    (new Money($p->amount_minor, $p->currency_code))->toDecimal(), (new Money($p->refunded_minor, $p->currency_code))->toDecimal(),
-                                    (new Money($p->amount_minor - $p->refunded_minor, $p->currency_code))->toDecimal(), $p->status->value,
-                                ]);
-                            }
-                        });
-                    fclose($out);
-                }, 'payments-'.$data['from'].'-'.$data['to'].'.csv', ['Content-Type' => 'text/csv'])),
+            Action::make('csv')->label(__('Export this table (CSV)'))->icon('lucide-download')
+                ->authorize(fn (): bool => auth()->user()?->canPlatform('reports.export') ?? false)
+                ->action(function (): StreamedResponse {
+                    $r = $this->report();
+                    activity('platform')->causedBy(auth()->user())->event('report.exported')->withProperties(['tab' => $this->tab, 'currency' => $this->currency])->log('Exported report '.$this->tab);
+
+                    return response()->streamDownload(function () use ($r): void {
+                        $out = fopen('php://output', 'w');
+                        fputcsv($out, $r['columns']);
+                        foreach ($r['rows'] as $row) {
+                            fputcsv($out, $row);
+                        }
+                        fclose($out);
+                    }, 'report-'.$this->tab.'-'.$this->currency.'-'.now()->format('Ymd').'.csv', ['Content-Type' => 'text/csv']);
+                }),
         ];
     }
 }

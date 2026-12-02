@@ -278,6 +278,7 @@ final readonly class SubscriptionService
         if ($price->id === $subscription->plan_price_id) {
             return null;
         }
+        $fromPrice = $subscription->plan_price_id;
         if ($price->currency_code !== $subscription->currency_code && $this->onGateway($subscription)) {
             throw new BillingException(__('Choose a price in :currency, or cancel and subscribe again in the other currency.', ['currency' => $subscription->currency_code]));
         }
@@ -300,7 +301,7 @@ final readonly class SubscriptionService
             $this->within($subscription->tenant, fn () => $subscription->forceFill(['pending_plan_price_id' => $price->id])->save());
         }
 
-        activity('billing')->causedBy($by)->performedOn($subscription)->event('subscription.swapped')->withProperties(['to' => $price->id, 'now' => $upgrade])->log('Changed plan');
+        activity('billing')->causedBy($by)->performedOn($subscription)->event('subscription.swapped')->withProperties(['from' => $fromPrice, 'to' => $price->id, 'now' => $upgrade])->log('Changed plan');
         $this->changed($subscription->tenant);
         if ($upgrade && $url === null) {
             $this->notify($subscription->refresh(), 'plan_changed', ['amount' => $price->amount()->format().' / '.$price->interval->value]);
