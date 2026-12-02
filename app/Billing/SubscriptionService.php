@@ -78,6 +78,9 @@ final readonly class SubscriptionService
     public function checkout(Tenant $tenant, PlanPrice $price, GatewayKey $gateway, ?PlatformCoupon $coupon = null): string
     {
         $owner = $tenant->owner ?? throw new BillingException(__('This restaurant has no owner.'));
+        if (! in_array($gateway, app(Gateways::class)->available(), true)) {
+            throw new BillingException(__('This payment method is not available right now. Choose another one.'));
+        }
         $price->loadMissing('plan');
         $trial = $this->current($tenant);
         $subscription = $this->within($tenant, function () use ($price, $gateway, $coupon, $trial): Subscription {

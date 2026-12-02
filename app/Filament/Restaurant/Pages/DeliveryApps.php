@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Restaurant\Pages;
 
 use App\Filament\Restaurant\RestaurantResource;
+use App\Filament\Support\Autofill;
 use App\Models\Branch;
 use App\Models\Integration;
 use App\Models\MenuItem;
@@ -57,8 +58,8 @@ class DeliveryApps extends Page implements HasTable
             Select::make('provider')->label(__('App'))->options(Aggregators::providers())->default('uber_eats')->required()->native(),
             Select::make('branch_id')->label(__('Branch'))->options(fn (): array => Branch::query()->where('is_active', true)->pluck('name', 'id')->all())->required()->native(),
             Select::make('driver')->label(__('Mode'))->options(['fake' => __('Try it out (nothing is sent)'), 'live' => __('Live')])->default('fake')->required()->native(),
-            TextInput::make('client_id')->label(__('Client ID')),
-            TextInput::make('client_secret')->label(__('Client secret'))->password()->revealable()->helperText(__('Saved encrypted. Leave empty to keep the saved one.')),
+            TextInput::make('client_id')->label(__('Client ID'))->autocomplete('off')->extraInputAttributes(Autofill::IGNORE, merge: true),
+            TextInput::make('client_secret')->label(__('Client secret'))->password()->revealable()->autocomplete('new-password')->extraInputAttributes(Autofill::IGNORE, merge: true)->helperText(__('Saved encrypted. Leave empty to keep the saved one.')),
             TextInput::make('store_id')->label(__('Store ID')),
             Toggle::make('is_enabled')->label(__('Take orders'))->default(true),
         ];

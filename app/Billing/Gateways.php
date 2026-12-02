@@ -28,7 +28,7 @@ final class Gateways
         };
     }
 
-    /** @return list<GatewayKey> Gateways that are switched on and have credentials, in display order. */
+    /** @return list<GatewayKey> Gateways that are switched on, have credentials and passed "Test connection", in display order. */
     public function available(): array
     {
         $rows = PlatformGateway::query()->orderBy('sort')->get()->keyBy(fn (PlatformGateway $g): string => $g->gateway->value);
@@ -36,7 +36,7 @@ final class Gateways
         return array_values(array_filter(self::SUPPORTED, function (GatewayKey $key) use ($rows): bool {
             $row = $rows->get($key->value);
 
-            return ($row === null || $row->is_enabled) && $this->get($key)->configured();
+            return $row !== null && $row->is_enabled && $row->last_test_ok && $this->get($key)->configured();
         }));
     }
 

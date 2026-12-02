@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Platform\Pages;
 
 use App\Filament\Platform\Concerns\HasPlatformPermission;
+use App\Filament\Support\Autofill;
 use App\Http\Middleware\PlatformSecurity;
 use App\Models\Page as CmsPage;
 use App\Support\Settings\PlatformSettings as Settings;
@@ -175,9 +176,9 @@ class PlatformSettings extends Page
                 Tab::make(__('Integrations'))->columns(2)->schema([
                     TextInput::make('ga_id')->label(__('Google Analytics ID (landing)'))->placeholder('G-XXXXXXX')->maxLength(40),
                     TextInput::make('meta_pixel')->label(__('Meta Pixel ID (landing)'))->maxLength(40),
-                    TextInput::make('turnstile_site_key')->label(__('Cloudflare Turnstile site key (sign-up and contact forms)'))->maxLength(100),
-                    TextInput::make('turnstile_secret')->label(__('Turnstile secret'))->password()->revealable()->maxLength(100)->placeholder($saved('integrations.turnstile_secret')),
-                    TextInput::make('maps_key')->label(__('Google Maps API key'))->password()->revealable()->maxLength(100)->placeholder($saved('integrations.maps_key')),
+                    TextInput::make('turnstile_site_key')->label(__('Cloudflare Turnstile site key (sign-up and contact forms)'))->autocomplete('off')->extraInputAttributes(Autofill::IGNORE, merge: true)->maxLength(100),
+                    TextInput::make('turnstile_secret')->label(__('Turnstile secret'))->password()->revealable()->autocomplete('new-password')->extraInputAttributes(Autofill::IGNORE, merge: true)->maxLength(100)->placeholder($saved('integrations.turnstile_secret')),
+                    TextInput::make('maps_key')->label(__('Google Maps API key'))->password()->revealable()->autocomplete('new-password')->extraInputAttributes(Autofill::IGNORE, merge: true)->maxLength(100)->placeholder($saved('integrations.maps_key')),
                     TextInput::make('mail_from_name')->label(__('Email "from" name'))->maxLength(80),
                     TextInput::make('mail_from_address')->label(__('Email "from" address'))->email()->maxLength(190),
                 ]),

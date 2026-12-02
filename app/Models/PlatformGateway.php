@@ -15,6 +15,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property bool $is_test_mode
  * @property array<string, mixed>|null $credentials
  * @property int $sort
+ * @property bool $last_test_ok
+ * @property CarbonImmutable|null $last_tested_at
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
@@ -37,6 +39,8 @@ class PlatformGateway extends Model
             'gateway' => PaymentGateway::class,
             'is_enabled' => 'boolean',
             'is_test_mode' => 'boolean',
+            'last_test_ok' => 'boolean',
+            'last_tested_at' => 'immutable_datetime',
             'credentials' => 'encrypted:array',
         ];
     }

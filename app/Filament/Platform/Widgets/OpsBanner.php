@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Filament\Platform\Widgets;
 
+use App\Billing\Gateways;
 use App\Filament\Platform\Concerns\HasPlatformPermission;
+use App\Support\Settings\PlatformSettings;
 use Carbon\CarbonImmutable;
 use Filament\Widgets\Widget;
 use Illuminate\Support\Facades\Cache;
@@ -29,6 +31,28 @@ class OpsBanner extends Widget
         if (app()->isLocal()) {
             Cache::put('ops-banner:dismissed:'.auth()->id(), true, now()->addDay());
         }
+    }
+
+    /**
+     * Configuration gaps that block or weaken billing; shown until fixed (not dismissable).
+     *
+     * @return list<array{string, string}> [text, link]
+     */
+    public function setup(): array
+    {
+        $out = [];
+        if (app(Gateways::class)->available() === []) {
+            $out[] = [__('No payment gateway is ready — signups can only start trials. Save the keys and run Test on Payment gateways.'), url('admin/gateways')];
+        }
+        $s = app(PlatformSettings::class);
+        if ((string) $s->get('platform.legal_name') === '' || (string) $s->get('platform.address') === '' || (string) $s->get('platform.tax_id') === '') {
+            $out[] = [__('Seller details are missing (legal name, address, tax number), so invoices cannot be tax invoices.'), url('admin/settings')];
+        }
+        if ((string) $s->get('platform.support_email') === '') {
+            $out[] = [__('No support email is set; the contact page cannot show one.'), url('admin/settings')];
+        }
+
+        return $out;
     }
 
     /** @return list<string> */
