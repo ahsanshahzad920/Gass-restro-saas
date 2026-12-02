@@ -243,9 +243,15 @@ class User extends Authenticatable implements FilamentUser, HasTenants, MustVeri
         return $tenant instanceof Tenant && $this->getTenants(Filament::getCurrentOrDefaultPanel())->contains('id', $tenant->id);
     }
 
+    /** Local/dev switch (DINEIN_DISABLE_2FA): no two-factor setup and no challenge for anyone. Never in production. */
+    public static function twoFactorBypassed(): bool
+    {
+        return (bool) config('dinein.two_factor_disabled', false) && ! app()->isProduction();
+    }
+
     public function requiresTwoFactor(): bool
     {
-        if (config('dinein.two_factor_disabled') === true && ! app()->isProduction()) {
+        if (self::twoFactorBypassed()) {
             return false;
         }
 
