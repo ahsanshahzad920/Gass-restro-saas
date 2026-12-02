@@ -5,20 +5,20 @@ declare(strict_types=1);
 namespace App\Filament\Platform\Widgets;
 
 use App\Billing\Metrics;
+use App\Filament\Platform\Concerns\HasPlatformPermission;
 use Carbon\CarbonImmutable;
 use Filament\Widgets\ChartWidget;
 
 /** New restaurants per month. */
 class SignupsChart extends ChartWidget
 {
+    use HasPlatformPermission;
+
+    protected static ?string $permission = 'widgets.signups_chart';
+
     protected static ?int $sort = 3;
 
     protected ?string $maxHeight = '280px';
-
-    public static function canView(): bool
-    {
-        return auth()->user()?->canPlatform('dashboard') ?? false;
-    }
 
     public function getHeading(): string
     {

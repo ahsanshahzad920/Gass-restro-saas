@@ -26,7 +26,9 @@ class TestimonialResource extends PlatformResource
 {
     protected static ?string $model = Testimonial::class;
 
-    protected static string $area = 'cms';
+    protected static string $permissionModule = 'testimonials';
+
+    protected static array $permissionAbilities = ['view_any', 'create', 'update', 'delete'];
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-quote';
 

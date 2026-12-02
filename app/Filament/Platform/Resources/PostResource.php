@@ -30,7 +30,9 @@ class PostResource extends PlatformResource
 {
     protected static ?string $model = Post::class;
 
-    protected static string $area = 'cms';
+    protected static string $permissionModule = 'posts';
+
+    protected static array $permissionAbilities = ['view_any', 'create', 'update', 'delete'];
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-newspaper';
 
@@ -57,6 +59,7 @@ class PostResource extends PlatformResource
                 TextInput::make('slug')->label(__('Link'))->required()->alphaDash()->maxLength(160)->unique(ignoreRecord: true),
                 Select::make('post_category_id')->label(__('Category'))->options(fn (): array => PostCategory::query()->orderBy('sort')->pluck('name', 'id')->all()),
                 Select::make('status')->label(__('Status'))->required()->default(PublishStatus::Draft->value)
+                    ->disabled(fn (): bool => ! self::allowed('legal_pages.publish'))
                     ->options([PublishStatus::Draft->value => __('Draft'), PublishStatus::Published->value => __('Published')]),
                 DateTimePicker::make('published_at')->label(__('Publish date'))->default(now()),
                 SpatieMediaLibraryFileUpload::make('cover')->label(__('Cover photo'))->collection('cover')->image()->maxSize(4096),

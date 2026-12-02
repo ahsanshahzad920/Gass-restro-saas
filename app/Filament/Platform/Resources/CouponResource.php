@@ -28,7 +28,11 @@ class CouponResource extends PlatformResource
 {
     protected static ?string $model = PlatformCoupon::class;
 
-    protected static string $area = 'billing';
+    protected static string $permissionModule = 'coupons';
+
+    protected static array $permissionAbilities = ['view_any'];
+
+    protected static array $abilityMap = ['create' => 'coupons.manage', 'update' => 'coupons.manage', 'delete' => 'coupons.manage'];
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-ticket-percent';
 

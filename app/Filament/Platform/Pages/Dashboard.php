@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Filament\Platform\Pages;
 
+use App\Filament\Platform\Concerns\HasPlatformPermission;
 use Filament\Pages\Dashboard as BaseDashboard;
 
 class Dashboard extends BaseDashboard
 {
-    public static function canAccess(): bool
-    {
-        return auth()->user()?->canPlatform('dashboard') ?? false;
-    }
+    use HasPlatformPermission;
+
+    protected static ?string $permission = 'dashboard.access';
 
     public function getTitle(): string
     {

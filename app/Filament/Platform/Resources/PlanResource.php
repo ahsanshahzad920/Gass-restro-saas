@@ -39,7 +39,9 @@ class PlanResource extends PlatformResource
 {
     protected static ?string $model = Plan::class;
 
-    protected static string $area = 'plans';
+    protected static string $permissionModule = 'plans';
+
+    protected static array $permissionAbilities = ['view_any', 'create', 'update'];
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-layers';
 
@@ -114,14 +116,14 @@ class PlanResource extends PlatformResource
                     ->state(fn (Plan $record): string => implode(', ', array_keys(array_filter($record->gateway_ids ?? []))) ?: '—'),
             ])
             ->headerActions([
-                Action::make('syncAll')->label(__('Sync all plans to gateways'))->icon('lucide-refresh-cw')
+                Action::make('syncAll')->label(__('Sync all plans to gateways'))->icon('lucide-refresh-cw')->authorize(fn (): bool => self::allowed('plans.sync_gateways'))
                     ->requiresConfirmation()
                     ->modalDescription(__('Creates or updates products and recurring prices at every enabled gateway. Changed amounts get a new gateway price; existing subscribers keep theirs.'))
                     ->action(fn () => self::sync(Plan::query()->with('prices')->get()->all())),
             ])
             ->recordActions([
                 EditAction::make(),
-                Action::make('sync')->label(__('Sync'))->icon('lucide-refresh-cw')->action(fn (Plan $record) => self::sync([$record])),
+                Action::make('sync')->label(__('Sync'))->icon('lucide-refresh-cw')->authorize(fn (): bool => self::allowed('plans.sync_gateways'))->action(fn (Plan $record) => self::sync([$record])),
             ]);
     }
 

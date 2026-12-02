@@ -39,13 +39,17 @@ use App\Support\Dns\DnsResolver;
 use App\Support\Dns\NativeDnsResolver;
 use App\Support\Modules\ModuleRegistry;
 use App\Support\Modules\TenantModules;
+use App\Support\Platform\PermissionRegistry;
+use App\Support\Platform\PlatformAccess;
 use App\Support\Tenancy\TenantPlan;
 use App\Support\Website\Catalog;
 use App\Support\Website\ThemeRegistry;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Events\MigrationsEnded;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Notifications\Channels\DatabaseChannel;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -64,6 +68,8 @@ class AppServiceProvider extends ServiceProvider
         // Per request, so a long-running worker never keeps one restaurant's answers.
         $this->app->scoped(TenantModules::class);
         $this->app->scoped(TenantPlan::class);
+        $this->app->scoped(PlatformAccess::class);
+        $this->app->singleton(PermissionRegistry::class);
         $this->app->scoped(CurrentBranch::class);
         $this->app->singleton(ThemeRegistry::class);
         $this->app->scoped(Catalog::class);
@@ -108,6 +114,14 @@ class AppServiceProvider extends ServiceProvider
 
         // Platform abilities only. Inside a restaurant, an admin must impersonate and be logged.
         Gate::define('platform.admin', fn (User $user): bool => tenant() === null && $user->isSuperAdmin());
+
+        // Platform permissions (platform.{module}.{ability}): Super admin, per-user deny/allow, then roles. See PlatformAccess.
+        Gate::before(fn ($user, string $ability): ?bool => $user instanceof User && $ability !== 'platform.admin' && str_starts_with($ability, PermissionRegistry::PREFIX)
+            ? app(PlatformAccess::class)->allows($user, $ability)
+            : null);
+
+        // New permissions exist as soon as the code that needs them is deployed.
+        Event::listen(MigrationsEnded::class, fn () => rescue(fn () => Artisan::call('permissions:sync'), report: false));
 
         Subscription::observe(SubscriptionObserver::class);
     }

@@ -32,7 +32,9 @@ class AnnouncementResource extends PlatformResource
 {
     protected static ?string $model = Announcement::class;
 
-    protected static string $area = 'communication';
+    protected static string $permissionModule = 'announcements';
+
+    protected static array $permissionAbilities = ['view_any', 'create', 'update', 'delete'];
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-megaphone';
 
@@ -79,7 +81,7 @@ class AnnouncementResource extends PlatformResource
             ->recordActions([
                 EditAction::make()->mutateDataUsing(fn (array $data): array => $data),
                 Action::make('email')->label(__('Send email'))->icon('lucide-send')
-                    ->visible(fn (Announcement $record): bool => $record->send_email && $record->emailed_at === null)
+                    ->authorize(fn (): bool => self::allowed('announcements.send'))->visible(fn (Announcement $record): bool => $record->send_email && $record->emailed_at === null)
                     ->requiresConfirmation()
                     ->modalDescription(__('Emails every owner of a live restaurant this announcement reaches. It is sent once.'))
                     ->action(function (Announcement $record): void {

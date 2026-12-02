@@ -16,3 +16,6 @@ Schedule::command('backup:run --only-db')->dailyAt('01:30')->onOneServer();
 
 // Subscriptions: trial reminders and ends, grace periods, period-end cancellations/downgrades, abandoned checkouts.
 Schedule::command('billing:lifecycle')->hourly()->withoutOverlapping()->onOneServer();
+
+// Temporary per-user platform permissions.
+Schedule::command('permissions:expire-overrides')->everyFifteenMinutes()->onOneServer();

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Platform\Widgets;
 
 use App\Billing\Metrics;
+use App\Filament\Platform\Concerns\HasPlatformPermission;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
 use Filament\Widgets\ChartWidget;
@@ -12,16 +13,15 @@ use Filament\Widgets\ChartWidget;
 /** Net subscription revenue per month for one currency (currencies are never mixed on one axis). */
 class RevenueChart extends ChartWidget
 {
+    use HasPlatformPermission;
+
+    protected static ?string $permission = 'widgets.revenue_chart';
+
     protected static ?int $sort = 2;
 
     protected ?string $maxHeight = '280px';
 
     public ?string $filter = 'USD';
-
-    public static function canView(): bool
-    {
-        return auth()->user()?->canPlatform('billing') ?? false;
-    }
 
     public function getHeading(): string
     {

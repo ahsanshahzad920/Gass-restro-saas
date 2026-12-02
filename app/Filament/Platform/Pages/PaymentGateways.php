@@ -7,7 +7,9 @@ namespace App\Filament\Platform\Pages;
 use App\Billing\BillingException;
 use App\Billing\Gateways;
 use App\Enums\PaymentGateway as GatewayKey;
+use App\Filament\Platform\Concerns\HasPlatformPermission;
 use App\Models\PlatformGateway;
+use App\Models\User;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;
@@ -26,6 +28,10 @@ use UnitEnum;
  */
 class PaymentGateways extends Page
 {
+    use HasPlatformPermission;
+
+    protected static ?string $permission = 'gateways.access';
+
     protected static string|BackedEnum|null $navigationIcon = 'lucide-plug';
 
     protected static string|UnitEnum|null $navigationGroup = 'Billing';
@@ -45,11 +51,6 @@ class PaymentGateways extends Page
         'paypal' => ['client_id' => false, 'secret' => true, 'webhook_id' => false],
     ];
 
-    public static function canAccess(): bool
-    {
-        return auth()->user()?->canPlatform('settings') ?? false;
-    }
-
     public static function getNavigationLabel(): string
     {
         return __('Payment gateways');
@@ -67,7 +68,7 @@ class PaymentGateways extends Page
             $row = PlatformGateway::query()->firstOrCreate(['gateway' => $gateway], ['is_enabled' => true, 'is_test_mode' => true]);
             $state[$gateway] = ['is_enabled' => $row->is_enabled, 'is_test_mode' => $row->is_test_mode];
             foreach ($fields as $field => $secret) {
-                $state[$gateway][$field] = $secret ? null : ($row->credentials[$field] ?? null);
+                $state[$gateway][$field] = $secret || ! (auth()->user()?->canPlatform('gateways.view_keys') ?? false) ? null : ($row->credentials[$field] ?? null);
             }
         }
         $this->form->fill($state);
@@ -81,28 +82,34 @@ class PaymentGateways extends Page
             Section::make('Stripe')->columns(2)->description(__('Webhook URL: :url · events: checkout.session.completed, customer.subscription.*, invoice.paid, invoice.payment_failed, charge.refunded', ['url' => route('webhooks.billing', 'stripe')]))->schema([
                 Toggle::make('stripe.is_enabled')->label(__('Offer card payments')),
                 Toggle::make('stripe.is_test_mode')->label(__('Test mode'))->helperText(__('Use sk_test_ keys in test mode.')),
-                TextInput::make('stripe.key')->label(__('Publishable key'))->maxLength(255),
+                TextInput::make('stripe.key')->label(__('Publishable key'))->maxLength(255)->visible(fn (): bool => auth()->user()?->canPlatform('gateways.view_keys') ?? false),
                 TextInput::make('stripe.secret')->label(__('Secret key'))->password()->revealable()->maxLength(255)->placeholder($saved('stripe', 'secret')),
                 TextInput::make('stripe.webhook_secret')->label(__('Webhook signing secret'))->password()->revealable()->maxLength(255)->placeholder($saved('stripe', 'webhook_secret')),
             ]),
             Section::make('PayPal')->columns(2)->description(__('Webhook URL: :url · events: BILLING.SUBSCRIPTION.*, PAYMENT.SALE.COMPLETED, PAYMENT.SALE.REFUNDED, PAYMENT.SALE.REVERSED', ['url' => route('webhooks.billing', 'paypal')]))->schema([
                 Toggle::make('paypal.is_enabled')->label(__('Offer PayPal')),
                 Toggle::make('paypal.is_test_mode')->label(__('Sandbox')),
-                TextInput::make('paypal.client_id')->label(__('Client ID'))->maxLength(255),
+                TextInput::make('paypal.client_id')->label(__('Client ID'))->maxLength(255)->visible(fn (): bool => auth()->user()?->canPlatform('gateways.view_keys') ?? false),
                 TextInput::make('paypal.secret')->label(__('Secret'))->password()->revealable()->maxLength(255)->placeholder($saved('paypal', 'secret')),
-                TextInput::make('paypal.webhook_id')->label(__('Webhook ID'))->maxLength(255),
+                TextInput::make('paypal.webhook_id')->label(__('Webhook ID'))->maxLength(255)->visible(fn (): bool => auth()->user()?->canPlatform('gateways.view_keys') ?? false),
             ]),
         ]);
     }
 
     public function save(): void
     {
+        $me = auth()->user();
+        abort_unless($me instanceof User && $me->canPlatform('gateways.update'), 403, __('You do not have permission to change payment gateways.'));
+        $viewKeys = $me->canPlatform('gateways.view_keys');
         $state = $this->form->getState();
         foreach (self::FIELDS as $gateway => $fields) {
             $row = PlatformGateway::query()->where('gateway', $gateway)->firstOrFail();
             $creds = $row->credentials ?? [];
             foreach ($fields as $field => $secret) {
                 $value = trim((string) ($state[$gateway][$field] ?? ''));
+                if (! $secret && ! $viewKeys) {
+                    continue; // hidden from this person, so not in the form: keep the saved value
+                }
                 if ($value !== '' || ! $secret) {
                     $creds[$field] = $value === '' ? null : $value;
                 }
@@ -117,7 +124,7 @@ class PaymentGateways extends Page
 
     protected function getHeaderActions(): array
     {
-        return array_map(fn (GatewayKey $key): Action => Action::make('test'.$key->name)->label(__('Test :gateway', ['gateway' => $key->name]))->icon('lucide-activity')->color('gray')
+        return array_map(fn (GatewayKey $key): Action => Action::make('test'.$key->name)->authorize(fn (): bool => auth()->user()?->canPlatform('gateways.test') ?? false)->label(__('Test :gateway', ['gateway' => $key->name]))->icon('lucide-activity')->color('gray')
             ->action(function () use ($key): void {
                 try {
                     Notification::make()->title(__('Connected: :account', ['account' => app(Gateways::class)->get($key)->testConnection()]))->success()->send();

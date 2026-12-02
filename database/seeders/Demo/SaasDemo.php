@@ -19,6 +19,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Database\Seeders\DemoSeeder;
+use Spatie\Permission\Models\Role;
 
 /**
  * Platform demo: 16 restaurants on Starter, Growth and Pro in USD and AUD, in every billing state
@@ -50,7 +51,10 @@ final class SaasDemo
 
     public static function run(): void
     {
-        foreach ([['admin@example.com', 'Platform Admin', User::SUPER_ADMIN], ['finance@example.com', 'Finance Demo', 'finance'], ['support@example.com', 'Support Demo', 'support']] as [$email, $name, $role]) {
+        // A custom role with no permissions, to check that every Platform page refuses it.
+        Role::query()->firstOrCreate(['name' => 'no-access', 'guard_name' => 'web', 'tenant_id' => User::PLATFORM_TEAM], ['description' => 'Demo: no permissions at all']);
+
+        foreach ([['admin@example.com', 'Platform Admin', User::SUPER_ADMIN], ['finance@example.com', 'Finance Demo', 'finance'], ['support@example.com', 'Support Demo', 'support'], ['content@example.com', 'Content Demo', 'content-editor'], ['auditor@example.com', 'Auditor Demo', 'auditor'], ['noaccess@example.com', 'No Access Demo', 'no-access']] as [$email, $name, $role]) {
             $user = User::query()->where('email', $email)->first()
                 ?? User::factory()->create(['email' => $email, 'name' => $name, 'password' => DemoSeeder::PASSWORD, 'email_verified_at' => now()]);
             $user->setPlatformRole($role);

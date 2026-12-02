@@ -22,7 +22,9 @@ class PageResource extends PlatformResource
 {
     protected static ?string $model = Page::class;
 
-    protected static string $area = 'cms';
+    protected static string $permissionModule = 'pages';
+
+    protected static array $permissionAbilities = ['view_any', 'create', 'update'];
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-file-text';
 
@@ -48,6 +50,7 @@ class PageResource extends PlatformResource
             TextInput::make('title')->label(__('Title'))->required()->maxLength(160),
             TextInput::make('slug')->label(__('Link: /p/…'))->required()->alphaDash()->maxLength(96)->unique(ignoreRecord: true),
             Select::make('status')->label(__('Status'))->required()->default(PublishStatus::Draft->value)
+                ->disabled(fn (): bool => ! self::allowed('legal_pages.publish'))->helperText(fn (): ?string => self::allowed('legal_pages.publish') ? null : __('Publishing needs the "Publish pages" permission.'))
                 ->options([PublishStatus::Draft->value => __('Draft'), PublishStatus::Published->value => __('Published')]),
             MarkdownEditor::make('body')->label(__('Content'))->columnSpanFull(),
         ]);

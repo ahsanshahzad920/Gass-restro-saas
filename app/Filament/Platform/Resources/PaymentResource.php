@@ -27,7 +27,9 @@ class PaymentResource extends PlatformResource
 {
     protected static ?string $model = SubscriptionPayment::class;
 
-    protected static string $area = 'billing';
+    protected static string $permissionModule = 'payments';
+
+    protected static array $permissionAbilities = ['view_any'];
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-receipt';
 
@@ -92,7 +94,7 @@ class PaymentResource extends PlatformResource
             ])
             ->recordActions([
                 Action::make('refund')->label(__('Refund'))->icon('lucide-undo-2')->color('danger')
-                    ->visible(fn (SubscriptionPayment $record): bool => in_array($record->status, [PaymentStatus::Paid, PaymentStatus::PartiallyRefunded], true) && $record->refunded_minor < $record->amount_minor)
+                    ->authorize(fn (): bool => self::allowed('payments.refund'))->visible(fn (SubscriptionPayment $record): bool => in_array($record->status, [PaymentStatus::Paid, PaymentStatus::PartiallyRefunded], true) && $record->refunded_minor < $record->amount_minor)
                     ->schema(fn (SubscriptionPayment $record): array => [
                         TextInput::make('amount')->label(__('Amount (:currency)', ['currency' => $record->currency_code]))->required()->numeric()->minValue(0.01)
                             ->default((new Money($record->amount_minor - $record->refunded_minor, $record->currency_code))->toDecimal())

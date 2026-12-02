@@ -29,7 +29,9 @@ class LandingSectionResource extends PlatformResource
 {
     protected static ?string $model = LandingSection::class;
 
-    protected static string $area = 'cms';
+    protected static string $permissionModule = 'landing';
+
+    protected static array $permissionAbilities = ['view_any', 'create', 'update'];
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-layout-template';
 

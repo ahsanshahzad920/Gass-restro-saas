@@ -9,7 +9,9 @@ use App\Models\AuthLog;
 use App\Models\Membership;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Notifications\PlatformAccountNotice;
 use App\Notifications\SuspiciousSignIns;
+use App\Support\Settings\PlatformSettings;
 use App\Support\Settings\TenantSettings;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Lockout;
@@ -26,7 +28,19 @@ final class RecordAuthEvents
 
     public function subscribe(Dispatcher $events): void
     {
-        $events->listen(Login::class, fn (Login $e) => $e->guard === 'web' && $e->user instanceof User ? $this->write('login', $e->user) : null);
+        $events->listen(Login::class, function (Login $e): void {
+            if ($e->guard !== 'web' || ! $e->user instanceof User) {
+                return;
+            }
+            // A platform account signing in from a device and IP it never used before gets an email.
+            $device = mb_substr((string) request()->userAgent(), 0, 160) ?: null;
+            $known = AuthLog::query()->where('user_id', $e->user->id)->where('event', 'login')->where('device', $device)->where('ip', request()->ip())->exists();
+            $first = ! AuthLog::query()->where('user_id', $e->user->id)->where('event', 'login')->exists();
+            $this->write('login', $e->user);
+            if (! $known && ! $first && $e->user->platformRole() !== null) {
+                $e->user->notify(new PlatformAccountNotice('new_device', ['device' => $device, 'ip' => request()->ip(), 'time' => now()->toDayDateTimeString()]));
+            }
+        });
         $events->listen(Logout::class, fn (Logout $e) => $e->guard === 'web' && $e->user instanceof User ? $this->write('logout', $e->user) : null);
         $events->listen(ValidTwoFactorAuthenticationCodeProvided::class, fn ($e) => $e->user instanceof User ? $this->write('two_factor_passed', $e->user) : null);
         $events->listen(TwoFactorAuthenticationFailed::class, fn ($e) => $e->user instanceof User ? $this->write('two_factor_failed', $e->user) : null);
@@ -39,6 +53,17 @@ final class RecordAuthEvents
             $email = mb_strtolower(trim((string) ($e->credentials['email'] ?? '')));
             $user = $e->user instanceof User ? $e->user : User::query()->where('email', $email)->first();
             $this->write('failed', $user, $email);
+
+            if ($user !== null && $user->platformRole() !== null) {
+                $s = app(PlatformSettings::class);
+                $minutes = (int) $s->get('security.lock_minutes', '15');
+                $failures = AuthLog::query()->where('user_id', $user->id)->where('event', 'failed')->where('created_at', '>=', now()->subMinutes($minutes))->count();
+                if ($failures >= (int) $s->get('security.max_failed_logins', '5')) {
+                    $user->forceFill(['locked_until' => now()->addMinutes($minutes)])->save();
+                    $this->write('locked', $user);
+                    activity('platform')->performedOn($user)->event('user.locked')->log('Locked '.$user->email.' after '.$failures.' failed sign-ins');
+                }
+            }
 
             if ($user !== null) {
                 $this->warnOwners($user);

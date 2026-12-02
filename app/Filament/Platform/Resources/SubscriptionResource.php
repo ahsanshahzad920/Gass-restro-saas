@@ -30,7 +30,9 @@ class SubscriptionResource extends PlatformResource
 {
     protected static ?string $model = Subscription::class;
 
-    protected static string $area = 'billing';
+    protected static string $permissionModule = 'subscriptions';
+
+    protected static array $permissionAbilities = ['view_any'];
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-repeat';
 
@@ -103,18 +105,18 @@ class SubscriptionResource extends PlatformResource
             ->recordActions([
                 ActionGroup::make([
                     Action::make('cancel')->label(__('Cancel'))->icon('lucide-x')->color('danger')
-                        ->visible(fn (Subscription $record): bool => $record->isLive() && ! $record->cancel_at_period_end)
+                        ->authorize(fn (): bool => self::allowed('subscriptions.cancel'))->visible(fn (Subscription $record): bool => $record->isLive() && ! $record->cancel_at_period_end)
                         ->schema([
                             Toggle::make('at_end')->label(__('At the end of the paid period'))->default(true),
                             TextInput::make('reason')->label(__('Reason'))->maxLength(255),
                         ])
                         ->action(fn (Subscription $record, array $data) => self::run(fn (SubscriptionService $s) => $s->cancel($record, (bool) $data['at_end'], $data['reason'] ?? null, auth()->user()), __('Subscription cancelled.'))),
                     Action::make('resume')->label(__('Resume'))->icon('lucide-rotate-ccw')
-                        ->visible(fn (Subscription $record): bool => $record->isLive() && $record->cancel_at_period_end)
+                        ->authorize(fn (): bool => self::allowed('subscriptions.resume'))->visible(fn (Subscription $record): bool => $record->isLive() && $record->cancel_at_period_end)
                         ->requiresConfirmation()
                         ->action(fn (Subscription $record) => self::run(fn (SubscriptionService $s) => $s->resume($record, auth()->user()), __('Subscription resumed.'))),
                     Action::make('swap')->label(__('Change plan'))->icon('lucide-arrow-left-right')
-                        ->visible(fn (Subscription $record): bool => $record->isLive())
+                        ->authorize(fn (): bool => self::allowed('subscriptions.swap'))->visible(fn (Subscription $record): bool => $record->isLive())
                         ->schema([
                             Select::make('price')->label(__('New price'))->required()
                                 ->options(fn (Subscription $record): array => PlanPrice::query()->with('plan')->where('is_active', true)->where('currency_code', $record->currency_code)->whereKeyNot($record->plan_price_id)->get()
@@ -128,11 +130,11 @@ class SubscriptionResource extends PlatformResource
                             $s->swap($record, PlanPrice::query()->with('plan')->findOrFail($data['price']), url('/'), auth()->user());
                         }, __('Plan changed.'))),
                     Action::make('extend')->label(__('Extend trial'))->icon('lucide-calendar-plus')
-                        ->visible(fn (Subscription $record): bool => $record->status === SubscriptionStatus::Trialing)
+                        ->authorize(fn (): bool => self::allowed('tenants.extend_trial'))->visible(fn (Subscription $record): bool => $record->status === SubscriptionStatus::Trialing)
                         ->schema([TextInput::make('days')->label(__('Extra days'))->numeric()->required()->minValue(1)->maxValue(90)->default(7)])
                         ->action(fn (Subscription $record, array $data) => self::run(fn (SubscriptionService $s) => $s->extendTrial($record, (int) $data['days'], auth()->user()), __('Trial extended.'))),
                     Action::make('offline')->label(__('Record bank transfer'))->icon('lucide-landmark')
-                        ->visible(fn (Subscription $record): bool => $record->gateway === GatewayKey::Offline && in_array($record->status, [SubscriptionStatus::Trialing, SubscriptionStatus::Active, SubscriptionStatus::PastDue, SubscriptionStatus::Expired], true))
+                        ->authorize(fn (): bool => self::allowed('subscriptions.record_offline'))->visible(fn (Subscription $record): bool => $record->gateway === GatewayKey::Offline && in_array($record->status, [SubscriptionStatus::Trialing, SubscriptionStatus::Active, SubscriptionStatus::PastDue, SubscriptionStatus::Expired], true))
                         ->schema([TextInput::make('reference')->label(__('Bank reference'))->required()->maxLength(80)])
                         ->modalDescription(fn (Subscription $record): string => __('Records :amount as paid and extends the plan by one :interval.', ['amount' => (new Money($record->amount_minor, $record->currency_code))->format(), 'interval' => $record->interval->value]))
                         ->action(fn (Subscription $record, array $data) => self::run(fn (SubscriptionService $s) => $s->markPaidOffline($record, $data['reference'], auth()->user()), __('Payment recorded and invoice issued.'))),

@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace App\Filament\Platform\Pages;
 
+use App\Filament\Platform\Concerns\HasPlatformPermission;
 use App\Models\Activity;
 use App\Models\User;
 use BackedEnum;
+use Filament\Actions\Action;
+use Filament\Forms\Components\DatePicker;
 use Filament\Pages\Page;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
@@ -16,27 +19,27 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Js;
+use Spatie\Permission\Models\Role;
 use UnitEnum;
 
 /** Everything platform staff changed (Platform panel edits, billing actions, impersonation, settings). */
 class AuditLog extends Page implements HasTable
 {
+    use HasPlatformPermission;
+
+    protected static ?string $permission = 'audit_log.view';
+
     use InteractsWithTable;
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-scroll-text';
 
-    protected static string|UnitEnum|null $navigationGroup = 'System';
+    protected static string|UnitEnum|null $navigationGroup = 'Users & Access';
 
     protected static ?int $navigationSort = 30;
 
     protected static ?string $slug = 'audit';
 
     protected string $view = 'filament.platform.table-page';
-
-    public static function canAccess(): bool
-    {
-        return auth()->user()?->canPlatform('audit') ?? false;
-    }
 
     public static function getNavigationLabel(): string
     {
@@ -66,6 +69,36 @@ class AuditLog extends Page implements HasTable
                 SelectFilter::make('causer_id')->label(__('Who'))->options(fn (): array => User::query()->whereHas('platformRoles')->pluck('name', 'id')->all())
                     ->query(fn (Builder $query, array $data) => $data['value'] ? $query->where('causer_type', (new User)->getMorphClass())->where('causer_id', $data['value']) : $query),
                 Filter::make('week')->label(__('Last 7 days'))->query(fn (Builder $query) => $query->where('created_at', '>=', now()->subWeek())),
+                SelectFilter::make('target')->label(__('Target user'))->searchable()
+                    ->options(fn (): array => User::query()->whereHas('platformRoles')->orderBy('name')->pluck('name', 'id')->all())
+                    ->query(fn (Builder $query, array $data) => $data['value'] ? $query->where('subject_type', (new User)->getMorphClass())->where('subject_id', $data['value']) : $query),
+                SelectFilter::make('role')->label(__('Role'))
+                    ->options(fn (): array => Role::query()->where('tenant_id', User::PLATFORM_TEAM)->pluck('name', 'id')->all())
+                    ->query(fn (Builder $query, array $data) => $data['value'] ? $query->where('subject_type', (new Role)->getMorphClass())->where('subject_id', $data['value']) : $query),
+                SelectFilter::make('event')->label(__('Action'))->searchable()
+                    ->options(fn (): array => Activity::query()->whereNotNull('event')->distinct()->orderBy('event')->limit(300)->pluck('event', 'event')->all()),
+                Filter::make('dates')->schema([
+                    DatePicker::make('from')->label(__('From')),
+                    DatePicker::make('until')->label(__('Until')),
+                ])->query(fn (Builder $query, array $data) => $query
+                    ->when($data['from'] ?? null, fn (Builder $q, $d) => $q->whereDate('created_at', '>=', $d))
+                    ->when($data['until'] ?? null, fn (Builder $q, $d) => $q->whereDate('created_at', '<=', $d))),
+            ])
+            ->headerActions([
+                Action::make('export')->label(__('Export CSV'))->icon('lucide-download')
+                    ->authorize(fn (): bool => auth()->user()?->canPlatform('reports.export') ?? false)
+                    ->action(function () {
+                        $rows = $this->getFilteredSortedTableQuery()?->with('causer')->limit(10000)->get() ?? collect();
+
+                        return response()->streamDownload(function () use ($rows): void {
+                            $out = fopen('php://output', 'w');
+                            fputcsv($out, ['when', 'who', 'action', 'description', 'subject', 'details']);
+                            foreach ($rows as $a) {
+                                fputcsv($out, [$a->created_at?->toDateTimeString(), $a->causer?->email, $a->event, $a->description, $a->subject_type ? class_basename($a->subject_type).'#'.$a->subject_id : '', json_encode($a->properties)]);
+                            }
+                            fclose($out);
+                        }, 'audit-log-'.now()->format('Ymd-His').'.csv', ['Content-Type' => 'text/csv']);
+                    }),
             ]);
     }
 }

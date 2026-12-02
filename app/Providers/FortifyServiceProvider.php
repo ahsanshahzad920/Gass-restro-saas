@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Fortify;
 
 class FortifyServiceProvider extends ServiceProvider
@@ -28,6 +29,11 @@ class FortifyServiceProvider extends ServiceProvider
 
         Fortify::authenticateUsing(function (Request $request): ?User {
             $user = User::query()->where('email', Str::lower((string) $request->input('email')))->first();
+
+            // Platform accounts lock after too many failed sign-ins (Platform settings → Security).
+            if ($user?->locked_until?->isFuture() === true) {
+                throw ValidationException::withMessages(['email' => __('Too many failed sign-ins. Try again after :time.', ['time' => $user->locked_until->format('H:i')])]);
+            }
 
             return $user !== null && Hash::check((string) $request->input('password'), $user->password) && $user->deactivated_at === null
                 ? $user

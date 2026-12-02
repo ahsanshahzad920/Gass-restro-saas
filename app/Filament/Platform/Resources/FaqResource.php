@@ -22,7 +22,9 @@ class FaqResource extends PlatformResource
 {
     protected static ?string $model = Faq::class;
 
-    protected static string $area = 'cms';
+    protected static string $permissionModule = 'faqs';
+
+    protected static array $permissionAbilities = ['view_any', 'create', 'update', 'delete'];
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-circle-help';
 

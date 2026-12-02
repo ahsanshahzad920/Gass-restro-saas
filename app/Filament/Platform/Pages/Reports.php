@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Platform\Pages;
 
 use App\Billing\Metrics;
+use App\Filament\Platform\Concerns\HasPlatformPermission;
 use App\Models\SubscriptionPayment;
 use App\Support\Money\Money;
 use BackedEnum;
@@ -18,6 +19,10 @@ use UnitEnum;
 /** Month by month: net revenue per currency, new restaurants and paying restaurants lost; CSV of payments. */
 class Reports extends Page
 {
+    use HasPlatformPermission;
+
+    protected static ?string $permission = 'reports.view';
+
     protected static string|BackedEnum|null $navigationIcon = 'lucide-chart-column';
 
     protected static string|UnitEnum|null $navigationGroup = 'Reports';
@@ -27,11 +32,6 @@ class Reports extends Page
     protected static ?string $slug = 'reports';
 
     protected string $view = 'filament.platform.reports';
-
-    public static function canAccess(): bool
-    {
-        return auth()->user()?->canPlatform('reports') ?? false;
-    }
 
     public static function getNavigationLabel(): string
     {
@@ -72,7 +72,7 @@ class Reports extends Page
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('csv')->label(__('Download payments (CSV)'))->icon('lucide-download')
+            Action::make('csv')->label(__('Download payments (CSV)'))->icon('lucide-download')->authorize(fn (): bool => auth()->user()?->canPlatform('reports.export') ?? false)
                 ->schema([
                     DatePicker::make('from')->label(__('From'))->required()->default(now()->startOfYear()),
                     DatePicker::make('to')->label(__('To'))->required()->default(now()),

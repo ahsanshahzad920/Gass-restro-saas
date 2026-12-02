@@ -9,6 +9,7 @@ use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsureCentralContext;
 use App\Http\Middleware\EnsurePanelUserIsVerified;
 use App\Http\Middleware\EnsureTwoFactorEnrolled;
+use App\Http\Middleware\PlatformSecurity;
 use App\Http\Middleware\RedirectNonPlatformUsers;
 use App\Http\Middleware\ScopeSessionToHost;
 use App\Models\Activity;
@@ -18,6 +19,7 @@ use Filament\Navigation\NavigationGroup;
 use Filament\Navigation\NavigationItem;
 use Filament\Panel;
 use Filament\PanelProvider;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Support\Arr;
@@ -61,7 +63,7 @@ class PlatformPanelProvider extends PanelProvider
             ->discoverPages(in: app_path('Filament/Platform/Pages'), for: 'App\\Filament\\Platform\\Pages')
             ->discoverWidgets(in: app_path('Filament/Platform/Widgets'), for: 'App\\Filament\\Platform\\Widgets')
             ->navigationGroups(array_map(fn (string $group): NavigationGroup => NavigationGroup::make($group)->label(fn (): string => __($group)), [
-                'Restaurants', 'Billing', 'Website', 'Communication', 'Reports', 'System',
+                'Restaurants', 'Billing', 'Website', 'Communication', 'Reports', 'Users & Access', 'System',
             ]))
             ->navigationItems([
                 NavigationItem::make(fn (): string => __('Database backups'))->group('System')->icon('lucide-database-backup')->sort(50)
@@ -69,10 +71,12 @@ class PlatformPanelProvider extends PanelProvider
                 NavigationItem::make(fn (): string => __('Two-factor resets'))->group('System')->icon('lucide-key-round')->sort(60)
                     ->url(fn (): string => route('admin.users'))->visible(fn (): bool => auth()->user()?->isSuperAdmin() ?? false),
             ])
+            ->renderHook(PanelsRenderHook::BODY_START, fn (): string => view('filament.platform.impersonation-banner')->render())
+            ->homeUrl(fn (): string => auth()->user()?->canPlatform('dashboard.access') ? url('admin') : url('admin/my-account'))
             ->databaseNotifications()
             ->globalSearch(false)
             ->plugin(DineInTheme::make())
-            ->middleware(['web', EnsureCentralContext::class, ScopeSessionToHost::class, AuthenticateSession::class, RedirectNonPlatformUsers::class], isPersistent: true)
+            ->middleware(['web', EnsureCentralContext::class, ScopeSessionToHost::class, AuthenticateSession::class, RedirectNonPlatformUsers::class, PlatformSecurity::class], isPersistent: true)
             ->authGuard('web')
             ->authMiddleware([Authenticate::class, EnsureAccountIsActive::class, EnsurePanelUserIsVerified::class, EnsureTwoFactorEnrolled::class], isPersistent: true);
     }

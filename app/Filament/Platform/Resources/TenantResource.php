@@ -36,7 +36,9 @@ class TenantResource extends PlatformResource
 {
     protected static ?string $model = Tenant::class;
 
-    protected static string $area = 'tenants.view';
+    protected static string $permissionModule = 'tenants';
+
+    protected static array $permissionAbilities = ['view_any', 'update'];
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-store';
 
@@ -59,11 +61,6 @@ class TenantResource extends PlatformResource
     public static function canCreate(): bool
     {
         return false;
-    }
-
-    private static function manages(): bool
-    {
-        return auth()->user()?->canPlatform('tenants') ?? false;
     }
 
     public static function form(Schema $schema): Schema
@@ -124,9 +121,9 @@ class TenantResource extends PlatformResource
             ])
             ->recordActions([
                 ActionGroup::make([
-                    EditAction::make()->visible(fn (): bool => self::manages()),
+                    EditAction::make(),
                     Action::make('impersonate')->label(__('Sign in as owner'))->icon('lucide-log-in')
-                        ->visible(fn (Tenant $record): bool => auth()->user()?->isSuperAdmin() === true || self::manages())
+                        ->authorize(fn (): bool => self::allowed('tenants.impersonate'))
                         ->schema([
                             TextInput::make('reason')->label(__('Reason (logged)'))->required()->minLength(5)->maxLength(255),
                             TextInput::make('password')->label(__('Your password'))->password()->required()
@@ -137,22 +134,22 @@ class TenantResource extends PlatformResource
                             redirect()->route('panel.home', $record->slug);
                         }),
                     Action::make('suspend')->label(__('Suspend'))->icon('lucide-pause')->color('danger')
-                        ->visible(fn (Tenant $record): bool => self::manages() && $record->status === TenantStatus::Active)
+                        ->authorize(fn (): bool => self::allowed('tenants.suspend'))->visible(fn (Tenant $record): bool => $record->status === TenantStatus::Active)
                         ->schema([TextInput::make('reason')->label(__('Reason shown to the owner'))->required()->maxLength(255)])
                         ->action(fn (Tenant $record, array $data) => app(ChangeTenantStatus::class)->handle($record, TenantStatus::Suspended, auth()->user(), $data['reason'])),
                     Action::make('activate')->label(__('Activate'))->icon('lucide-play')->color('success')
-                        ->visible(fn (Tenant $record): bool => self::manages() && in_array($record->status, [TenantStatus::Suspended, TenantStatus::PendingReview, TenantStatus::Rejected], true))
+                        ->authorize(fn (): bool => self::allowed('tenants.suspend'))->visible(fn (Tenant $record): bool => in_array($record->status, [TenantStatus::Suspended, TenantStatus::PendingReview, TenantStatus::Rejected], true))
                         ->requiresConfirmation()
                         ->action(fn (Tenant $record) => app(ChangeTenantStatus::class)->handle($record, TenantStatus::Active, auth()->user())),
                     Action::make('extendTrial')->label(__('Extend trial'))->icon('lucide-calendar-plus')
-                        ->visible(fn (Tenant $record): bool => self::manages() && $record->liveSubscription?->status === SubscriptionStatus::Trialing)
+                        ->authorize(fn (): bool => self::allowed('tenants.extend_trial'))->visible(fn (Tenant $record): bool => $record->liveSubscription?->status === SubscriptionStatus::Trialing)
                         ->schema([TextInput::make('days')->label(__('Extra days'))->numeric()->required()->minValue(1)->maxValue(90)->default(7)])
                         ->action(function (Tenant $record, array $data): void {
                             app(SubscriptionService::class)->extendTrial($record->liveSubscription, (int) $data['days'], auth()->user());
                             Notification::make()->title(__('Trial extended.'))->success()->send();
                         }),
                     Action::make('givePlan')->label(__('Start a trial or comped plan'))->icon('lucide-gift')
-                        ->visible(fn (Tenant $record): bool => self::manages() && $record->liveSubscription === null)
+                        ->authorize(fn (): bool => self::allowed('tenants.give_comp_plan'))->visible(fn (Tenant $record): bool => $record->liveSubscription === null)
                         ->schema([
                             Select::make('price')->label(__('Plan'))->required()
                                 ->options(fn (): array => PlanPrice::query()->with('plan')->where('is_active', true)->get()

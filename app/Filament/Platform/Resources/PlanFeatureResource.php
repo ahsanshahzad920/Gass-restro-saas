@@ -22,7 +22,9 @@ class PlanFeatureResource extends PlatformResource
 {
     protected static ?string $model = PlanFeature::class;
 
-    protected static string $area = 'plans';
+    protected static string $permissionModule = 'plan_features';
+
+    protected static array $permissionAbilities = ['view_any', 'update'];
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-list-checks';
 

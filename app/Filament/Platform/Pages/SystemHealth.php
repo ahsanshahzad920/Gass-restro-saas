@@ -6,6 +6,7 @@ namespace App\Filament\Platform\Pages;
 
 use App\Billing\Gateways;
 use App\Enums\WebhookStatus;
+use App\Filament\Platform\Concerns\HasPlatformPermission;
 use App\Jobs\ProcessBillingWebhook;
 use App\Models\PlatformBackup;
 use App\Models\WebhookEvent;
@@ -23,6 +24,10 @@ use UnitEnum;
 /** Queue, failed jobs, billing webhooks, scheduler heartbeat, backups, disk and versions on one screen. */
 class SystemHealth extends Page
 {
+    use HasPlatformPermission;
+
+    protected static ?string $permission = 'system_health.view';
+
     protected static string|BackedEnum|null $navigationIcon = 'lucide-heart-pulse';
 
     protected static string|UnitEnum|null $navigationGroup = 'System';
@@ -32,11 +37,6 @@ class SystemHealth extends Page
     protected static ?string $slug = 'health';
 
     protected string $view = 'filament.platform.system-health';
-
-    public static function canAccess(): bool
-    {
-        return auth()->user()?->canPlatform('health') ?? false;
-    }
 
     public static function getNavigationLabel(): string
     {
@@ -83,7 +83,7 @@ class SystemHealth extends Page
 
     public function retryHook(int $id): void
     {
-        abort_unless(static::canAccess(), 403);
+        abort_unless(auth()->user()?->canPlatform('webhooks.reprocess') ?? false, 403, __('You do not have permission to reprocess webhooks.'));
         WebhookEvent::query()->whereKey($id)->update(['status' => WebhookStatus::Received]);
         ProcessBillingWebhook::dispatch($id);
         Notification::make()->title(__('Queued again.'))->success()->send();
@@ -92,7 +92,7 @@ class SystemHealth extends Page
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('retryFailed')->label(__('Retry failed jobs'))->icon('lucide-rotate-ccw')->color('gray')
+            Action::make('retryFailed')->label(__('Retry failed jobs'))->icon('lucide-rotate-ccw')->color('gray')->authorize(fn (): bool => auth()->user()?->canPlatform('webhooks.reprocess') ?? false)
                 ->requiresConfirmation()
                 ->action(function (): void {
                     Artisan::call('queue:retry', ['id' => ['all']]);

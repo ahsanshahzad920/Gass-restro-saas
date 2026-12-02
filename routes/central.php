@@ -18,6 +18,7 @@ use App\Http\Controllers\LoginController;
 use App\Http\Controllers\Panel\DashboardController;
 use App\Http\Controllers\Panel\DomainController;
 use App\Http\Controllers\Panel\StaffController;
+use App\Http\Controllers\PlatformAccountController;
 use App\Http\Controllers\StyleguideController;
 use App\Http\Controllers\ThemePreviewController;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
@@ -43,6 +44,16 @@ Route::view('signup', 'landing.signup')->name('signup');
 Route::get('log-in', [LoginController::class, 'finder'])->name('login.finder');
 Route::post('log-in', [LoginController::class, 'find'])->middleware('throttle:20,1')->name('login.find');
 Route::get('admin/login', [LoginController::class, 'platform'])->name('platform.login');
+
+// Platform team: accept an invite (signed + one-time token), and log in as another platform user.
+Route::middleware(['signed', 'throttle:20,1'])->group(function (): void {
+    Route::get('platform/invite/{user}/{token}', [PlatformAccountController::class, 'showInvite'])->name('platform.invite');
+    Route::post('platform/invite/{user}/{token}', [PlatformAccountController::class, 'acceptInvite'])->name('platform.invite.accept');
+});
+Route::middleware(['auth:web', 'throttle:20,1'])->group(function (): void {
+    Route::get('platform/impersonate/{user}', [PlatformAccountController::class, 'impersonate'])->middleware('signed')->name('platform.impersonate');
+    Route::post('platform/impersonate/stop', [PlatformAccountController::class, 'stopImpersonating'])->name('platform.impersonate.stop');
+});
 Route::get('p/{slug}', [LandingController::class, 'page'])->where('slug', '[a-z0-9-]+')->name('page');
 
 Route::middleware('styleguide')->group(function (): void {

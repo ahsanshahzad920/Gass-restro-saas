@@ -5,19 +5,19 @@ declare(strict_types=1);
 namespace App\Filament\Platform\Widgets;
 
 use App\Billing\Metrics;
+use App\Filament\Platform\Concerns\HasPlatformPermission;
 use Filament\Widgets\ChartWidget;
 
 /** Live subscriptions (trial, paying, past due) per plan, as bars so plans compare by length. */
 class PlanMixChart extends ChartWidget
 {
+    use HasPlatformPermission;
+
+    protected static ?string $permission = 'widgets.plan_mix_chart';
+
     protected static ?int $sort = 4;
 
     protected ?string $maxHeight = '280px';
-
-    public static function canView(): bool
-    {
-        return auth()->user()?->canPlatform('dashboard') ?? false;
-    }
 
     public function getHeading(): string
     {

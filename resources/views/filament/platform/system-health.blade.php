@@ -21,7 +21,7 @@
                 @foreach ($hooks as $hook)
                     <li class="flex flex-wrap items-center justify-between gap-2 py-2">
                         <span><strong>{{ $hook->gateway->name }}</strong> {{ $hook->event_type }} · {{ $hook->created_at?->diffForHumans() }} · {{ \Illuminate\Support\Str::limit((string) $hook->error, 120) }}</span>
-                        <x-filament::button size="xs" color="gray" wire:click="retryHook({{ $hook->id }})">{{ __('Retry') }}</x-filament::button>
+                        @if (auth()->user()?->canPlatform('webhooks.reprocess'))<x-filament::button size="xs" color="gray" wire:click="retryHook({{ $hook->id }})">{{ __('Retry') }}</x-filament::button>@endif
                     </li>
                 @endforeach
             </ul>

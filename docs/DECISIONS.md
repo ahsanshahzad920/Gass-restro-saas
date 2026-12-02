@@ -179,3 +179,17 @@ Small choices made while building, so nobody has to guess later. Newest last.
 - Legal pages (Terms, Privacy, Refund & Cancellation), About and Contact are seeded as clearly marked drafts for USD/AUD billing via Stripe/PayPal, editable on Platform › Pages. They need a lawyer's review before launch.
 - "Log in" goes to /log-in (find your restaurant by address → sign-in with return to its back office). /admin/login is the platform entry. A signed-in person without a platform role who opens /admin is redirected there instead of getting a 403; that middleware is placed before Filament's Authenticate in the priority list.
 - Pricing shows whole amounts without decimals, and every card lists the same six module features with ✓ or a muted ✕. Currency is one Alpine store shared by pricing, the calculator and the footer switch, remembered per device.
+
+## Platform users & permissions (2026-12-02)
+- Reused spatie/laravel-permission (no Shield): platform roles are spatie roles on team 0 (User::PLATFORM_TEAM), permissions are spatie permissions named `platform.{module}.{ability}` (the prefix keeps them apart from restaurant permissions such as `roles.viewAny`).
+- PermissionRegistry generates the list from the Platform panel: each Resource declares `$permissionModule`/`$permissionAbilities` (plus `$abilityMap`, e.g. coupons create/update/delete → coupons.manage), each Page/Widget a `$permission`, plus the custom actions. Labels live in lang/en/platform_permissions.php. `permissions:sync` (also after every migrate and from Platform › Permissions) creates new ones and marks vanished ones `orphaned_at`; nothing is deleted.
+- PlatformAccess answers every `platform.*` ability through a Gate::before: Super admin → yes; active Deny override → no; active Allow override → yes; a role's permission → yes. Resolved per request (no cross-request cache), so changes apply on the next request.
+- Enforcement: PlatformResource overrides Filament's getAuthorizationResponse (Filament 5 does not call can() for pages), so navigation, pages and built-in actions are refused server-side. Custom actions use ->authorize() (hidden and refused when called). Pages/widgets use HasPlatformPermission. Exports, gateway saves, webhook reprocess and settings saves check again on the server.
+- Safety rules live in AccessManager: last active Super admin, self-demotion/self-deactivation, only Super admins grant/edit Super admin, Super admin role locked ("All permissions").
+- Per-user overrides: `platform_user_permission_overrides` (allow/deny, reason, set_by, expires_at). `permissions:expire-overrides` runs every 15 minutes and logs each expiry.
+- "Delete" a platform user = remove every platform role and override and deactivate; the user row stays because users are shared with restaurants and the audit log needs the actor.
+- Invites: signed link + one-time hashed token (revocable), valid for `security.invite_hours`; set password → two-factor is enforced on the first Platform page.
+- Security settings (Platform settings → Security): require 2FA (Super admins always), inactivity sign-out, failed-login lock (Fortify login refuses locked accounts), password policy, invite expiry, IP allowlist with a lock-out guard.
+- Country of last sign-in is not shown (no GeoIP database); IP and device are.
+- My account notification preferences are stored (users.preferences.platform_notifications); wiring each email to them follows with the notification work.
+- tools/permission-check.mjs prints the role × URL matrix (no-access user: 403 everywhere except My account).

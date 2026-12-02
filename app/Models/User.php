@@ -9,7 +9,10 @@ use App\Models\Concerns\HasPublicUlid;
 use App\Models\Scopes\TenantScope;
 use App\Notifications\PlatformResetPassword;
 use App\Notifications\PlatformVerifyEmail;
+use App\Support\Platform\PermissionRegistry;
+use App\Support\Settings\PlatformSettings;
 use App\Support\Tenancy\Impersonation;
+use Carbon\CarbonImmutable;
 use Database\Factories\UserFactory;
 use Filament\Facades\Filament;
 use Filament\Models\Contracts\FilamentUser;
@@ -33,6 +36,13 @@ use Spatie\Permission\PermissionRegistrar;
 use Spatie\Permission\Traits\HasRoles;
 
 /**
+ * @property array<string, mixed>|null $preferences
+ * @property string|null $invite_token
+ * @property CarbonImmutable|null $invited_at
+ * @property CarbonImmutable|null $invite_accepted_at
+ * @property CarbonImmutable|null $locked_until
+ * @property bool $must_change_password
+ *
  * Platform login: super admins, restaurant owners and staff. People ordering food are Customers.
  */
 class User extends Authenticatable implements FilamentUser, HasTenants, MustVerifyEmail
@@ -56,6 +66,7 @@ class User extends Authenticatable implements FilamentUser, HasTenants, MustVeri
         'locale' => 'en', 'timezone' => 'UTC', 'email_verified_at' => null, 'deactivated_at' => null,
         'two_factor_secret' => null, 'two_factor_recovery_codes' => null, 'two_factor_confirmed_at' => null,
         'must_enrol_two_factor' => false, 'session_version' => 1,
+        'invite_token' => null, 'invited_at' => null, 'invite_accepted_at' => null, 'locked_until' => null, 'must_change_password' => false,
     ];
 
     /** @return array<string, string> */
@@ -68,6 +79,10 @@ class User extends Authenticatable implements FilamentUser, HasTenants, MustVeri
             'deactivated_at' => 'datetime',
             'must_enrol_two_factor' => 'boolean',
             'session_version' => 'integer',
+            'invited_at' => 'datetime',
+            'invite_accepted_at' => 'datetime',
+            'locked_until' => 'datetime',
+            'must_change_password' => 'boolean',
             'preferences' => 'array',
             'password' => 'hashed',
         ];
@@ -80,6 +95,13 @@ class User extends Authenticatable implements FilamentUser, HasTenants, MustVeri
     }
 
     /**
+     * @property array<string, mixed>|null $preferences
+     * @property string|null $invite_token
+     * @property CarbonImmutable|null $invited_at
+     * @property CarbonImmutable|null $invite_accepted_at
+     * @property CarbonImmutable|null $locked_until
+     * @property bool $must_change_password
+     *
      * Every restaurant this person works at. Deliberately unscoped: it powers the restaurant
      * switcher, which runs before a tenant is chosen, and is already limited to this user.
      *
@@ -91,6 +113,13 @@ class User extends Authenticatable implements FilamentUser, HasTenants, MustVeri
     }
 
     /**
+     * @property array<string, mixed>|null $preferences
+     * @property string|null $invite_token
+     * @property CarbonImmutable|null $invited_at
+     * @property CarbonImmutable|null $invite_accepted_at
+     * @property CarbonImmutable|null $locked_until
+     * @property bool $must_change_password
+     *
      * Platform roles only, whatever restaurant is active.
      *
      * @return MorphToMany<Role, $this>
@@ -121,16 +150,10 @@ class User extends Authenticatable implements FilamentUser, HasTenants, MustVeri
         $this->setPlatformRole(self::SUPER_ADMIN);
     }
 
-    /** Platform staff roles. Super admin does everything; finance runs billing; support runs restaurants and content. */
-    public const array PLATFORM_ROLES = [self::SUPER_ADMIN => 'Super admin', 'finance' => 'Finance', 'support' => 'Support'];
+    /** System platform roles (seeded). More roles can be created on Platform › Roles; all live on team 0. */
+    public const array PLATFORM_ROLES = [self::SUPER_ADMIN => 'Super admin', 'finance' => 'Finance', 'support' => 'Support', 'content-editor' => 'Content editor', 'auditor' => 'Read-only auditor'];
 
-    /** What each platform role may open in the Platform panel. */
-    public const array PLATFORM_AREAS = [
-        'finance' => ['dashboard', 'billing', 'plans', 'reports', 'tenants.view'],
-        'support' => ['dashboard', 'tenants', 'tenants.view', 'cms', 'communication'],
-    ];
-
-    /** The person's platform role, or null for restaurant users. */
+    /** The first platform role of the person (any role on the platform team), or null for restaurant users. */
     public function platformRole(): ?string
     {
         if ($this->deactivated_at !== null) {
@@ -138,15 +161,13 @@ class User extends Authenticatable implements FilamentUser, HasTenants, MustVeri
         }
 
         /** @var string|null */
-        return $this->platformRoles()->whereIn('roles.name', array_keys(self::PLATFORM_ROLES))->value('roles.name');
+        return $this->platformRoles()->value('roles.name');
     }
 
-    /** Area keys: dashboard, tenants, tenants.view, billing, plans, reports, cms, communication, settings, admins, audit, health. */
-    public function canPlatform(string $area): bool
+    /** A Platform permission key such as "payments.refund" (see PermissionRegistry). */
+    public function canPlatform(string $permission): bool
     {
-        $role = once(fn (): ?string => $this->platformRole());
-
-        return $role === self::SUPER_ADMIN || in_array($area, self::PLATFORM_AREAS[$role] ?? [], true);
+        return $this->can(PermissionRegistry::db($permission));
     }
 
     /** Replace the person's platform role (null removes it). */
@@ -174,6 +195,13 @@ class User extends Authenticatable implements FilamentUser, HasTenants, MustVeri
 
     /** Mandatory for super admins, owners and after a reset. Staff follow the setting of their restaurants. */
     /**
+     * @property array<string, mixed>|null $preferences
+     * @property string|null $invite_token
+     * @property CarbonImmutable|null $invited_at
+     * @property CarbonImmutable|null $invite_accepted_at
+     * @property CarbonImmutable|null $locked_until
+     * @property bool $must_change_password
+     *
      * In-app notifications for the restaurant in context only.
      *
      * @return MorphMany<DatabaseNotification, $this>
@@ -218,7 +246,7 @@ class User extends Authenticatable implements FilamentUser, HasTenants, MustVeri
     public function requiresTwoFactor(): bool
     {
         return $this->must_enrol_two_factor
-            || $this->platformRole() !== null
+            || ($this->platformRole() !== null && ($this->isSuperAdmin() || app(PlatformSettings::class)->get('security.require_2fa', '1') !== '0'))
             || $this->ownedTenants()->exists()
             || $this->memberships()
                 ->where('status', MembershipStatus::Active)
