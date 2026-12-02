@@ -907,3 +907,35 @@ body.coral-page .panel {
 
     [data-zero-badge] { display: none !important; }
 }
+
+/* ---------- Forms round 2 ---------- */
+@layer components {
+    .c-savebar {
+        position: sticky;
+        bottom: 16px;
+        z-index: 20;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 10px 12px 10px 16px;
+        border: 1px solid var(--card-border);
+        border-radius: 14px;
+        background: var(--card);
+        box-shadow: 0 8px 28px rgb(120 60 40 / 0.14);
+        backdrop-filter: blur(12px);
+    }
+
+    /* Sections with a description: title + description in the left third, fields in the right two thirds. */
+    @media (min-width: 64rem) {
+        .fi-body .fi-section:not(.fi-section-not-contained):not(.fi-collapsible):has(> .fi-section-header .fi-section-header-description) {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+            align-items: start;
+        }
+
+        .fi-body .fi-section:has(> .fi-section-header .fi-section-header-description) > .fi-section-header {
+            border-bottom: 0;
+        }
+    }
+}
