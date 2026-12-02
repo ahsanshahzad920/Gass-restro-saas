@@ -4,17 +4,18 @@ const select = (tab) => {
         const on = other === tab;
         other.setAttribute('aria-selected', String(on));
         other.tabIndex = on ? 0 : -1;
-        document.getElementById(other.getAttribute('aria-controls')).hidden = !on;
+        const panel = document.getElementById(other.getAttribute('aria-controls') ?? '');
+        if (panel) panel.hidden = !on;
     });
 };
 
 document.addEventListener('click', (event) => {
-    const tab = event.target.closest('[role=tab]');
+    const tab = event.target.closest('[role=tab][aria-controls]');
     if (tab) select(tab);
 });
 
 document.addEventListener('keydown', (event) => {
-    const tab = event.target.closest?.('[role=tab]');
+    const tab = event.target.closest?.('[role=tab][aria-controls]');
     if (!tab) return;
     const tabs = [...tab.closest('[role=tablist]').querySelectorAll('[role=tab]')];
     const forward = document.documentElement.dir === 'rtl' ? -1 : 1;

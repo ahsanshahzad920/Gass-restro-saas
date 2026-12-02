@@ -37,7 +37,7 @@ class Domain extends Model
 
     protected $fillable = ['domain'];
 
-    protected $attributes = ['is_primary' => false, 'dns_status' => 'pending', 'ssl_status' => 'pending', 'check_count' => 0, 'failure_count' => 0];
+    protected $attributes = ['type' => 'custom', 'is_primary' => false, 'dns_status' => 'pending', 'ssl_status' => 'pending', 'check_count' => 0, 'failure_count' => 0];
 
     protected static function booted(): void
     {

@@ -21,7 +21,6 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\HtmlString;
-use Illuminate\Support\Str;
 use UnitEnum;
 
 /** The system emails: subject + Markdown body with {{ variables }}, preview, test send, reset to default. */
@@ -56,11 +55,18 @@ class EmailTemplateResource extends PlatformResource
         return false;
     }
 
+    /** The real sent email in an iframe (Desktop/Mobile width), the subject above it, and a Plain text tab. */
     private static function preview(string $subject, string $body): HtmlString
     {
-        $r = EmailTemplates::render($subject, $body, collect(EmailTemplates::sample())->mapWithKeys(fn (array $p): array => [$p[0] => $p[1]])->all());
+        $p = EmailTemplates::preview($subject, $body, self::sampleVars());
 
-        return new HtmlString('<p class="mb-2 text-sm"><strong>'.e(__('Subject')).':</strong> '.e($r['subject']).'</p><div class="prose max-w-none rounded-lg border bg-white p-4 text-sm dark:bg-gray-900">'.Str::markdown($r['body'], ['html_input' => 'strip']).'</div>');
+        return new HtmlString(view('filament.platform.email-preview', $p)->render());
+    }
+
+    /** @return array<string, string> */
+    private static function sampleVars(): array
+    {
+        return collect(EmailTemplates::sample())->mapWithKeys(fn (array $p): array => [$p[0] => $p[1]])->all();
     }
 
     public static function form(Schema $schema): Schema
@@ -90,13 +96,13 @@ class EmailTemplateResource extends PlatformResource
             ])
             ->recordActions([
                 EditAction::make()->modalWidth('4xl'),
-                Action::make('preview')->label(__('Preview'))->icon('lucide-eye')->modalSubmitAction(false)->modalCancelActionLabel(__('Close'))
+                Action::make('preview')->label(__('Preview'))->icon('lucide-eye')->modalWidth('5xl')->modalSubmitAction(false)->modalCancelActionLabel(__('Close'))
                     ->modalContent(fn (EmailTemplate $record): HtmlString => self::preview((string) $record->subject, (string) $record->body)),
                 Action::make('test')->label(__('Send test to me'))->icon('lucide-send')
                     ->authorize(fn (): bool => self::allowed('emails.send_test'))
                     ->action(function (EmailTemplate $record): void {
-                        $r = EmailTemplates::render((string) $record->subject, (string) $record->body, collect(EmailTemplates::sample())->mapWithKeys(fn (array $p): array => [$p[0] => $p[1]])->all());
-                        Mail::html(Str::markdown($r['body']), fn ($m) => $m->to((string) auth()->user()?->email)->subject('[Test] '.$r['subject']));
+                        $r = EmailTemplates::preview((string) $record->subject, (string) $record->body, self::sampleVars());
+                        Mail::html($r['html'], fn ($m) => $m->to((string) auth()->user()?->email)->subject('[Test] '.$r['subject']));
                         Notification::make()->title(__('Test sent to :email.', ['email' => auth()->user()?->email]))->success()->send();
                     }),
                 Action::make('reset')->label(__('Reset to default'))->icon('lucide-rotate-ccw')->color('danger')

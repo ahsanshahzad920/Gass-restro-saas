@@ -3,6 +3,7 @@ const show = (chart, index) => {
     const tip = chart.querySelector('.chart-tip');
     const rows = [...chart.querySelectorAll('tbody tr')];
     const at = Math.min(rows.length - 1, Math.max(0, index));
+    if (!tip || !rows.length) return;
     chart.dataset.at = at;
 
     // The table is the data. The tooltip only repeats one row of it.
@@ -41,7 +42,9 @@ const show = (chart, index) => {
     plot.setAttribute('aria-valuetext', cells.map((cell, i) => (i ? `${heads[i - 1].textContent} ${cell.textContent}` : cell.textContent)).join(', '));
 };
 const hide = (chart) => {
-    chart.querySelector('.chart-tip').hidden = true;
+    if (!chart) return;
+    const tip = chart.querySelector('.chart-tip');
+    if (tip) tip.hidden = true;
     const cross = chart.querySelector('.chart-cross');
     if (cross) cross.hidden = true;
     chart.querySelectorAll('[data-on]').forEach((slot) => slot.removeAttribute('data-on'));

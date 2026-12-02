@@ -6,6 +6,7 @@ namespace App\Filament\Platform\Pages;
 
 use App\Billing\Metrics;
 use App\Filament\Platform\Concerns\HasPlatformPermission;
+use App\Models\Tenant;
 use Carbon\CarbonImmutable;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
@@ -14,6 +15,7 @@ use Filament\Pages\Dashboard as BaseDashboard;
 use Filament\Pages\Dashboard\Concerns\HasFiltersForm;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 
 /** Platform overview. One filter bar (range, currency, include demo data) drives every widget. */
@@ -41,6 +43,7 @@ class Dashboard extends BaseDashboard
                 DatePicker::make('from')->label(__('From'))->visible(fn (Get $get): bool => $get('range') === 'custom'),
                 DatePicker::make('until')->label(__('Until'))->visible(fn (Get $get): bool => $get('range') === 'custom'),
                 Select::make('currency')->label(__('Currency'))->options(fn (): array => array_combine($c = app(Metrics::class)->currencies(), $c) ?: ['USD' => 'USD'])->default('AUD')->selectablePlaceholder(false)->extraFieldWrapperAttributes(['style' => 'min-width: 140px']),
+                View::make('filament.platform.demo-note')->columnSpanFull()->visible(fn (Get $get): bool => ! $get('demo') && self::onlyDemoData()),
                 Toggle::make('demo')->label(__('Include demo data'))->inline(false)->live()
                     // Off by default; each person's choice is remembered on their account.
                     ->default(fn (): bool => (bool) (auth()->user()?->preferences['dashboard_demo'] ?? false))
@@ -50,6 +53,12 @@ class Dashboard extends BaseDashboard
                     }),
             ]),
         ]);
+    }
+
+    /** True when there are restaurants but every one is demo or test data, so "demo off" would show only zeros. */
+    public static function onlyDemoData(): bool
+    {
+        return once(fn (): bool => Tenant::query()->exists() && ! Tenant::query()->where('is_demo', false)->where('is_test', false)->exists());
     }
 
     /**

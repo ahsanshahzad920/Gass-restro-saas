@@ -99,11 +99,13 @@
             {{-- Domains --}}
             <section x-show="tab === 'domains'" x-cloak class="rounded-xl border bg-white dark:bg-gray-900">
                 <ul class="divide-y text-sm">
+                    <li class="p-4"><strong>{{ $t->slug.'.'.config('dinein.central_domain') }}</strong> · {{ __('subdomain') }} <span class="{{ $pill }} bg-gray-100 text-gray-700">{{ __('Always on') }}</span></li>
                     @foreach ($this->domains() as $d)
+                        @php($type = $d->getAttributes()['type'] ?? 'custom')
                         <li class="flex flex-wrap items-center justify-between gap-3 p-4">
-                            <span><strong>{{ $d->domain }}</strong> · {{ $d->getAttribute('type') }} @if ($d->is_primary)<span class="{{ $pill }} bg-primary-100 text-primary-800">{{ __('Primary') }}</span>@endif
-                                <br><span class="text-gray-500">DNS: {{ $d->getAttribute('dns_status')?->value ?? $d->getAttribute('dns_status') ?? '—' }} · SSL: {{ $d->getAttribute('ssl_status')?->value ?? $d->getAttribute('ssl_status') ?? '—' }}</span></span>
-                            @if ($d->getAttribute('type') !== 'subdomain' && auth()->user()?->canPlatform('tenants.update'))<x-filament::button size="xs" color="gray" wire:click="verifyDomain({{ $d->id }})">{{ __('Verify now') }}</x-filament::button>@endif
+                            <span><strong>{{ $d->domain }}</strong> · {{ __($type ?: 'custom') }} @if ($d->is_primary)<span class="{{ $pill }} bg-primary-100 text-primary-800">{{ __('Primary') }}</span>@endif
+                                <br><span class="text-gray-500">DNS: {{ $d->getAttributes()['dns_status'] ?? '—' }} · SSL: {{ $d->getAttributes()['ssl_status'] ?? '—' }}</span></span>
+                            @if ($type !== 'subdomain' && auth()->user()?->canPlatform('tenants.update'))<x-filament::button size="xs" color="gray" wire:click="verifyDomain({{ $d->id }})">{{ __('Verify now') }}</x-filament::button>@endif
                         </li>
                     @endforeach
                 </ul>

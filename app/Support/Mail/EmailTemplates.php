@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Support\Mail;
 
 use App\Models\EmailTemplate;
+use Illuminate\Mail\Markdown;
 use Illuminate\Notifications\Messages\MailMessage;
 
 /**
@@ -69,6 +70,25 @@ final class EmailTemplates
         $fill = fn (string $text): string => (string) preg_replace_callback('/\{\{\s*([a-z_]+)\s*\}\}/', fn (array $m): string => (string) ($vars[$m[1]] ?? ''), $text);
 
         return ['subject' => $fill($subject), 'body' => $fill($body)];
+    }
+
+    /**
+     * The email exactly as it is sent (same mail layout, logo, colours and buttons): subject, HTML and plain text.
+     *
+     * @param  array<string, string|int|null>  $vars
+     * @return array{subject: string, html: string, text: string}
+     */
+    public static function preview(string $subject, string $body, array $vars): array
+    {
+        $r = self::render($subject, $body, $vars);
+        $message = (new MailMessage)->subject($r['subject'])->markdown('mail.template', ['body' => $r['body']]);
+        $data = $message->data();
+
+        return [
+            'subject' => $r['subject'],
+            'html' => (string) $message->render(),
+            'text' => (string) app(Markdown::class)->renderText('mail.template', $data),
+        ];
     }
 
     /** @param array<string, string|int|null> $vars */

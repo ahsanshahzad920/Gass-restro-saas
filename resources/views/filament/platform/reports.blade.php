@@ -7,6 +7,9 @@
         </label>
         <label class="flex items-center gap-2 pb-2 text-sm font-semibold"><input type="checkbox" wire:model.live="demo" class="rounded"> {{ __('Include demo data') }}</label>
     </div>
+    @if (! $demo && \App\Filament\Platform\Pages\Dashboard::onlyDemoData())
+    <p role="status" class="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900 dark:border-sky-800 dark:bg-white/5 dark:text-sky-200">{{ __('All current restaurants are demo data. Turn on Include demo data to see sample numbers.') }}</p>
+    @endif
 
     <nav class="flex flex-wrap gap-1 border-b" role="tablist" aria-label="{{ __('Reports') }}">
         @foreach (\App\Filament\Platform\Pages\Reports::TABS as $key => $label)
