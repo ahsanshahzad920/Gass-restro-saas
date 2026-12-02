@@ -4,6 +4,7 @@
 @import '@fontsource-variable/vazirmatn';
 @import '../tokens.css';
 @import '../components.css';
+@import './coral.css';
 
 @source '../../../app/Filament/**/*.php';
 @source '../../views/filament/**/*.blade.php';
@@ -16,7 +17,7 @@
     }
 
     .fi-body {
-        --font-family: 'Figtree Variable', 'Vazirmatn Variable';
+        --font-family: 'Plus Jakarta Sans Variable', 'Vazirmatn Variable';
         background-color: var(--color-paper);
         color: var(--color-ink);
     }

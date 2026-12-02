@@ -20,6 +20,17 @@ use Illuminate\Support\HtmlString;
  */
 final class DineInTheme implements Plugin
 {
+    /**
+     * "Soft Coral" primary. Filament paints filled buttons and link text with 600, and white on #D4502C is
+     * only 4.2:1, so 600 is coral-700 (#B23F21, 5.8:1); #E8603C (500) is the chart/icon accent.
+     *
+     * @var array<int, string>
+     */
+    public const array CORAL = [
+        50 => '#fff3ef', 100 => '#fde4db', 200 => '#fac7b6', 300 => '#f6a58c', 400 => '#ef8263', 500 => '#e8603c',
+        600 => '#b23f21', 700 => '#8e331c', 800 => '#6f2a18', 900 => '#5a2213', 950 => '#3a160c',
+    ];
+
     /** @var Closure(): (array{percent: int, value: string, label: string}|null) */
     private Closure $gauge;
 
@@ -62,12 +73,12 @@ final class DineInTheme implements Plugin
     {
         $panel
             ->viteTheme('resources/css/filament/theme.css')
-            ->font('Figtree Variable', provider: BundledFont::class)
-            ->colors(FilamentPalette::from(DesignTokens::load()))
+            ->font('Plus Jakarta Sans Variable', provider: BundledFont::class)
+            ->colors(['primary' => self::CORAL] + FilamentPalette::from(DesignTokens::load()))
             ->brandName((string) config('app.name'))
             ->brandLogo(fn (): HtmlString => new HtmlString(Blade::render('<x-brand />')))
             ->favicon(asset('brand/icon.svg'))
-            ->sidebarWidth('17.5rem')
+            ->sidebarWidth('14.5rem')
             ->globalSearch(false)
             ->renderHook(PanelsRenderHook::HEAD_END, fn (): HtmlString => new HtmlString(Blade::render("@vite('resources/js/dashboard.js')")))
             ->renderHook(PanelsRenderHook::SIDEBAR_NAV_START, fn (): string => view('filament.sidebar-top', ['gauge' => ($this->gauge)()])->render())

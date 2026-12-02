@@ -1,5 +1,5 @@
 @props(['title', 'nav' => [], 'home' => route('dashboard'), 'wide' => false])
-<x-layouts.base :title="$title" dashboard>
+<x-layouts.base :title="$title" dashboard coral>
     @if ($impersonating ?? false)
         <div role="alert" class="sticky top-0 z-40 flex flex-wrap items-center justify-between gap-3 bg-accent px-4 py-3 font-semibold text-on-accent sm:px-8">
             <span>{{ __('You are viewing :restaurant as an admin. Everything you do is recorded.', ['restaurant' => $tenant->name]) }}</span>

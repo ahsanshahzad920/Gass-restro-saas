@@ -4,6 +4,7 @@
 @import '@fontsource-variable/vazirmatn';
 @import './tokens.css';
 @import './components.css';
+@import './filament/coral.css';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 

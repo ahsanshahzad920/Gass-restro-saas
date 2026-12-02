@@ -1,4 +1,4 @@
-@props(['title' => null, 'brand' => config('app.name'), 'dashboard' => false])
+@props(['title' => null, 'brand' => config('app.name'), 'dashboard' => false, 'coral' => false])
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" dir="{{ in_array(app()->getLocale(), ['ar', 'ur'], true) ? 'rtl' : 'ltr' }}">
 <head>
@@ -16,7 +16,7 @@
     {{-- After the stylesheet, so a restaurant's tokens win. Generated and safe to print. --}}
     {{ $theme ?? '' }}
 </head>
-<body class="min-h-dvh antialiased">
+<body @class(['min-h-dvh antialiased', 'coral coral-page' => $coral])>
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 btn btn-primary">{{ __('Skip to content') }}</a>
     {{ $slot }}
 </body>
