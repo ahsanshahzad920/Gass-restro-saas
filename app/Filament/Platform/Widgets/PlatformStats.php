@@ -47,7 +47,7 @@ class PlatformStats extends StatsOverviewWidget
             Stat::make(__('Restaurants without a plan'), (string) ($noPlan = Tenant::query()->whereDoesntHave('liveSubscription')->count()))->color($noPlan > 0 ? 'danger' : null)
                 ->description(__('No trial and no subscription'))->url(url('admin/tenants').'?'.http_build_query(['tableFilters' => ['billing' => ['value' => 'none']]])),
             Stat::make(__('Trials ending in 7 days'), (string) $m->trialsEnding())->url($trialsUrl),
-            Stat::make(__('Paying restaurants'), (string) $counts['active']),
+            Stat::make(__('Paying restaurants'), (string) $m->paying()),
             Stat::make(__('On trial'), (string) $counts['trialing']),
             Stat::make(__('Past due'), (string) $counts['past_due'])->color($counts['past_due'] > 0 ? 'danger' : null),
             Stat::make(__('Churn (30 days)'), $m->churn30().'%'),

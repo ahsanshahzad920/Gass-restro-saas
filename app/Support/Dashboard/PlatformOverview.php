@@ -41,14 +41,17 @@ final readonly class PlatformOverview
         return $sym.($v >= 1000 ? round($v / 1000, 1).'k' : (string) round($v));
     }
 
-    /** @return array{mrr: int, paying: int, trials: int, trialsEnding: int} */
+    /** @return array{mrr: int, paying: int, trials: int, trialsEnding: int, churn: float, failed: int} */
     public function kpis(): array
     {
         $counts = $this->metrics->counts();
 
         return [
             'mrr' => $this->metrics->mrr()[$this->currency] ?? 0,
-            'paying' => $counts['active'] + $counts['past_due'],
+            // Paying = active/past-due subscriptions with a price above 0 (complimentary plans are A$0), demo/test left out unless included.
+            'paying' => $this->metrics->paying(),
+            'churn' => $this->metrics->churn30(),
+            'failed' => $this->metrics->openFailed()['count'],
             'trials' => $counts['trialing'],
             'trialsEnding' => $this->metrics->trialsEnding(7),
         ];
@@ -103,7 +106,7 @@ final readonly class PlatformOverview
     public function topPlans(): array
     {
         $rows = $this->metrics->subs()->join('plans', 'plans.id', '=', 'subscriptions.plan_id')
-            ->whereIn('subscriptions.status', ['trialing', 'active', 'past_due'])
+            ->whereIn('subscriptions.status', ['trialing', 'active', 'past_due'])->where('plans.type', '!=', 'complimentary')
             ->selectRaw("json_unquote(json_extract(plans.name, '$.en')) as plan, count(*) as n, sum(case when subscriptions.status in ('active','past_due') and subscriptions.currency_code = ? then (case subscriptions.`interval` when 'yearly' then subscriptions.amount_minor / 12 when 'lifetime' then 0 else subscriptions.amount_minor end) else 0 end) as mrr", [$this->currency])
             ->groupBy('plan')->orderByDesc('mrr')->orderByDesc('n')->limit(5)->toBase()->get();
         $total = max(1, (float) $rows->sum('mrr'));
@@ -122,7 +125,7 @@ final readonly class PlatformOverview
         $excluded = $this->metrics->excludedTenants();
         $rows = [];
         if ($view === 'signups') {
-            $tenants = Tenant::query()->whereNotIn('id', $excluded)->latest()->limit(8)->get();
+            $tenants = Tenant::query()->whereNotIn('id', $excluded)->latest()->limit(6)->get();
             $subs = Subscription::withoutTenancy()->with('plan')->whereIn('tenant_id', $tenants->modelKeys())->whereIn('status', ['trialing', 'active', 'past_due'])->get()->keyBy('tenant_id');
             foreach ($tenants as $t) {
                 if (! $t instanceof Tenant) {
@@ -135,14 +138,14 @@ final readonly class PlatformOverview
             return $rows;
         }
         if ($view === 'past_due') {
-            foreach (Subscription::withoutTenancy()->with(['tenant', 'plan'])->where('status', 'past_due')->whereNotIn('tenant_id', $excluded)->latest('updated_at')->limit(8)->get() as $s) {
+            foreach (Subscription::withoutTenancy()->with(['tenant', 'plan'])->where('status', 'past_due')->whereNotIn('tenant_id', $excluded)->latest('updated_at')->limit(6)->get() as $s) {
                 $rows[] = ['a' => (string) $s->tenant?->name, 'b' => (string) $s->tenant?->slug, 'c' => (string) $s->plan?->name, 'd' => (new Money($s->amount_minor, $s->currency_code))->format(), 'status' => 'past_due', 'url' => url('admin/tenants/'.$s->tenant?->getRouteKey())];
             }
 
             return $rows;
         }
         $subIds = Subscription::withoutTenancy()->whereNotIn('tenant_id', $excluded)->pluck('id');
-        $payments = SubscriptionPayment::withoutTenancy()->whereIn('subscription_id', $subIds)->latest('id')->limit(8)->get();
+        $payments = SubscriptionPayment::withoutTenancy()->whereIn('subscription_id', $subIds)->latest('id')->limit(6)->get();
         $subs = Subscription::withoutTenancy()->with('tenant')->whereIn('id', $payments->pluck('subscription_id'))->get()->keyBy('id');
         foreach ($payments as $p) {
             $sub = $subs->get($p->subscription_id);
@@ -151,6 +154,18 @@ final readonly class PlatformOverview
         }
 
         return $rows;
+    }
+
+    /** Live restaurants on complimentary plans (shown as one muted line under Top plans). */
+    public function complimentary(): int
+    {
+        return $this->metrics->subs()->join('plans', 'plans.id', '=', 'subscriptions.plan_id')->whereIn('subscriptions.status', ['trialing', 'active', 'past_due'])->where('plans.type', 'complimentary')->count();
+    }
+
+    /** Short plan label for tight spaces: "Complimentary / Partner (all modules)" → "Comp / Partner". */
+    public static function shortPlan(string $name): string
+    {
+        return trim((string) preg_replace(['/\s*\(.*?\)\s*/', '/\bComplimentary\b/i'], ['', 'Comp'], $name));
     }
 
     /** @return list<array{name: string, role: string, online: bool, seen: string}> Platform users by last activity. */

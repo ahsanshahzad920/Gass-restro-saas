@@ -8,7 +8,7 @@ const phase = process.argv[2] || 'after';
 const port = process.argv[3] || '8001';
 const only = process.argv[4] || '';
 const base = `http://dinein.localhost:${port}`;
-const dir = 'storage/app/screens/coral-theme';
+const dir = process.env.SCREENS_DIR || 'storage/app/screens/coral-theme';
 mkdirSync(dir, { recursive: true });
 
 const shots = [
@@ -37,7 +37,11 @@ for (const [name, email, url] of shots) {
         await new Promise((r) => setTimeout(r, 2000));
         const overflow = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
         const file = `${dir}/${name}-${width}-${phase}.png`;
-        await p.screenshot({ path: file, fullPage: true });
+        // Resize to the full height first and let the sidebar settle (a full-page capture resizes mid-transition).
+        const h = await p.evaluate(() => document.documentElement.scrollHeight);
+        await p.setViewport({ width, height: Math.min(h, 6000), deviceScaleFactor: 1 });
+        await new Promise((r) => setTimeout(r, 1500));
+        await p.screenshot({ path: file });
         paths.push(`${file}${overflow ? '  (page scrolls sideways!)' : ''}${errors.length ? '  errors: ' + errors.join(' | ') : ''}`);
         await ctx.close();
     }

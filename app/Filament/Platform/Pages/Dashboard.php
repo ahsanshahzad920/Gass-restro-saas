@@ -4,14 +4,16 @@ declare(strict_types=1);
 
 namespace App\Filament\Platform\Pages;
 
+use App\Billing\Gateways;
 use App\Billing\Metrics;
 use App\Filament\Platform\Concerns\HasPlatformPermission;
-use App\Filament\Platform\Widgets\OpsBanner;
 use App\Models\Tenant;
 use App\Support\Dashboard\PlatformOverview;
+use App\Support\Settings\PlatformSettings;
 use Carbon\CarbonImmutable;
 use Filament\Pages\Dashboard as BaseDashboard;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Platform overview in the "Soft Coral" layout: KPI cards, revenue mix ring, revenue bars, top plans, a table card
@@ -63,15 +65,43 @@ class Dashboard extends BaseDashboard
         return new PlatformOverview(in_array($this->currency, $this->currencies(), true) ? $this->currency : 'AUD', $this->demo);
     }
 
-    /** @return list<string> Queue/scheduler problems (dismissable for 24 h on a developer machine). */
+    /**
+     * Things that need attention, each with one action. Setup items can be hidden for a day; queue/scheduler items only on
+     * a developer machine (APP_ENV=local).
+     *
+     * @return list<array{key: string, text: string, action: string, url: string, dismissable: bool}>
+     */
     public function alerts(): array
     {
-        return array_merge(array_map(fn (array $s): string => $s[0], (new OpsBanner)->setup()), (new OpsBanner)->problems());
+        $s = app(PlatformSettings::class);
+        $items = [];
+        if (app(Gateways::class)->available() === []) {
+            $items[] = ['key' => 'gateway', 'text' => __('No payment gateway is ready — signups can only start trials.'), 'action' => __('Set up payment gateway'), 'url' => url('admin/gateways'), 'dismissable' => true];
+        }
+        if ((string) $s->get('platform.legal_name') === '' || (string) $s->get('platform.address') === '' || (string) $s->get('platform.tax_id') === '') {
+            $items[] = ['key' => 'seller', 'text' => __('Seller details are missing, so invoices cannot be tax invoices.'), 'action' => __('Add seller details'), 'url' => url('admin/settings').'?tab=invoicing', 'dismissable' => true];
+        }
+        if ((string) $s->get('platform.support_email') === '') {
+            $items[] = ['key' => 'support', 'text' => __('No support email is set; the contact page cannot show one.'), 'action' => __('Set support email'), 'url' => url('admin/settings').'?tab=general', 'dismissable' => true];
+        }
+        $oldest = DB::table('jobs')->min('created_at');
+        if ($oldest !== null && (int) $oldest < now()->subMinutes(10)->getTimestamp()) {
+            $items[] = ['key' => 'queue', 'text' => __(':n jobs are waiting; emails, webhooks and invoices are not being processed.', ['n' => DB::table('jobs')->count()]), 'action' => __('Start queue worker'), 'url' => url('admin/health'), 'dismissable' => app()->isLocal()];
+        }
+        $beat = Cache::get('scheduler:heartbeat');
+        if ($beat === null || CarbonImmutable::parse((string) $beat)->lt(now()->subMinutes(5))) {
+            $items[] = ['key' => 'scheduler', 'text' => $beat === null ? __('The scheduler has never run on this server.') : __('The scheduler last ran :t.', ['t' => CarbonImmutable::parse((string) $beat)->diffForHumans()]), 'action' => __('Start scheduler'), 'url' => url('admin/health'), 'dismissable' => app()->isLocal()];
+        }
+
+        return array_values(array_filter($items, fn (array $i): bool => ! Cache::has('dash-alert:'.auth()->id().':'.$i['key'])));
     }
 
-    public function dismissAlerts(): void
+    public function dismissAlert(string $key): void
     {
-        (new OpsBanner)->dismiss();
+        $item = collect($this->alerts())->firstWhere('key', $key);
+        if ($item !== null && $item['dismissable']) {
+            Cache::put('dash-alert:'.auth()->id().':'.$key, true, now()->addDay());
+        }
     }
 
     /** True when there are restaurants but every one is demo or test data, so "demo off" would show only zeros. */
