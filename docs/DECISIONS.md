@@ -164,7 +164,7 @@ Small choices made while building, so nobody has to guess later. Newest last.
 - Trials need no card. Paying at signup still starts the trial; the gateway's first charge waits for the trial end.
 - Grace period after a failed payment: 7 days (setting); the plan keeps working while past due, then it expires. Active plans get 3 days of slack after period end for late renewal webhooks.
 - Hard limits (menu items, branches, staff seats) are enforced on create (`PlanLimits`); orders per month are shown but never blocked; storage stays with MediaQuota. No plan = no limits (modules are off anyway).
-- Prices: Starter US$29 / A$45, Growth US$59 / A$89, Pro US$119 / A$179 a month; yearly = 10 × monthly. Editable on Platform > Plans.
+- Prices: Starter US$80 / A$45, Growth US$200 / A$89, Pro US$350 / A$179 a month (USD raised 2026-12-02); yearly = 10 × monthly. Editable on Platform > Plans.
 - Platform roles: Super admin (all), Finance (dashboard, billing, plans, reports, read restaurants), Support (restaurants, landing CMS, announcements). Every create/update/delete made in the Platform panel is written to the audit log (secrets excluded).
 - Metrics and reports keep USD and AUD separate (no exchange rates), and charts show one currency at a time.
 - Landing page: "Tomato & Ink" (tomato #e4472b, buttons #b8321a for 5.6:1 white text, ink #161a33, paper #fffaf5). All copy comes from landing_sections and the seed copy only describes real features. Testimonials stay empty until real quotes are switched on; a section with nothing to show is hidden. The models are not cached, because the cache store refuses to unserialize objects.

@@ -21,13 +21,13 @@ class BillingSeeder extends Seeder
 {
     /** Plan key => [name, tagline, popular, trial days, USD monthly, AUD monthly, modules, limits]. */
     private const array PLANS = [
-        'starter' => ['Starter', 'Your menu online and orders coming in.', false, 14, 2900, 4500,
+        'starter' => ['Starter', 'Your menu online and orders coming in.', false, 14, 8000, 4500,
             ['catalog', 'orders', 'website', 'reservations'],
             ['menu_items' => 150, 'orders_per_month' => 1000, 'staff_seats' => 3, 'branches' => 1, 'storage_mb' => 1024]],
-        'growth' => ['Growth', 'Run the whole restaurant from one place.', true, 14, 5900, 8900,
+        'growth' => ['Growth', 'Run the whole restaurant from one place.', true, 14, 20000, 8900,
             ['catalog', 'orders', 'website', 'reservations', 'pos', 'floors', 'delivery', 'growth', 'reports'],
             ['menu_items' => 500, 'orders_per_month' => 5000, 'staff_seats' => 15, 'branches' => 3, 'storage_mb' => 5120]],
-        'pro' => ['Pro', 'Several branches, stock control and no caps on orders.', false, 14, 11900, 17900,
+        'pro' => ['Pro', 'Several branches, stock control and no caps on orders.', false, 14, 35000, 17900,
             ['catalog', 'orders', 'website', 'reservations', 'pos', 'floors', 'delivery', 'growth', 'reports', 'inventory'],
             ['menu_items' => null, 'orders_per_month' => null, 'staff_seats' => null, 'branches' => 10, 'storage_mb' => 20480]],
     ];
