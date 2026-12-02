@@ -15,9 +15,11 @@ use App\Http\Middleware\GuardTwoFactorDisable;
 use App\Http\Middleware\HandleImpersonation;
 use App\Http\Middleware\InitializePanelTenancy;
 use App\Http\Middleware\InitializeTenancyByHost;
+use App\Http\Middleware\RedirectNonPlatformUsers;
 use App\Http\Middleware\ScopeSessionToHost;
 use App\Http\Middleware\SetSiteLocale;
 use App\Support\Website\Website;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -51,6 +53,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->group('central', ['web', EnsureCentralContext::class, ScopeSessionToHost::class, HandleImpersonation::class]);
         $middleware->group('central.api', [EnsureCentralContext::class, 'throttle:api', SubstituteBindings::class]);
+        // Before Filament's Authenticate, which would answer 403 to a signed-in person without a platform role.
+        $middleware->prependToPriorityList(AuthenticatesRequests::class, RedirectNonPlatformUsers::class);
         $middleware->group('central.edge', [EnsureCentralContext::class, 'throttle:tls-check']);
         $middleware->group('tenant', ['web', InitializeTenancyByHost::class, EnsureTenantIsLive::class, ScopeSessionToHost::class, EnsureCustomerSessionIsCurrent::class, SetSiteLocale::class]);
         $middleware->group('tenant.api', [InitializeTenancyByHost::class, EnsureTenantIsLive::class, 'throttle:api', SubstituteBindings::class]);

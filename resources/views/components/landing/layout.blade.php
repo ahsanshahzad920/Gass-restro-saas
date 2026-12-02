@@ -4,7 +4,17 @@
     $pageTitle = $title ? $title.' | '.$app : ($settings->get('landing.seo_title') ?: $app.' · '.__('Restaurant ordering, POS and websites'));
     $desc = $description ?: $settings->get('landing.seo_description');
     $socials = array_filter(['Instagram' => $settings->get('landing.social_instagram'), 'Facebook' => $settings->get('landing.social_facebook'), 'LinkedIn' => $settings->get('landing.social_linkedin')]);
+    $footer ??= \App\Models\LandingSection::query()->where('key', 'footer')->where('is_visible', true)->first();
     $f = $footer?->content ?? [];
+    if ($pages->isEmpty()) {
+        $pages = \App\Models\Page::query()->where('status', \App\Enums\PublishStatus::Published)->get(['id', 'slug', 'title']);
+    }
+    $email = $settings->get('platform.support_email');
+    $currencies = \App\Models\PlanPrice::query()->where('is_active', true)->distinct()->orderBy('currency_code')->pluck('currency_code')->all() ?: ['USD'];
+    $defaultCurrency = in_array('USD', $currencies, true) ? 'USD' : $currencies[0];
+    $page = fn (string $slug): ?string => $pages->firstWhere('slug', $slug) ? route('page', $slug) : null;
+    $company = collect($f['items'] ?? [])->map(fn ($l) => ['label' => $l['title'], 'url' => $l['text'] ?? '#'])->all();
+    $legal = array_filter([__('Terms of Service') => $page('terms'), __('Privacy Policy') => $page('privacy'), __('Refund & Cancellation Policy') => $page('refunds')]);
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
@@ -24,6 +34,18 @@
     @foreach ($jsonLd as $block)
         <script type="application/ld+json">{!! json_encode($block, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}</script>
     @endforeach
+    {{-- One currency choice for pricing, the calculator and the footer switch, remembered on this device. --}}
+    <script>
+        document.addEventListener('alpine:init', () => {
+            let saved = null;
+            try { saved = localStorage.getItem('lp-currency'); } catch (e) {}
+            const list = @json($currencies);
+            Alpine.store('lp', {
+                currency: list.includes(saved) ? saved : @json($defaultCurrency),
+                set(code) { this.currency = code; try { localStorage.setItem('lp-currency', code); } catch (e) {} },
+            });
+        });
+    </script>
     @vite(['resources/css/landing.css'])
     @livewireStyles
 </head>
@@ -44,8 +66,12 @@
                 <a href="{{ route('home') }}#pricing" class="hover:text-ink">{{ __('Pricing') }}</a>
                 <a href="{{ route('home') }}#faq" class="hover:text-ink">{{ __('FAQ') }}</a>
             </nav>
-            <div class="flex items-center gap-2">
-                <a href="{{ auth()->check() ? route('dashboard') : route('login') }}" class="hidden px-3 py-2 font-semibold sm:inline">{{ auth()->check() ? __('Dashboard') : __('Sign in') }}</a>
+            <div class="flex items-center gap-1 sm:gap-2">
+                @auth
+                    <a href="{{ route('dashboard') }}" class="px-3 py-2 font-semibold">{{ __('Dashboard') }}</a>
+                @else
+                    <a href="{{ route('login.finder') }}" class="px-3 py-2 font-semibold">{{ __('Log in') }}</a>
+                @endauth
                 <a href="{{ route('signup') }}" class="lp-btn lp-btn-primary !min-h-10 !px-4 text-sm">{{ __('Start free') }}</a>
                 <button type="button" class="grid size-10 place-items-center rounded-full border border-line md:hidden" @click="open = !open" :aria-expanded="open.toString()" aria-controls="lp-menu" aria-label="{{ __('Menu') }}">
                     <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
@@ -58,7 +84,6 @@
                 <a href="{{ route('home') }}#templates" class="rounded-lg px-2 py-3">{{ __('Templates') }}</a>
                 <a href="{{ route('home') }}#pricing" class="rounded-lg px-2 py-3">{{ __('Pricing') }}</a>
                 <a href="{{ route('home') }}#faq" class="rounded-lg px-2 py-3">{{ __('FAQ') }}</a>
-                <a href="{{ auth()->check() ? route('dashboard') : route('login') }}" class="rounded-lg px-2 py-3">{{ auth()->check() ? __('Dashboard') : __('Sign in') }}</a>
             </div>
         </nav>
     </header>
@@ -66,36 +91,58 @@
     <main id="main">{{ $slot }}</main>
 
     <footer class="bg-ink text-white/80">
-        <div class="lp-container grid gap-10 py-14 md:grid-cols-[1.4fr_1fr_1fr]">
+        <div class="lp-container grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1.2fr]">
             <div>
                 <p class="font-display text-2xl font-extrabold text-white">{{ $app }}</p>
-                @if (! empty($f['subtitle']))<p class="mt-3 max-w-sm">{{ $f['subtitle'] }}</p>@endif
-                @if ($socials)
-                    <ul class="mt-5 flex flex-wrap gap-4 text-sm">
-                        @foreach ($socials as $label => $href)<li><a href="{{ $href }}" rel="noopener" target="_blank" class="underline-offset-4 hover:text-white hover:underline">{{ $label }}</a></li>@endforeach
-                    </ul>
-                @endif
+                @if (! empty($f['subtitle']))<p class="mt-3 max-w-xs">{{ $f['subtitle'] }}</p>@endif
             </div>
-            <nav aria-label="{{ __('Product') }}">
-                <p class="font-semibold text-white">{{ __('Product') }}</p>
+            <nav aria-labelledby="ft-product">
+                <p id="ft-product" class="font-semibold text-white">{{ __('Product') }}</p>
                 <ul class="mt-3 grid gap-2 text-sm">
                     <li><a href="{{ route('home') }}#features" class="hover:text-white">{{ __('Features') }}</a></li>
+                    <li><a href="{{ route('home') }}#templates" class="hover:text-white">{{ __('Templates') }}</a></li>
                     <li><a href="{{ route('home') }}#pricing" class="hover:text-white">{{ __('Pricing') }}</a></li>
                     <li><a href="{{ route('signup') }}" class="hover:text-white">{{ __('Start free trial') }}</a></li>
-                    <li><a href="{{ route('blog') }}" class="hover:text-white">{{ __('Blog') }}</a></li>
                 </ul>
             </nav>
-            <nav aria-label="{{ __('Company') }}">
-                <p class="font-semibold text-white">{{ __('Company') }}</p>
+            <nav aria-labelledby="ft-company">
+                <p id="ft-company" class="font-semibold text-white">{{ __('Company') }}</p>
                 <ul class="mt-3 grid gap-2 text-sm">
-                    @foreach ($f['items'] ?? [] as $link)<li><a href="{{ $link['text'] ?? '#' }}" class="hover:text-white">{{ $link['title'] }}</a></li>@endforeach
-                    @foreach ($pages as $page)<li><a href="{{ route('page', $page->slug) }}" class="hover:text-white">{{ $page->title }}</a></li>@endforeach
-                    @if ($settings->get('platform.support_email'))<li><a href="mailto:{{ $settings->get('platform.support_email') }}" class="hover:text-white">{{ $settings->get('platform.support_email') }}</a></li>@endif
+                    @foreach ($company as $link)<li><a href="{{ $link['url'] }}" class="hover:text-white">{{ $link['label'] }}</a></li>@endforeach
                 </ul>
             </nav>
+            @if ($legal)
+                <nav aria-labelledby="ft-legal">
+                    <p id="ft-legal" class="font-semibold text-white">{{ __('Legal') }}</p>
+                    <ul class="mt-3 grid gap-2 text-sm">
+                        @foreach ($legal as $label => $url)<li><a href="{{ $url }}" class="hover:text-white">{{ $label }}</a></li>@endforeach
+                    </ul>
+                </nav>
+            @endif
+            <div>
+                <p class="font-semibold text-white">{{ __('Contact') }}</p>
+                <ul class="mt-3 grid gap-2 text-sm">
+                    @if ($email)<li><a href="mailto:{{ $email }}" class="break-all hover:text-white">{{ $email }}</a></li>@endif
+                    @foreach ($socials as $label => $href)<li><a href="{{ $href }}" rel="noopener" target="_blank" class="hover:text-white">{{ $label }}</a></li>@endforeach
+                    @if (! $email && ! $socials && $page('contact'))<li><a href="{{ $page('contact') }}" class="hover:text-white">{{ __('Contact us') }}</a></li>@endif
+                </ul>
+            </div>
         </div>
         <div class="border-t border-white/10">
-            <p class="lp-container py-5 text-sm">© {{ now()->year }} {{ $settings->get('platform.legal_name') ?: $app }}</p>
+            <div class="lp-container flex flex-wrap items-center justify-between gap-4 py-5 text-sm">
+                <p>© {{ now()->year }} {{ $settings->get('platform.legal_name') ?: $app }}</p>
+                <div class="flex flex-wrap items-center gap-3" x-data>
+                    @if (count($currencies) > 1)
+                        <div class="inline-flex rounded-full border border-white/20 p-0.5" role="group" aria-label="{{ __('Currency') }}">
+                            @foreach ($currencies as $cur)
+                                <button type="button" class="min-h-8 rounded-full px-3 font-semibold" :class="$store.lp.currency === '{{ $cur }}' ? 'bg-white text-ink' : 'text-white/80'"
+                                    :aria-pressed="($store.lp.currency === '{{ $cur }}').toString()" @click="$store.lp.set('{{ $cur }}')">{{ $cur }}</button>
+                            @endforeach
+                        </div>
+                    @endif
+                    <p>{{ __('Prices in :list', ['list' => implode('/', $currencies)]) }}</p>
+                </div>
+            </div>
         </div>
     </footer>
     @livewireScripts

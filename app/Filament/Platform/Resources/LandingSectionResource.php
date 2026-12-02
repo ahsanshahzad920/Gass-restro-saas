@@ -41,7 +41,7 @@ class LandingSectionResource extends PlatformResource
 
     /** Section key => what it is. */
     public const array KEYS = [
-        'hero' => 'Hero', 'how_it_works' => 'How it works', 'features' => 'Features', 'templates' => 'Website templates',
+        'hero' => 'Hero', 'integrations' => 'Works with (integrations)', 'how_it_works' => 'How it works', 'showcase' => 'Feature showcase', 'features' => 'Features', 'templates' => 'Website templates',
         'calculator' => 'Commission calculator', 'pricing' => 'Pricing', 'restaurants' => 'Featured restaurants',
         'testimonials' => 'Testimonials', 'faq' => 'FAQ', 'blog' => 'Blog', 'cta' => 'Final call to action', 'footer' => 'Footer',
     ];
@@ -72,13 +72,18 @@ class LandingSectionResource extends PlatformResource
                 TextInput::make('content.cta_url')->label(__('Button link'))->maxLength(255)->placeholder('/signup'),
                 TextInput::make('content.secondary_label')->label(__('Second button text'))->maxLength(40),
                 TextInput::make('content.secondary_url')->label(__('Second button link'))->maxLength(255),
+                TextInput::make('content.image')->label(__('Image (public disk path or URL)'))->maxLength(255)->columnSpanFull(),
             ]),
-            Section::make(__('Items'))->description(__('Steps, features, calculator defaults (title = setting, text = value) or footer links (title = label, text = link).'))->schema([
+            Section::make(__('Items'))->description(__('Steps, features, showcase rows (one benefit per line), templates, integrations, calculator defaults (title = setting, text = value) or footer links (title = label, text = link). Screenshots are filled in by php artisan landing:capture-themes.'))->schema([
                 Repeater::make('content.items')->hiddenLabel()->columns(3)->defaultItems(0)->reorderable()->collapsible()
                     ->schema([
                         TextInput::make('title')->label(__('Title'))->required()->maxLength(120),
                         Textarea::make('text')->label(__('Text'))->rows(2)->maxLength(400),
                         TextInput::make('icon')->label(__('Icon (Lucide name)'))->maxLength(40)->placeholder('utensils'),
+                        TextInput::make('key')->label(__('Key (theme or screenshot slot)'))->maxLength(40),
+                        TextInput::make('image')->label(__('Image (public disk path or URL)'))->maxLength(255),
+                        TextInput::make('image_2')->label(__('Second image / full-page screenshot'))->maxLength(255),
+                        TextInput::make('url')->label(__('Link'))->maxLength(255),
                     ]),
             ]),
         ]);

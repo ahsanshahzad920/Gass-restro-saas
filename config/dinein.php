@@ -39,6 +39,8 @@ return [
     // Storage for a restaurant without a running plan, in megabytes.
     // Lets the Playwright server sign demo people in. Never set this anywhere else.
     'browser_login' => (bool) env('DINEIN_BROWSER_LOGIN', false),
+    // Local/dev only: also list demo restaurants on the landing page, with a "Demo" pill.
+    'landing_show_demo' => (bool) env('LANDING_SHOW_DEMO', false),
 
     'media_default_mb' => (int) env('DINEIN_MEDIA_DEFAULT_MB', 100),
 

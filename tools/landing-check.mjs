@@ -8,16 +8,26 @@ const base = `http://dinein.localhost:${port}`;
 const b = await puppeteer.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: 'new', args: ['--host-resolver-rules=MAP *.localhost 127.0.0.1, MAP dinein.localhost 127.0.0.1'] });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-for (const [w, h, mobile] of [[1366, 900, false], [390, 844, true]]) {
+for (const [w, h, mobile] of [[1440, 900, false], [390, 844, true]]) {
     const p = await b.newPage();
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
     await p.setViewport({ width: w, height: h, isMobile: mobile, hasTouch: mobile });
     const res = await p.goto(base + '/', { waitUntil: 'networkidle0', timeout: 60000 });
+    await p.evaluate(async () => { for (let y = 0; y < document.documentElement.scrollHeight; y += 700) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 80)); } });
+    await wait(1500);
     const info = await p.evaluate(() => ({
         sections: [...document.querySelectorAll('main section h1, main section h2')].map((x) => x.textContent.trim().slice(0, 40)),
         scrollWidth: document.documentElement.scrollWidth,
         jsonLd: [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => { try { return JSON.parse(s.textContent)['@type']; } catch { return 'INVALID'; } }),
+        worksWith: [...document.querySelectorAll('#works-title + ul li')].map((l) => l.textContent.trim()),
+        showcaseImages: [...document.querySelectorAll('#features article img')].map((i) => i.complete && i.naturalWidth > 0),
+        templates: [...document.querySelectorAll('#templates li')].map((li) => ({ name: li.querySelector('h3')?.textContent.trim(), img: !!li.querySelector('img')?.naturalWidth, demo: !!li.querySelector('a[target=_blank]') })),
+        restaurants: [...document.querySelectorAll('#restaurants-title ~ ul li h3')].map((h) => h.textContent.trim()),
+        footer: [...document.querySelectorAll('footer nav a')].map((a) => a.textContent.trim()),
+        logIn: document.querySelector('header a[href$="/log-in"]')?.textContent.trim(),
+        starterCard: document.querySelector('#pricing article')?.innerText.replace(/\s+/g, ' ').slice(0, 220),
+        cardHeights: [...document.querySelectorAll('#pricing article')].map((a) => Math.round(a.getBoundingClientRect().height)),
     }));
     // Pricing toggles: yearly + AUD shows a yearly AUD price.
     const toggled = await p.evaluate(async () => {
@@ -26,9 +36,9 @@ for (const [w, h, mobile] of [[1366, 900, false], [390, 844, true]]) {
         await new Promise((r) => setTimeout(r, 300));
         return [...document.querySelectorAll('#pricing article')].map((a) => [...a.querySelectorAll('[x-show]')].find((d) => d.offsetParent !== null)?.innerText.replace(/\s+/g, ' ').trim());
     });
-    console.log(JSON.stringify({ width: w, status: res.status(), noSideScroll: info.scrollWidth <= w, scrollWidth: info.scrollWidth, sections: info.sections, jsonLd: info.jsonLd, yearlyAud: toggled, jsErrors: errors }));
-    if (mobile) await p.screenshot({ path: 'storage/app/landing-390.png', fullPage: false });
-    else await p.screenshot({ path: 'storage/app/landing-1366.png', fullPage: false });
+    console.log(JSON.stringify({ width: w, status: res.status(), noSideScroll: info.scrollWidth <= w, ...info, yearlyAud: toggled, jsErrors: errors }));
+    await p.evaluate(() => scrollTo(0, 0));
+    await p.screenshot({ path: `storage/app/landing-${w}.png`, fullPage: true });
     await p.close();
 }
 

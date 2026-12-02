@@ -71,7 +71,8 @@ class TenantResource extends PlatformResource
         return $schema->columns(2)->components([
             TextInput::make('name')->label(__('Name'))->required()->maxLength(120),
             TextInput::make('cuisine')->label(__('Cuisine'))->maxLength(64),
-            Toggle::make('is_featured')->label(__('Show on the landing page')),
+            Toggle::make('show_on_landing')->label(__('Show on the landing page'))->helperText(__('Only with the owner\'s permission. Demo restaurants are never shown on a live site.')),
+            Toggle::make('is_demo')->label(__('Demo restaurant')),
             TextInput::make('featured_sort')->label(__('Landing order'))->numeric()->minValue(0)->default(0),
         ]);
     }
@@ -104,7 +105,7 @@ class TenantResource extends PlatformResource
                     }),
                 TextColumn::make('liveSubscription.trial_ends_at')->label(__('Trial ends'))->date()->placeholder('—')->toggleable(),
                 TextColumn::make('country_code')->label(__('Country'))->toggleable(),
-                IconColumn::make('is_featured')->label(__('Featured'))->boolean()->toggleable(),
+                IconColumn::make('show_on_landing')->label(__('On landing'))->boolean()->toggleable(),
                 TextColumn::make('created_at')->label(__('Joined'))->date()->sortable(),
             ])
             ->filters([
@@ -118,7 +119,8 @@ class TenantResource extends PlatformResource
                         'none' => $query->whereDoesntHave('liveSubscription'),
                         default => $query->whereHas('liveSubscription', fn (Builder $s) => $s->where('status', $data['value'])),
                     }),
-                TernaryFilter::make('is_featured')->label(__('Featured')),
+                TernaryFilter::make('show_on_landing')->label(__('On landing')),
+                TernaryFilter::make('is_demo')->label(__('Demo')),
             ])
             ->recordActions([
                 ActionGroup::make([

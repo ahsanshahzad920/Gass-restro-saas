@@ -75,7 +75,7 @@ final class SaasDemo
                 'status' => in_array($state, ['expired', 'canceled'], true) ? TenantStatus::Suspended : TenantStatus::Active,
                 'currency_code' => $currency, 'country_code' => $country, 'cuisine' => $cuisine,
                 'timezone' => $country === 'AU' ? 'Australia/Sydney' : 'America/New_York',
-                'is_featured' => $i < 6, 'featured_sort' => $i, 'created_at' => $joined,
+                'is_demo' => true, 'show_on_landing' => $i < 6, 'featured_sort' => $i, 'created_at' => $joined,
             ])->save();
 
             $price = PlanPrice::query()->with('plan')->whereHas('plan', fn ($q) => $q->where('key', $planKey))

@@ -9,6 +9,7 @@ use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsureCentralContext;
 use App\Http\Middleware\EnsurePanelUserIsVerified;
 use App\Http\Middleware\EnsureTwoFactorEnrolled;
+use App\Http\Middleware\RedirectNonPlatformUsers;
 use App\Http\Middleware\ScopeSessionToHost;
 use App\Models\Activity;
 use Filament\Facades\Filament;
@@ -71,7 +72,7 @@ class PlatformPanelProvider extends PanelProvider
             ->databaseNotifications()
             ->globalSearch(false)
             ->plugin(DineInTheme::make())
-            ->middleware(['web', EnsureCentralContext::class, ScopeSessionToHost::class, AuthenticateSession::class], isPersistent: true)
+            ->middleware(['web', EnsureCentralContext::class, ScopeSessionToHost::class, AuthenticateSession::class, RedirectNonPlatformUsers::class], isPersistent: true)
             ->authGuard('web')
             ->authMiddleware([Authenticate::class, EnsureAccountIsActive::class, EnsurePanelUserIsVerified::class, EnsureTwoFactorEnrolled::class], isPersistent: true);
     }

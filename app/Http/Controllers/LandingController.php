@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\PublishStatus;
 use App\Enums\TenantStatus;
+use App\Models\Branch;
 use App\Models\Faq;
 use App\Models\LandingSection;
 use App\Models\Page;
@@ -13,6 +14,7 @@ use App\Models\Plan;
 use App\Models\PlanFeature;
 use App\Models\Post;
 use App\Models\Tenant;
+use App\Models\TenantSite;
 use App\Models\Testimonial;
 use App\Support\Settings\PlatformSettings;
 use App\Support\Website\ThemeRegistry;
@@ -32,7 +34,7 @@ final class LandingController extends Controller
             'sections' => LandingSection::query()->where('is_visible', true)->orderBy('sort')->get()->keyBy('key'),
             'plans' => Plan::query()->where('is_active', true)->orderBy('sort')->with(['prices' => fn ($q) => $q->where('is_active', true)])->get(),
             'features' => PlanFeature::query()->where('is_public', true)->orderBy('sort')->get(),
-            'restaurants' => Tenant::query()->where('is_featured', true)->where('status', TenantStatus::Active)->orderBy('featured_sort')->limit(8)->get(),
+            'restaurants' => $this->restaurants($themes),
             'testimonials' => Testimonial::query()->where('is_visible', true)->orderBy('sort')->limit(6)->get(),
             'faqs' => Faq::query()->where('is_visible', true)->orderBy('sort')->get(),
             'posts' => Post::query()->where('status', PublishStatus::Published)->where('published_at', '<=', now())->latest('published_at')->limit(3)->get(),
@@ -64,6 +66,43 @@ final class LandingController extends Controller
         $page = Page::query()->where('slug', $slug)->where('status', PublishStatus::Published)->firstOrFail();
 
         return view('landing.page', ['page' => $page, 'settings' => $settings, 'pages' => $this->footerPages(), 'sections' => $this->sections()]);
+    }
+
+    /**
+     * Restaurants that agreed to be shown (show_on_landing) and are live. Demo restaurants never appear,
+     * except locally with LANDING_SHOW_DEMO=true, where they carry a "Demo" pill.
+     *
+     * @return list<array{name: string, url: string, city: string|null, theme: string|null, cover: string|null, logo: string|null, demo: bool}>
+     */
+    private function restaurants(ThemeRegistry $themes): array
+    {
+        $query = Tenant::query()->where('show_on_landing', true)->where('status', TenantStatus::Active);
+        if (config('dinein.landing_show_demo') !== true || app()->isProduction()) {
+            $query->where('is_demo', false);
+        }
+
+        $cards = [];
+        foreach ($query->orderBy('featured_sort')->limit(8)->get() as $tenant) {
+            if (! $tenant instanceof Tenant) {
+                continue;
+            }
+            $cards[] = $tenant->run(function () use ($tenant, $themes): array {
+                $site = TenantSite::query()->first();
+                $cover = $site?->getFirstMediaUrl('hero') ?: $site?->media->first(fn ($m): bool => ! in_array($m->collection_name, ['logo', 'favicon'], true))?->getUrl();
+
+                return [
+                    'name' => $tenant->name,
+                    'url' => $tenant->url(),
+                    'city' => Branch::query()->where('is_default', true)->value('city'),
+                    'theme' => $themes->find($site?->theme_key)?->name,
+                    'cover' => $cover ?: null,
+                    'logo' => $site?->getFirstMediaUrl('logo') ?: null,
+                    'demo' => $tenant->is_demo,
+                ];
+            });
+        }
+
+        return $cards;
     }
 
     /** @return Collection<string, LandingSection> */

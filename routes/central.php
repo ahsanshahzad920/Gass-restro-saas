@@ -14,6 +14,7 @@ use App\Http\Controllers\Billing\WebhookController as BillingWebhookController;
 use App\Http\Controllers\BrowserTestLoginController;
 use App\Http\Controllers\DeliveryWebhookController;
 use App\Http\Controllers\LandingController;
+use App\Http\Controllers\LoginController;
 use App\Http\Controllers\Panel\DashboardController;
 use App\Http\Controllers\Panel\DomainController;
 use App\Http\Controllers\Panel\StaffController;
@@ -39,6 +40,9 @@ Route::get('/', [LandingController::class, 'home'])->name('home');
 Route::get('blog', [LandingController::class, 'blog'])->name('blog');
 Route::get('blog/{slug}', [LandingController::class, 'post'])->where('slug', '[a-z0-9-]+')->name('blog.post');
 Route::view('signup', 'landing.signup')->name('signup');
+Route::get('log-in', [LoginController::class, 'finder'])->name('login.finder');
+Route::post('log-in', [LoginController::class, 'find'])->middleware('throttle:20,1')->name('login.find');
+Route::get('admin/login', [LoginController::class, 'platform'])->name('platform.login');
 Route::get('p/{slug}', [LandingController::class, 'page'])->where('slug', '[a-z0-9-]+')->name('page');
 
 Route::middleware('styleguide')->group(function (): void {

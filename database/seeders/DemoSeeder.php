@@ -150,7 +150,7 @@ class DemoSeeder extends Seeder
         $tenant = Tenant::query()->where('slug', $slug)->first()
             ?? app(CreateTenant::class)->handle($this->user($email, $owner), $name, $slug);
 
-        $tenant->forceFill(['status' => TenantStatus::Active, 'currency_code' => $currency, 'timezone' => $timezone, 'country_code' => $country])->save();
+        $tenant->forceFill(['is_demo' => true, 'status' => TenantStatus::Active, 'currency_code' => $currency, 'timezone' => $timezone, 'country_code' => $country])->save();
 
         return $tenant;
     }
