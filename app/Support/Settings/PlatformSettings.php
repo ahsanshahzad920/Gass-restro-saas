@@ -36,6 +36,14 @@ final class PlatformSettings
     public function set(string $path, ?string $value): void
     {
         [$group, $key] = explode('.', $path, 2);
+        $before = $this->get($path);
+        if ($before === $value) {
+            return;
+        }
+        $secret = preg_match('/secret|password|maps_key|token/', $path) === 1;
+        activity('platform')->causedBy(auth()->user())->event('settings.changed')
+            ->withProperties(['setting' => $path, 'before' => $secret ? '(hidden)' : $before, 'after' => $secret ? '(changed)' : $value])
+            ->log($secret ? 'Changed '.$path : 'Changed setting '.$path);
 
         Setting::query()->updateOrCreate(['group' => $group, 'key' => $key], ['value' => $value]);
         Cache::forget(self::CACHE_KEY);

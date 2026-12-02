@@ -4,13 +4,18 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Actions\Tenants\ChangeTenantStatus;
 use App\Billing\Gateways;
 use App\Billing\SubscriptionService;
 use App\Enums\PaymentGateway as GatewayKey;
 use App\Enums\SubscriptionStatus;
+use App\Enums\TenantStatus;
 use App\Models\Signup;
 use App\Models\Subscription;
+use App\Models\SubscriptionPayment;
+use App\Models\Tenant;
 use App\Notifications\BillingNotice;
+use App\Support\Settings\PlatformSettings;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -62,6 +67,9 @@ final class BillingLifecycle extends Command
         foreach ($q()->where('status', SubscriptionStatus::PastDue)->where('grace_ends_at', '<=', now())->get() as $s) {
             $this->attempt(fn () => $s->gateway_subscription_id !== null && in_array($s->gateway, Gateways::SUPPORTED, true) ? $gateways->get($s->gateway)->cancel($s, false) : null);
             $service->sync($s, ['status' => SubscriptionStatus::Expired]);
+            if (app(PlatformSettings::class)->get('billing.after_grace') === 'suspend' && $s->tenant?->status === TenantStatus::Active) {
+                $this->attempt(fn () => app(ChangeTenantStatus::class)->handle($s->tenant, TenantStatus::Suspended, null, __('Unpaid subscription')));
+            }
             $n++;
         }
         $count('Grace periods over', $n);
@@ -99,6 +107,23 @@ final class BillingLifecycle extends Command
         $count('Abandoned signup reminders', $n);
         Signup::query()->whereIn('status', ['started', 'checkout'])->where('updated_at', '<', now()->subDays(7))->update(['status' => 'abandoned']);
         Signup::query()->where('status', 'abandoned')->where('updated_at', '<', now()->subDays(90))->delete();
+
+        // 7. Never-paid trials that ended long ago are deleted (restorable for 30 days, then purged).
+        $days = (int) app(PlatformSettings::class)->get('billing.delete_inactive_trial_days', '0');
+        if ($days >= 14) {
+            $n = 0;
+            $paid = SubscriptionPayment::withoutTenancy()->where('status', 'paid')->distinct()->pluck('tenant_id')->all();
+            $stale = Subscription::withoutTenancy()->where('status', SubscriptionStatus::Expired)->where('gateway', GatewayKey::Offline)->where('trial_ends_at', '<', now()->subDays($days))->pluck('tenant_id')->unique()->all();
+            foreach (Tenant::query()->whereIn('id', array_diff($stale, $paid))->where('is_demo', false)->whereDoesntHave('liveSubscription')->get() as $tenant) {
+                if (! $tenant instanceof Tenant) {
+                    continue;
+                }
+                $tenant->delete();
+                activity('platform')->performedOn($tenant)->event('tenant.deleted')->log('Deleted never-paid trial restaurant '.$tenant->name.' (restorable for 30 days)');
+                $n++;
+            }
+            $count('Never-paid trials deleted', $n);
+        }
 
         Cache::put('billing:lifecycle:ran', now()->toIso8601String(), now()->addDays(7));
 

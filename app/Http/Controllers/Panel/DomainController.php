@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Jobs\CheckCustomDomain;
 use App\Models\Domain;
 use App\Rules\CustomHostname;
+use App\Support\Settings\PlatformSettings;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,6 +28,7 @@ class DomainController extends Controller
 
     public function store(Request $request, AddCustomDomain $add): RedirectResponse
     {
+        abort_if(app(PlatformSettings::class)->get('domains.allow_custom', '1') === '0', 403, __('Custom domains are not available at the moment.'));
         $data = $request->validate(['domain' => ['required', 'string', 'max:255', new CustomHostname]]);
         $add->handle(tenant(), $data['domain']);
 

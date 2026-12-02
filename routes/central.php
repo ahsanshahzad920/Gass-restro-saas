@@ -22,6 +22,7 @@ use App\Http\Controllers\Panel\StaffController;
 use App\Http\Controllers\PlatformAccountController;
 use App\Http\Controllers\StyleguideController;
 use App\Http\Controllers\ThemePreviewController;
+use App\Http\Middleware\MaintenanceWindows;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
@@ -38,10 +39,10 @@ use Laravel\Fortify\Http\Controllers\TwoFactorAuthenticationController;
 use Laravel\Fortify\Http\Controllers\VerifyEmailController;
 
 // The SaaS landing page, blog and plain pages (Platform > Website).
-Route::get('/', [LandingController::class, 'home'])->name('home');
-Route::get('blog', [LandingController::class, 'blog'])->name('blog');
-Route::get('blog/{slug}', [LandingController::class, 'post'])->where('slug', '[a-z0-9-]+')->name('blog.post');
-Route::view('signup', 'landing.signup')->name('signup');
+Route::get('/', [LandingController::class, 'home'])->middleware(MaintenanceWindows::class.':landing')->name('home');
+Route::get('blog', [LandingController::class, 'blog'])->middleware(MaintenanceWindows::class.':landing')->name('blog');
+Route::get('blog/{slug}', [LandingController::class, 'post'])->middleware(MaintenanceWindows::class.':landing')->where('slug', '[a-z0-9-]+')->name('blog.post');
+Route::view('signup', 'landing.signup')->middleware(MaintenanceWindows::class.':landing')->name('signup');
 Route::post('contact', [ContactRequestController::class, 'store'])->middleware('throttle:5,60')->name('contact.store');
 Route::post('announcements/{announcement}/read', [ContactRequestController::class, 'read'])->middleware(['auth:web', 'throttle:60,1'])->whereNumber('announcement')->name('announcements.read');
 Route::get('log-in', [LoginController::class, 'finder'])->name('login.finder');

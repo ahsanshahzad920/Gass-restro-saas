@@ -6,21 +6,32 @@ namespace App\Filament\Platform\Pages;
 
 use App\Filament\Platform\Concerns\HasPlatformPermission;
 use App\Http\Middleware\PlatformSecurity;
+use App\Models\Page as CmsPage;
 use App\Support\Settings\PlatformSettings as Settings;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Forms\Components\ColorPicker;
+use Filament\Forms\Components\DateTimePicker;
+use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
-use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Tabs;
+use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Components\Text;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 use UnitEnum;
 
-/** Seller details on invoices, trial and grace lengths, approval of new restaurants and landing SEO. *
+/**
+ * Platform settings in tabs: general, branding, domains, billing & tax, trials & lifecycle, security,
+ * integrations, maintenance and legal. Every value is a row in "settings" (group.key); changes are
+ * audit-logged with before → after (secrets masked) by PlatformSettings::set().
+ *
  * @property-read Schema $form
  */
 class PlatformSettings extends Page
@@ -42,15 +53,31 @@ class PlatformSettings extends Page
     /** @var array<string, mixed> */
     public array $data = [];
 
-    /** Form path => settings key. */
-    private const array KEYS = [
-        'legal_name' => 'platform.legal_name', 'address' => 'platform.address', 'tax_id' => 'platform.tax_id', 'support_email' => 'platform.support_email',
-        'trial_days' => 'billing.trial_days', 'grace_days' => 'billing.grace_days',
-        'seo_title' => 'landing.seo_title', 'seo_description' => 'landing.seo_description',
-        'social_instagram' => 'landing.social_instagram', 'social_facebook' => 'landing.social_facebook', 'social_linkedin' => 'landing.social_linkedin',
-        'require_2fa' => 'security.require_2fa', 'session_minutes' => 'security.session_minutes', 'max_failed' => 'security.max_failed_logins',
-        'lock_minutes' => 'security.lock_minutes', 'password_min' => 'security.password_min', 'password_mixed' => 'security.password_mixed',
-        'invite_hours' => 'security.invite_hours', 'ip_allowlist' => 'security.ip_allowlist',
+    /** Form field => [settings key, type, default]. Types: text, bool, int, json (array). */
+    public const array FIELDS = [
+        'legal_name' => ['platform.legal_name', 'text', null], 'address' => ['platform.address', 'text', null], 'tax_id' => ['platform.tax_id', 'text', null], 'support_email' => ['platform.support_email', 'text', null],
+        'require_approval' => ['restaurants.require_approval', 'bool', '0'],
+        'seo_title' => ['landing.seo_title', 'text', null], 'seo_description' => ['landing.seo_description', 'text', null],
+        'social_instagram' => ['landing.social_instagram', 'text', null], 'social_facebook' => ['landing.social_facebook', 'text', null], 'social_linkedin' => ['landing.social_linkedin', 'text', null],
+        'brand_name' => ['branding.name', 'text', null], 'logo_light' => ['branding.logo_light', 'text', null], 'logo_dark' => ['branding.logo_dark', 'text', null],
+        'favicon' => ['branding.favicon', 'text', null], 'primary_color' => ['branding.primary_color', 'text', null], 'email_logo' => ['branding.email_logo', 'text', null],
+        'reserved' => ['domains.reserved', 'text', null], 'allow_custom' => ['domains.allow_custom', 'bool', '1'], 'cname_target' => ['domains.cname_target', 'text', null],
+        'default_currency' => ['billing.default_currency', 'text', 'USD'], 'currencies' => ['billing.currencies', 'json', '["USD","AUD"]'],
+        'invoice_prefix' => ['billing.invoice_prefix', 'text', 'INV'], 'next_number' => ['billing.next_number', 'int', null],
+        'gst_au' => ['billing.gst_au', 'bool', '0'], 'gst_rate' => ['billing.gst_rate', 'int', '10'], 'tax_labels' => ['billing.tax_labels', 'text', "AU=ABN\nNZ=GST number\nGB=VAT number\nUS=EIN"],
+        'payment_terms' => ['billing.payment_terms', 'text', null], 'webhook_days' => ['billing.webhook_retention_days', 'int', '90'],
+        'trial_days' => ['billing.trial_days', 'int', '14'], 'card_required' => ['billing.card_required', 'bool', '0'], 'grace_days' => ['billing.grace_days', 'int', '7'],
+        'after_grace' => ['billing.after_grace', 'text', 'read_only'], 'delete_trials_days' => ['billing.delete_inactive_trial_days', 'int', null],
+        'require_2fa' => ['security.require_2fa', 'bool', '1'], 'session_minutes' => ['security.session_minutes', 'int', '120'], 'max_failed' => ['security.max_failed_logins', 'int', '5'],
+        'lock_minutes' => ['security.lock_minutes', 'int', '15'], 'password_min' => ['security.password_min', 'int', '12'], 'password_mixed' => ['security.password_mixed', 'bool', '1'],
+        'invite_hours' => ['security.invite_hours', 'int', '72'], 'ip_allowlist' => ['security.ip_allowlist', 'text', null], 'audit_days' => ['security.audit_retention_days', 'int', '365'],
+        'ga_id' => ['integrations.ga_id', 'text', null], 'meta_pixel' => ['integrations.meta_pixel', 'text', null],
+        'turnstile_site_key' => ['integrations.turnstile_site_key', 'text', null], 'turnstile_secret' => ['integrations.turnstile_secret', 'text', null],
+        'maps_key' => ['integrations.maps_key', 'text', null], 'mail_from_name' => ['mail.from_name', 'text', null], 'mail_from_address' => ['mail.from_address', 'text', null],
+        'landing_maintenance' => ['maintenance.landing', 'bool', '0'], 'landing_message' => ['maintenance.landing_message', 'text', null],
+        'tenant_from' => ['maintenance.tenant_from', 'text', null], 'tenant_until' => ['maintenance.tenant_until', 'text', null], 'tenant_message' => ['maintenance.tenant_message', 'text', null],
+        'terms_page' => ['legal.terms_page', 'text', 'terms'], 'privacy_page' => ['legal.privacy_page', 'text', 'privacy'], 'refund_page' => ['legal.refund_page', 'text', 'refunds'],
+        'require_acceptance' => ['legal.require_acceptance', 'bool', '1'], 'legal_version' => ['legal.version', 'text', null],
     ];
 
     public static function getNavigationLabel(): string
@@ -66,46 +93,108 @@ class PlatformSettings extends Page
     public function mount(): void
     {
         $s = app(Settings::class);
-        $state = array_map(fn (string $key): ?string => $s->get($key), self::KEYS);
+        $state = [];
+        foreach (self::FIELDS as $field => [$key, $type, $default]) {
+            $value = $s->get($key, $default);
+            $state[$field] = match ($type) {
+                'bool' => $value === '1',
+                'json' => json_decode((string) $value, true) ?: [],
+                default => $value,
+            };
+        }
         $state['require_approval'] = $s->requiresRestaurantApproval();
-        $state['trial_days'] ??= '14';
-        $state['grace_days'] ??= '7';
-        $state = PlatformSecurity::defaults($state);
+        $state['turnstile_secret'] = null;
+        $state['maps_key'] = null;
         $this->form->fill($state);
     }
 
     public function form(Schema $schema): Schema
     {
+        $pages = fn (): array => CmsPage::query()->orderBy('slug')->get()->mapWithKeys(fn (CmsPage $p): array => [$p->slug => $p->title.' (/p/'.$p->slug.')'])->all();
+        $logo = fn (string $name, string $label) => FileUpload::make($name)->label($label)->image()->disk('public')->directory('branding')->visibility('public')->maxSize(2048);
+        $saved = fn (string $key): string => app(Settings::class)->get($key) ? __('Saved. Leave empty to keep it.') : __('Not set');
+
         return $schema->statePath('data')->components([
-            Section::make(__('Seller on invoices'))->columns(2)->schema([
-                TextInput::make('legal_name')->label(__('Legal name'))->maxLength(160)->placeholder(config('app.name')),
-                TextInput::make('tax_id')->label(__('Tax number (ABN, EIN, VAT)'))->maxLength(40),
-                Textarea::make('address')->label(__('Address'))->rows(3)->maxLength(400),
-                TextInput::make('support_email')->label(__('Support email'))->email()->maxLength(190),
-            ]),
-            Section::make(__('Subscriptions'))->columns(3)->schema([
-                TextInput::make('trial_days')->label(__('Default trial (days)'))->numeric()->minValue(1)->maxValue(90)->required(),
-                TextInput::make('grace_days')->label(__('Grace after a failed payment (days)'))->numeric()->minValue(1)->maxValue(30)->required(),
-                Toggle::make('require_approval')->label(__('Review new restaurants before they go live'))->inline(false),
-            ]),
-            Section::make(__('Landing page'))->columns(2)->schema([
-                TextInput::make('seo_title')->label(__('Search title'))->maxLength(70),
-                TextInput::make('seo_description')->label(__('Search description'))->maxLength(160),
-                TextInput::make('social_instagram')->label('Instagram')->url()->maxLength(255),
-                TextInput::make('social_facebook')->label('Facebook')->url()->maxLength(255),
-                TextInput::make('social_linkedin')->label('LinkedIn')->url()->maxLength(255),
-            ]),
-            Section::make(__('Security'))->columns(3)->schema([
-                Toggle::make('require_2fa')->label(__('Require two-factor for every platform user'))->inline(false)->helperText(__('Super admins always need it.')),
-                TextInput::make('session_minutes')->label(__('Sign out after inactivity (minutes)'))->numeric()->minValue(5)->maxValue(1440)->required(),
-                TextInput::make('invite_hours')->label(__('Invite link valid (hours)'))->numeric()->minValue(1)->maxValue(336)->required(),
-                TextInput::make('max_failed')->label(__('Failed sign-ins before lock'))->numeric()->minValue(3)->maxValue(20)->required(),
-                TextInput::make('lock_minutes')->label(__('Lock for (minutes)'))->numeric()->minValue(1)->maxValue(1440)->required(),
-                TextInput::make('password_min')->label(__('Minimum password length'))->numeric()->minValue(12)->maxValue(64)->required(),
-                Toggle::make('password_mixed')->label(__('Passwords need upper and lower case and a number'))->inline(false),
-                Textarea::make('ip_allowlist')->label(__('Allow the Platform panel only from these IPs'))->rows(2)->columnSpan(2)
-                    ->helperText(__('Comma-separated IPs or CIDR ranges, e.g. 203.0.113.4, 10.0.0.0/8. Empty = any IP. Your IP now: :ip', ['ip' => request()->ip()])),
-                Toggle::make('allowlist_confirm')->label(__('Save even if it locks me out'))->inline(false)->dehydrated(),
+            Tabs::make()->persistTabInQueryString()->tabs([
+                Tab::make(__('General'))->columns(2)->schema([
+                    TextInput::make('legal_name')->label(__('Legal name on invoices'))->maxLength(160)->placeholder(config('app.name')),
+                    TextInput::make('tax_id')->label(__('Our tax number (ABN, EIN, VAT)'))->maxLength(40),
+                    Textarea::make('address')->label(__('Address'))->rows(3)->maxLength(400),
+                    TextInput::make('support_email')->label(__('Support email'))->email()->maxLength(190),
+                    Toggle::make('require_approval')->label(__('Review new restaurants before they go live')),
+                    TextInput::make('seo_title')->label(__('Landing search title'))->maxLength(70),
+                    TextInput::make('seo_description')->label(__('Landing search description'))->maxLength(160),
+                    TextInput::make('social_instagram')->label('Instagram')->url()->maxLength(255),
+                    TextInput::make('social_facebook')->label('Facebook')->url()->maxLength(255),
+                    TextInput::make('social_linkedin')->label('LinkedIn')->url()->maxLength(255),
+                ]),
+                Tab::make(__('Branding'))->columns(2)->schema([
+                    TextInput::make('brand_name')->label(__('Platform name'))->maxLength(60)->placeholder(config('app.name'))->helperText(__('Shown on the landing page, in emails and browser titles.')),
+                    ColorPicker::make('primary_color')->label(__('Primary colour (landing buttons)')),
+                    $logo('logo_light', __('Logo (light background)')), $logo('logo_dark', __('Logo (dark background)')),
+                    $logo('favicon', __('Favicon')), $logo('email_logo', __('Email header logo')),
+                ]),
+                Tab::make(__('Domains'))->columns(2)->schema([
+                    Text::make(__('Central domain: :d (CENTRAL_DOMAIN in .env). Restaurants get {name}.:d.', ['d' => config('dinein.central_domain')]))->columnSpanFull(),
+                    Toggle::make('allow_custom')->label(__('Restaurants may connect their own domain')),
+                    TextInput::make('cname_target')->label(__('CNAME target shown to owners'))->placeholder((string) config('dinein.dns.cname_target'))->maxLength(190),
+                    Textarea::make('reserved')->label(__('Extra reserved subdomains (one per line)'))->rows(5)->columnSpanFull()
+                        ->helperText(__('Always reserved: :list …', ['list' => implode(', ', array_slice((array) config('dinein.reserved_subdomains'), 0, 12))])),
+                ]),
+                Tab::make(__('Billing & tax'))->columns(3)->schema([
+                    Select::make('default_currency')->label(__('Default currency'))->options(['USD' => 'USD', 'AUD' => 'AUD']),
+                    Select::make('currencies')->label(__('Currencies offered'))->multiple()->options(['USD' => 'USD', 'AUD' => 'AUD']),
+                    TextInput::make('invoice_prefix')->label(__('Invoice prefix'))->maxLength(8)->alphaDash(),
+                    TextInput::make('next_number')->label(__('Next invoice number'))->numeric()->minValue(1)->helperText(__('Leave empty to continue from the last one.')),
+                    Toggle::make('gst_au')->label(__('GST on SaaS fees for Australian customers (prices include it)'))->inline(false),
+                    TextInput::make('gst_rate')->label(__('GST rate %'))->numeric()->minValue(0)->maxValue(30),
+                    Textarea::make('tax_labels')->label(__('Tax ID label per country (CC=Label per line)'))->rows(4),
+                    Textarea::make('payment_terms')->label(__('Payment terms on invoices'))->rows(4)->maxLength(500),
+                    TextInput::make('webhook_days')->label(__('Keep webhook events (days)'))->numeric()->minValue(7)->maxValue(3650),
+                ]),
+                Tab::make(__('Trials & lifecycle'))->columns(3)->schema([
+                    TextInput::make('trial_days')->label(__('Trial length (days)'))->numeric()->minValue(1)->maxValue(90)->required(),
+                    Toggle::make('card_required')->label(__('Card required to start a trial'))->inline(false),
+                    TextInput::make('grace_days')->label(__('Grace after a failed payment (days)'))->numeric()->minValue(1)->maxValue(30)->required(),
+                    Select::make('after_grace')->label(__('After the grace period'))->options(['read_only' => __('Plan ends; restaurant paused (data kept)'), 'suspend' => __('Also suspend the restaurant')]),
+                    TextInput::make('delete_trials_days')->label(__('Delete never-paid trials after (days)'))->numeric()->minValue(14)->helperText(__('Empty = never. Deleted restaurants can be restored for 30 days.')),
+                ]),
+                Tab::make(__('Security'))->columns(3)->schema([
+                    Toggle::make('require_2fa')->label(__('Require two-factor for every platform user'))->inline(false)->helperText(__('Until it is set up, the panel only opens the two-factor setup.')),
+                    TextInput::make('session_minutes')->label(__('Sign out after inactivity (minutes)'))->numeric()->minValue(5)->maxValue(1440)->required(),
+                    TextInput::make('invite_hours')->label(__('Invite link valid (hours)'))->numeric()->minValue(1)->maxValue(336)->required(),
+                    TextInput::make('max_failed')->label(__('Failed sign-ins before lock'))->numeric()->minValue(3)->maxValue(20)->required(),
+                    TextInput::make('lock_minutes')->label(__('Lock for (minutes)'))->numeric()->minValue(1)->maxValue(1440)->required(),
+                    TextInput::make('password_min')->label(__('Minimum password length'))->numeric()->minValue(12)->maxValue(64)->required(),
+                    Toggle::make('password_mixed')->label(__('Passwords need upper and lower case and a number'))->inline(false),
+                    TextInput::make('audit_days')->label(__('Keep audit log (days)'))->numeric()->minValue(30)->maxValue(3650),
+                    Textarea::make('ip_allowlist')->label(__('Allow /admin only from these IPs'))->rows(2)->columnSpan(2)
+                        ->helperText(__('Comma-separated IPs or CIDR ranges. Empty = any IP. Your IP now: :ip', ['ip' => request()->ip()])),
+                    Toggle::make('allowlist_confirm')->label(__('Save even if it locks me out'))->inline(false),
+                ]),
+                Tab::make(__('Integrations'))->columns(2)->schema([
+                    TextInput::make('ga_id')->label(__('Google Analytics ID (landing)'))->placeholder('G-XXXXXXX')->maxLength(40),
+                    TextInput::make('meta_pixel')->label(__('Meta Pixel ID (landing)'))->maxLength(40),
+                    TextInput::make('turnstile_site_key')->label(__('Cloudflare Turnstile site key (sign-up and contact forms)'))->maxLength(100),
+                    TextInput::make('turnstile_secret')->label(__('Turnstile secret'))->password()->revealable()->maxLength(100)->placeholder($saved('integrations.turnstile_secret')),
+                    TextInput::make('maps_key')->label(__('Google Maps API key'))->password()->revealable()->maxLength(100)->placeholder($saved('integrations.maps_key')),
+                    TextInput::make('mail_from_name')->label(__('Email "from" name'))->maxLength(80),
+                    TextInput::make('mail_from_address')->label(__('Email "from" address'))->email()->maxLength(190),
+                ]),
+                Tab::make(__('Maintenance'))->columns(2)->schema([
+                    Toggle::make('landing_maintenance')->label(__('Landing page and sign-up in maintenance'))->inline(false)->helperText(__('Signed-in platform staff still see the site.')),
+                    Textarea::make('landing_message')->label(__('Message'))->rows(2)->maxLength(300),
+                    DateTimePicker::make('tenant_from')->label(__('Restaurant back offices closed from')),
+                    DateTimePicker::make('tenant_until')->label(__('until'))->after('tenant_from'),
+                    Textarea::make('tenant_message')->label(__('Message to restaurants'))->rows(2)->maxLength(300)->columnSpanFull(),
+                ]),
+                Tab::make(__('Legal'))->columns(3)->schema([
+                    Select::make('terms_page')->label(__('Terms of Service page'))->options($pages),
+                    Select::make('privacy_page')->label(__('Privacy Policy page'))->options($pages),
+                    Select::make('refund_page')->label(__('Refund & Cancellation page'))->options($pages),
+                    Toggle::make('require_acceptance')->label(__('Require acceptance at sign-up'))->inline(false),
+                    TextInput::make('legal_version')->label(__('Terms version (stored per owner)'))->placeholder(now()->format('Y-m'))->maxLength(20),
+                ]),
             ]),
         ]);
     }
@@ -114,20 +203,31 @@ class PlatformSettings extends Page
     {
         abort_unless(auth()->user()?->canPlatform('settings.update') ?? false, 403, __('You do not have permission to change platform settings.'));
         $state = $this->form->getState();
-        $state['require_2fa'] = ! empty($state['require_2fa']) ? '1' : '0';
-        $state['password_mixed'] = ! empty($state['password_mixed']) ? '1' : '0';
-        if (trim((string) ($state['ip_allowlist'] ?? '')) !== '' && ! PlatformSecurity::ipAllowed(request()->ip(), (string) $state['ip_allowlist']) && empty($state['allowlist_confirm'])) {
+        if (trim((string) ($state['ip_allowlist'] ?? '')) !== '' && ! PlatformSecurity::ipAllowed((string) request()->ip(), (string) $state['ip_allowlist']) && empty($state['allowlist_confirm'])) {
             throw ValidationException::withMessages(['data.ip_allowlist' => __('Your current IP (:ip) is not in this list, so you would lock yourself out. Add it, or tick "Save even if it locks me out".', ['ip' => request()->ip()])]);
         }
+
         $s = app(Settings::class);
-        foreach (self::KEYS as $field => $key) {
-            $value = trim((string) ($state[$field] ?? ''));
-            $s->set($key, $value === '' ? null : $value);
+        foreach (self::FIELDS as $field => [$key, $type]) {
+            if ($field === 'require_approval') {
+                continue;
+            }
+            $v = $state[$field] ?? null;
+            $value = match ($type) {
+                'bool' => ! empty($v) ? '1' : '0',
+                'json' => (string) json_encode(array_values((array) $v)),
+                default => is_array($v) ? (string) reset($v) : (trim((string) $v) === '' ? null : trim((string) $v)),
+            };
+            // An empty secret field keeps the saved secret.
+            if ($value === null && in_array($field, ['turnstile_secret', 'maps_key'], true)) {
+                continue;
+            }
+            $s->set($key, $value);
         }
         $s->setRequiresRestaurantApproval((bool) $state['require_approval']);
-        activity('platform')->causedBy(auth()->user())->event('settings.updated')->withProperties(array_intersect_key($state, self::KEYS))->log('Updated platform settings');
 
         Notification::make()->title(__('Saved.'))->success()->send();
+        $this->mount();
     }
 
     protected function getHeaderActions(): array

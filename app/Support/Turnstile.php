@@ -16,7 +16,7 @@ final class Turnstile
         return app(PlatformSettings::class)->get('integrations.turnstile_site_key') ?: null;
     }
 
-    public static function passes(Request $request): bool
+    public static function passes(Request $request, ?string $token = null): bool
     {
         $secret = app(PlatformSettings::class)->get('integrations.turnstile_secret');
         if (! $secret || self::siteKey() === null) {
@@ -24,7 +24,7 @@ final class Turnstile
         }
 
         $response = rescue(fn () => Http::asForm()->timeout(8)->post('https://challenges.cloudflare.com/turnstile/v0/siteverify', [
-            'secret' => $secret, 'response' => (string) $request->input('cf-turnstile-response'), 'remoteip' => $request->ip(),
+            'secret' => $secret, 'response' => $token ?? (string) $request->input('cf-turnstile-response'), 'remoteip' => $request->ip(),
         ]), null, false);
 
         return $response !== null && $response->json('success') === true;

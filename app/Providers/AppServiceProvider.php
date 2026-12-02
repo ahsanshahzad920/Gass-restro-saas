@@ -42,6 +42,7 @@ use App\Support\Modules\ModuleRegistry;
 use App\Support\Modules\TenantModules;
 use App\Support\Platform\PermissionRegistry;
 use App\Support\Platform\PlatformAccess;
+use App\Support\Settings\PlatformRuntime;
 use App\Support\Tenancy\TenantPlan;
 use App\Support\Website\Catalog;
 use App\Support\Website\ThemeRegistry;
@@ -86,6 +87,7 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(MessageSent::class, RecordSentEmail::class);
         Reservation::observe(ReservationObserver::class);
         PlanLimits::register();
+        PlatformRuntime::apply();
         Event::listen([OrderCompleted::class, OrderRefunded::class], DeductStockOnCompletion::class);
         Event::listen(OrderCompleted::class, RewardCompletedOrders::class);
         Event::listen(OrderStatusChanged::class, PushDeliveryStatus::class);

@@ -83,10 +83,12 @@
 
             <fieldset class="grid gap-3">
                 <legend class="mb-1 font-semibold">{{ __('How do you want to start?') }}</legend>
+                @if ($this->trialWithoutCard())
                 <label @class(['flex cursor-pointer gap-3 rounded-2xl border-2 p-4', 'border-ink bg-paper' => $pay === 'trial', 'border-line' => $pay !== 'trial'])>
                     <input type="radio" wire:model.live="pay" value="trial" class="mt-1 size-5 accent-[#b8321a]">
                     <span><span class="block font-bold">{{ __('Free trial, no card') }}</span><span class="text-sm text-ink-soft">{{ __('Choose how to pay later from Plan & billing.') }}</span></span>
                 </label>
+                @endif
                 @foreach ($gatewayList as $g)
                     <label @class(['flex cursor-pointer gap-3 rounded-2xl border-2 p-4', 'border-ink bg-paper' => $pay === $g->value, 'border-line' => $pay !== $g->value])>
                         <input type="radio" wire:model.live="pay" value="{{ $g->value }}" class="mt-1 size-5 accent-[#b8321a]">
@@ -105,8 +107,13 @@
 
             <label class="flex items-start gap-3 text-sm">
                 <input type="checkbox" wire:model="terms" class="mt-0.5 size-5 accent-[#b8321a]">
-                <span>{{ __('I agree to the terms of service and privacy policy.') }}</span>
+                <span>{{ __('I agree to the') }} @foreach ($this->legalLinks() as $label => $href)<a href="{{ $href }}" target="_blank" class="font-semibold text-tomato-700 underline">{{ $label }}</a>{{ $loop->last ? '.' : ($loop->remaining === 1 ? ' '.__('and').' ' : ', ') }}@endforeach @if ($this->legalLinks() === []){{ __('terms of service and privacy policy.') }}@endif</span>
             </label>
+            @if ($site = \App\Support\Turnstile::siteKey())
+                <div wire:ignore x-data x-on:turnstile.window="$wire.captcha = $event.detail"><div class="cf-turnstile" data-sitekey="{{ $site }}" data-callback="onTurnstile"></div></div>
+                <script>window.onTurnstile = (t) => window.dispatchEvent(new CustomEvent('turnstile', { detail: t }));</script>
+                <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+            @endif
             @error('terms')<span class="-mt-3 text-sm font-medium text-tomato-700">{{ $message }}</span>@enderror
         @endif
 

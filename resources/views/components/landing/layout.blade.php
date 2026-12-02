@@ -1,6 +1,11 @@
 @props(['title' => null, 'description' => null, 'settings', 'pages' => collect(), 'footer' => null, 'jsonLd' => []])
 @php
     $app = config('app.name');
+    $logo = $settings->get('branding.logo_light');
+    $favicon = $settings->get('branding.favicon');
+    $primary = $settings->get('branding.primary_color');
+    $ga = $settings->get('integrations.ga_id');
+    $pixel = $settings->get('integrations.meta_pixel');
     $pageTitle = $title ? $title.' | '.$app : ($settings->get('landing.seo_title') ?: $app.' · '.__('Restaurant ordering, POS and websites'));
     $desc = $description ?: $settings->get('landing.seo_description');
     $socials = array_filter(['Instagram' => $settings->get('landing.social_instagram'), 'Facebook' => $settings->get('landing.social_facebook'), 'LinkedIn' => $settings->get('landing.social_linkedin')]);
@@ -30,7 +35,10 @@
     @if ($desc)<meta property="og:description" content="{{ $desc }}">@endif
     <meta property="og:url" content="{{ url()->current() }}">
     <meta name="twitter:card" content="summary_large_image">
-    <link rel="icon" href="{{ asset('brand/icon.svg') }}" type="image/svg+xml">
+    <link rel="icon" href="{{ $favicon ? \Illuminate\Support\Facades\Storage::disk('public')->url($favicon) : asset('brand/icon.svg') }}">
+    @if ($primary)<style>:root { --color-tomato-700: {{ $primary }}; --color-tomato: {{ $primary }}; }</style>@endif
+    @if ($ga)<script async src="https://www.googletagmanager.com/gtag/js?id={{ $ga }}"></script><script>window.dataLayer = window.dataLayer || []; function gtag(){dataLayer.push(arguments);} gtag('js', new Date()); gtag('config', @js($ga));</script>@endif
+    @if ($pixel)<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window, document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init', @js($pixel));fbq('track', 'PageView');</script>@endif
     @foreach ($jsonLd as $block)
         <script type="application/ld+json">{!! json_encode($block, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}</script>
     @endforeach
@@ -55,9 +63,10 @@
     <header x-data="{ open: false }" class="sticky top-0 z-40 border-b border-line/70 bg-paper/90 backdrop-blur" @keydown.escape="open = false">
         <div class="lp-container flex h-16 items-center justify-between gap-4">
             <a href="{{ route('home') }}" class="flex items-center gap-2 font-display text-xl font-extrabold" aria-label="{{ $app }}">
+                @if ($logo)<img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($logo) }}" alt="" class="h-8 w-auto">@else
                 <span class="grid size-8 place-items-center rounded-lg bg-tomato text-white" aria-hidden="true">
                     <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 11h16a8 8 0 0 1-16 0Z"/><path d="M9 7c0-1.5 1-2.5 2.5-3M14 7c0-1.2.6-2 1.8-2.6"/></svg>
-                </span>
+                </span>@endif
                 {{ $app }}
             </a>
             <nav class="hidden items-center gap-7 font-semibold text-ink-soft md:flex" aria-label="{{ __('Main') }}">

@@ -26,6 +26,10 @@
         $money = fn (int $minor): string => (new \App\Support\Money\Money($minor, $invoice->currency_code))->format();
         $to = $invoice->billing_details;
         $refunded = (int) $invoice->payments->sum('refunded_minor');
+        $ps = app(\App\Support\Settings\PlatformSettings::class);
+        $labels = collect(preg_split('/\R/', (string) $ps->get('billing.tax_labels')))->mapWithKeys(fn ($l) => str_contains($l, '=') ? [strtoupper(trim(\Illuminate\Support\Str::before($l, '='))) => trim(\Illuminate\Support\Str::after($l, '='))] : [])->all();
+        $buyerTaxLabel = $labels[strtoupper((string) ($to['country'] ?? ''))] ?? __('Tax number');
+        $terms = $ps->get('billing.payment_terms');
     @endphp
     <table class="meta"><tr>
         <td>
@@ -46,7 +50,7 @@
             <div class="muted">{{ __('Billed to') }}</div>
             <strong>{{ $to['name'] ?? '' }}</strong><br>
             @if (! empty($to['address'])){!! nl2br(e($to['address'])) !!}<br>@endif
-            @if (! empty($to['tax_id'])){{ __('Tax number') }}: {{ $to['tax_id'] }}<br>@endif
+            @if (! empty($to['tax_id'])){{ $buyerTaxLabel }}: {{ $to['tax_id'] }}<br>@endif
             {{ $to['email'] ?? '' }}
         </td>
         <td class="num">
@@ -67,10 +71,11 @@
     <table class="totals">
         <tr><td>{{ __('Subtotal') }}</td><td class="num">{{ $money($invoice->subtotal_minor) }}</td></tr>
         @if ($invoice->discount_minor > 0)<tr><td>{{ __('Discount') }}</td><td class="num">−{{ $money($invoice->discount_minor) }}</td></tr>@endif
-        @if ($invoice->tax_minor > 0)<tr><td>{{ __('Tax') }}</td><td class="num">{{ $money($invoice->tax_minor) }}</td></tr>@endif
+        @if ($invoice->tax_minor > 0)<tr><td>{{ ($to['country'] ?? '') === 'AU' ? __('GST included') : __('Tax') }}</td><td class="num">{{ $money($invoice->tax_minor) }}</td></tr>@endif
         <tr class="grand"><td>{{ __('Total') }} ({{ $invoice->currency_code }})</td><td class="num">{{ $money($invoice->total_minor) }}</td></tr>
     </table>
 
+    @if ($terms)<p class="foot" style="margin-top: 24px; white-space: pre-line">{{ $terms }}</p>@endif
     <p class="foot muted">{{ __('Thank you for using :app.', ['app' => config('app.name')]) }}</p>
 </div></body>
 </html>

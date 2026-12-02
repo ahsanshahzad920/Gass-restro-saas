@@ -10,6 +10,7 @@ use App\Billing\Gateways;
 use App\Billing\SubscriptionService;
 use App\Enums\BillingInterval;
 use App\Enums\PaymentGateway as GatewayKey;
+use App\Models\Page;
 use App\Models\Plan;
 use App\Models\PlanPrice;
 use App\Models\PlatformCoupon;
@@ -17,6 +18,9 @@ use App\Models\Signup as SignupRow;
 use App\Models\User;
 use App\Notifications\BillingNotice;
 use App\Rules\AvailableSubdomain;
+use App\Support\Platform\PlatformAlerts;
+use App\Support\Settings\PlatformSettings;
+use App\Support\Turnstile;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -77,6 +81,8 @@ final class Signup extends Component
 
     public bool $terms = false;
 
+    public string $captcha = '';
+
     #[Locked]
     public ?string $signup = null;
 
@@ -85,6 +91,9 @@ final class Signup extends Component
 
     public function mount(): void
     {
+        if (! $this->trialWithoutCard() && $this->gateways() !== []) {
+            $this->pay = $this->gateways()[0]->value;
+        }
         if ($this->resume !== null && ($row = SignupRow::query()->where('ulid', $this->resume)->whereIn('status', ['started', 'checkout', 'abandoned'])->first()) !== null) {
             $this->signup = $row->ulid;
             $this->fill(['email' => $row->email, 'name' => (string) $row->name, 'restaurant' => (string) $row->restaurant, 'slug' => (string) $row->slug, 'slugEdited' => true]);
@@ -114,6 +123,27 @@ final class Signup extends Component
     {
         return $this->plans()->firstWhere('key', $this->plan)?->prices
             ->first(fn (PlanPrice $p): bool => $p->interval->value === $this->interval && $p->currency_code === $this->currency);
+    }
+
+    /** Trial without a card is offered unless Platform settings require a card (and a gateway is set up). */
+    public function trialWithoutCard(): bool
+    {
+        return app(PlatformSettings::class)->get('billing.card_required') !== '1' || $this->gateways() === [];
+    }
+
+    /** @return array<string, string> Label => URL of the legal pages chosen in Platform settings. */
+    public function legalLinks(): array
+    {
+        $s = app(PlatformSettings::class);
+        $out = [];
+        foreach (['legal.terms_page' => __('Terms of Service'), 'legal.privacy_page' => __('Privacy Policy'), 'legal.refund_page' => __('Refund & Cancellation Policy')] as $key => $label) {
+            $slug = $s->get($key, ['legal.terms_page' => 'terms', 'legal.privacy_page' => 'privacy', 'legal.refund_page' => 'refunds'][$key]);
+            if ($slug && Page::query()->where('slug', $slug)->where('status', 'published')->exists()) {
+                $out[$label] = route('page', $slug);
+            }
+        }
+
+        return $out;
     }
 
     /** @return list<GatewayKey> */
@@ -189,10 +219,13 @@ final class Signup extends Component
             'plan' => ['required', 'exists:plans,key'],
             'interval' => ['required', 'in:monthly,yearly'],
             'currency' => ['required', 'in:USD,AUD'],
-            'pay' => ['required', 'in:'.implode(',', ['trial', ...$gateways])],
+            'pay' => ['required', 'in:'.implode(',', [...($this->trialWithoutCard() ? ['trial'] : []), ...$gateways])],
             'coupon' => ['nullable', 'string', 'max:32'],
-            'terms' => ['accepted'],
+            'terms' => app(PlatformSettings::class)->get('legal.require_acceptance', '1') === '1' ? ['accepted'] : ['boolean'],
         ]);
+        if (! Turnstile::passes(request(), $this->captcha)) {
+            throw ValidationException::withMessages(['terms' => __('Please confirm you are not a robot.')]);
+        }
         $price = $this->price() ?? throw ValidationException::withMessages(['plan' => __('That plan is not offered in :currency.', ['currency' => $this->currency])]);
         $coupon = PlatformCoupon::findUsable($this->coupon, $price);
         if ($this->coupon !== '' && $coupon === null) {
@@ -216,6 +249,11 @@ final class Signup extends Component
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['slug' => __('That web address or email was just taken. Please try another.')]);
         }
+
+        if ($this->terms) {
+            $user->forceFill(['terms_version' => app(PlatformSettings::class)->get('legal.version') ?: now()->format('Y-m'), 'terms_accepted_at' => now()])->save();
+        }
+        PlatformAlerts::send('signup', __('New restaurant: :name', ['name' => $tenant->name]), $user->email, url('admin/tenants'), 'tenants.view_any');
 
         if (! auth()->check()) {
             event(new Registered($user));

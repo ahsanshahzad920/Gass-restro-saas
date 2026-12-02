@@ -448,6 +448,11 @@ final readonly class SubscriptionService
     {
         $tenant = $subscription->tenant;
         $extra = $tenant->getAttributes();
+        // Australian customers: the price includes GST when that setting is on.
+        if ($taxMinor === 0 && $tenant->country_code === 'AU' && $this->settings->get('billing.gst_au') === '1') {
+            $rate = (int) $this->settings->get('billing.gst_rate', '10');
+            $taxMinor = (int) round($totalMinor * $rate / (100 + $rate));
+        }
         $subtotal = $totalMinor + $discountMinor - $taxMinor;
         $invoice = new Invoice([
             'subscription_id' => $subscription->id,
@@ -477,10 +482,11 @@ final readonly class SubscriptionService
 
     private function nextNumber(CarbonInterface $at): string
     {
-        $prefix = 'INV-'.$at->format('Y').'-';
+        $prefix = ($this->settings->get('billing.invoice_prefix', 'INV') ?: 'INV').'-'.$at->format('Y').'-';
         $last = Invoice::withoutTenancy()->where('number', 'like', $prefix.'%')->lockForUpdate()->max('number');
+        $next = max((int) substr((string) $last, strlen($prefix)) + 1, (int) $this->settings->get('billing.next_number', '0'));
 
-        return $prefix.str_pad((string) ((int) substr((string) $last, strlen($prefix)) + 1), 6, '0', STR_PAD_LEFT);
+        return $prefix.str_pad((string) $next, 6, '0', STR_PAD_LEFT);
     }
 
     private function markRefunded(SubscriptionPayment $payment, int $total): void
