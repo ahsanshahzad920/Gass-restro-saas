@@ -13,7 +13,7 @@ const themes = readdirSync('resources/themes', { withFileTypes: true })
 export default defineConfig({
     plugins: [
         laravel({
-            input: ['resources/css/app.css', 'resources/js/app.js', 'resources/js/dashboard.js', 'resources/css/filament/theme.css', 'resources/css/styleguide.css', 'resources/js/styleguide.js', ...themes],
+            input: ['resources/css/app.css', 'resources/js/app.js', 'resources/js/dashboard.js', 'resources/css/filament/theme.css', 'resources/css/styleguide.css', 'resources/js/styleguide.js', 'resources/css/landing.css', ...themes],
             refresh: true,
         }),
         tailwindcss(),

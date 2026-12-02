@@ -1,0 +1,59 @@
+/* The SaaS landing page, blog and signup: "Tomato & Ink". Tomato for action, ink for text, warm paper. */
+@import 'tailwindcss';
+@import '@fontsource-variable/bricolage-grotesque';
+@import '@fontsource-variable/figtree';
+
+@theme {
+    --color-tomato: #e4472b;
+    --color-tomato-700: #b8321a; /* buttons: white text 5.6:1 */
+    --color-tomato-50: #fff1ec;
+    --color-tomato-100: #ffe0d6;
+    --color-ink: #161a33;
+    --color-ink-2: #2a2f52;
+    --color-ink-soft: #4b5070; /* 7.6:1 on paper */
+    --color-paper: #fffaf5;
+    --color-line: #ebe1d7;
+    --color-basil: #1f7a4d;
+    --font-display: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;
+    --font-sans: 'Figtree Variable', ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+    html { scroll-behavior: smooth; scroll-padding-top: 5rem; -webkit-text-size-adjust: 100%; }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+    body { background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
+    h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; text-wrap: balance; }
+    :focus-visible { outline: 3px solid var(--color-tomato); outline-offset: 3px; border-radius: 6px; }
+    [x-cloak] { display: none !important; }
+}
+
+@layer components {
+    .lp-container { width: 100%; max-width: 72rem; margin-inline: auto; padding-inline: 1rem; }
+    @media (min-width: 640px) { .lp-container { padding-inline: 1.5rem; } }
+    .lp-section { padding-block: 4.5rem; }
+    @media (min-width: 1024px) { .lp-section { padding-block: 6rem; } }
+    .lp-eyebrow { display: inline-flex; align-items: center; gap: .5rem; font-size: .8125rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--color-tomato-700); }
+    .lp-h2 { font-size: clamp(1.875rem, 4vw, 2.75rem); font-weight: 800; line-height: 1.1; }
+    .lp-lead { font-size: 1.0625rem; line-height: 1.65; color: var(--color-ink-soft); }
+    .lp-btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 3rem; padding: .75rem 1.375rem; border-radius: 999px; font-weight: 700; transition: transform .15s, background-color .15s, box-shadow .15s; }
+    .lp-btn:active { transform: translateY(1px); }
+    .lp-btn-primary { background: var(--color-tomato-700); color: #fff; box-shadow: 0 8px 20px -8px rgb(184 50 26 / .55); }
+    .lp-btn-primary:hover { background: #a02a14; }
+    .lp-btn-ghost { background: #fff; color: var(--color-ink); border: 1.5px solid var(--color-line); }
+    .lp-btn-ghost:hover { border-color: var(--color-ink); }
+    .lp-btn-light { background: #fff; color: var(--color-ink); }
+    .lp-card { background: #fff; border: 1px solid var(--color-line); border-radius: 1.25rem; }
+    .lp-toggle { display: inline-flex; padding: .25rem; border-radius: 999px; background: #fff; border: 1px solid var(--color-line); }
+    .lp-toggle button { min-height: 2.5rem; padding: .375rem 1rem; border-radius: 999px; font-weight: 700; font-size: .9375rem; color: var(--color-ink-soft); }
+    .lp-toggle button[aria-pressed='true'] { background: var(--color-ink); color: #fff; }
+    .lp-input { width: 100%; min-height: 3rem; padding: .625rem .875rem; border: 1.5px solid var(--color-line); border-radius: .875rem; background: #fff; color: var(--color-ink); font-size: 1rem; }
+    .lp-input:focus { border-color: var(--color-ink); outline: none; box-shadow: 0 0 0 3px var(--color-tomato-100); }
+    .lp-prose { line-height: 1.75; color: var(--color-ink-2); }
+    .lp-prose h2 { font-size: 1.5rem; font-weight: 800; margin: 2rem 0 .75rem; }
+    .lp-prose h3 { font-size: 1.25rem; font-weight: 700; margin: 1.5rem 0 .5rem; }
+    .lp-prose p, .lp-prose ul, .lp-prose ol { margin: 0 0 1rem; }
+    .lp-prose ul { list-style: disc; padding-inline-start: 1.25rem; }
+    .lp-prose ol { list-style: decimal; padding-inline-start: 1.25rem; }
+    .lp-prose a { color: var(--color-tomato-700); text-decoration: underline; }
+    .lp-grain { background-image: radial-gradient(circle at 20% 10%, rgb(228 71 43 / .12), transparent 45%), radial-gradient(circle at 90% 30%, rgb(22 26 51 / .07), transparent 40%); }
+}

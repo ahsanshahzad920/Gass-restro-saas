@@ -1,0 +1,44 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Jobs;
+
+use App\Billing\Gateways;
+use App\Enums\WebhookStatus;
+use App\Models\WebhookEvent;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Queue\Queueable;
+use Throwable;
+
+/** Applies one stored billing webhook. Retried with back-off; failures stay visible on Platform > System health. */
+final class ProcessBillingWebhook implements ShouldQueue
+{
+    use Queueable;
+
+    public int $tries = 5;
+
+    /** @var list<int> */
+    public array $backoff = [10, 60, 300, 900];
+
+    public function __construct(public readonly int $eventId) {}
+
+    public function handle(Gateways $gateways): void
+    {
+        $event = WebhookEvent::query()->find($this->eventId);
+        if ($event === null || $event->status === WebhookStatus::Processed) {
+            return;
+        }
+
+        $event->forceFill(['attempts' => $event->attempts + 1])->save();
+
+        try {
+            $handled = $gateways->get($event->gateway)->handleWebhook($event);
+            $event->forceFill(['status' => $handled ? WebhookStatus::Processed : WebhookStatus::Ignored, 'processed_at' => now(), 'error' => null])->save();
+        } catch (Throwable $e) {
+            $event->forceFill(['status' => WebhookStatus::Failed, 'error' => mb_substr($e->getMessage(), 0, 2000)])->save();
+
+            throw $e;
+        }
+    }
+}

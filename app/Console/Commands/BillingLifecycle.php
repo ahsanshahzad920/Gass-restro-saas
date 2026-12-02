@@ -1,0 +1,110 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Console\Commands;
+
+use App\Billing\Gateways;
+use App\Billing\SubscriptionService;
+use App\Enums\PaymentGateway as GatewayKey;
+use App\Enums\SubscriptionStatus;
+use App\Models\Signup;
+use App\Models\Subscription;
+use App\Notifications\BillingNotice;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Notification;
+use Throwable;
+
+/**
+ * Time-based subscription changes that no provider tells us about:
+ * trial reminders and ends, grace periods after failed payments, cancellations and downgrades due
+ * at period end, expired offline plans, stale checkouts and abandoned signups.
+ */
+#[Signature('billing:lifecycle')]
+#[Description('Apply trial ends, grace periods, period-end cancellations and downgrades, and clean abandoned checkouts')]
+final class BillingLifecycle extends Command
+{
+    public function handle(SubscriptionService $service, Gateways $gateways): int
+    {
+        $count = fn (string $what, int $n) => $n > 0 ? $this->components->info("{$what}: {$n}") : null;
+        $q = fn () => Subscription::withoutTenancy()->with(['tenant.owner', 'plan', 'planPrice.plan', 'pendingPrice.plan', 'coupon']);
+
+        // 1. Trial ends in 3 days or less: remind once.
+        $n = 0;
+        foreach ($q()->where('status', SubscriptionStatus::Trialing)->whereNull('trial_reminded_at')->whereBetween('trial_ends_at', [now(), now()->addDays(3)])->get() as $s) {
+            $service->notify($s, 'trial_ending');
+            $s->tenant->run(fn () => $s->forceFill(['trial_reminded_at' => now()])->save());
+            $n++;
+        }
+        $count('Trial reminders', $n);
+
+        // 2. Trials that ended without payment.
+        $n = 0;
+        foreach ($q()->where('status', SubscriptionStatus::Trialing)->where('gateway', GatewayKey::Offline)->where('trial_ends_at', '<=', now())->get() as $s) {
+            $service->sync($s, ['status' => SubscriptionStatus::Expired]);
+            $service->notify($s, 'trial_ended');
+            $n++;
+        }
+        $count('Trials ended', $n);
+
+        // 3. Grace period after failed payments is over.
+        $n = 0;
+        foreach ($q()->where('status', SubscriptionStatus::PastDue)->where('grace_ends_at', '<=', now())->get() as $s) {
+            $this->attempt(fn () => $s->gateway_subscription_id !== null && in_array($s->gateway, Gateways::SUPPORTED, true) ? $gateways->get($s->gateway)->cancel($s, false) : null);
+            $service->sync($s, ['status' => SubscriptionStatus::Expired]);
+            $n++;
+        }
+        $count('Grace periods over', $n);
+
+        // 4. Period over: cancellations, downgrades and offline plans that were not renewed.
+        $n = 0;
+        foreach ($q()->whereIn('status', [SubscriptionStatus::Active, SubscriptionStatus::Trialing])->where('current_period_ends_at', '<=', now())->get() as $s) {
+            if ($s->cancel_at_period_end) {
+                // Stripe ends these itself (customer.subscription.deleted); PayPal was only suspended.
+                $this->attempt(fn () => $s->gateway === GatewayKey::PayPal && $s->gateway_subscription_id !== null ? $gateways->get($s->gateway)->cancel($s, false) : null);
+                $service->sync($s, ['status' => SubscriptionStatus::Canceled]);
+            } elseif ($s->pending_plan_price_id !== null) {
+                $this->attempt(fn () => $service->applyPending($s));
+            } elseif ($s->gateway === GatewayKey::Offline && $s->status === SubscriptionStatus::Active && $s->current_period_ends_at?->lt(now()->subDays(3)) === true) {
+                $service->sync($s, ['status' => SubscriptionStatus::Expired]);
+            } else {
+                continue;
+            }
+            $n++;
+        }
+        $count('Period-end changes', $n);
+
+        // 5. Checkouts nobody finished within a day.
+        $n = Subscription::withoutTenancy()->where('status', SubscriptionStatus::Incomplete)->where('created_at', '<', now()->subDay())
+            ->update(['status' => SubscriptionStatus::Expired, 'ended_at' => now()]);
+        $count('Stale checkouts expired', $n);
+
+        // 6. Abandoned signups: one reminder after 2 hours, marked abandoned after 7 days, deleted after 90.
+        $n = 0;
+        foreach (Signup::query()->whereIn('status', ['started', 'checkout'])->whereNull('reminded_at')->where('updated_at', '<', now()->subHours(2))->where('updated_at', '>', now()->subDays(7))->get() as $signup) {
+            Notification::route('mail', $signup->email)->notify(new BillingNotice('abandoned', $signup->tenant, ['restaurant' => $signup->restaurant, 'signup' => $signup->ulid]));
+            $signup->forceFill(['reminded_at' => now()])->save();
+            $n++;
+        }
+        $count('Abandoned signup reminders', $n);
+        Signup::query()->whereIn('status', ['started', 'checkout'])->where('updated_at', '<', now()->subDays(7))->update(['status' => 'abandoned']);
+        Signup::query()->where('status', 'abandoned')->where('updated_at', '<', now()->subDays(90))->delete();
+
+        Cache::put('billing:lifecycle:ran', now()->toIso8601String(), now()->addDays(7));
+
+        return self::SUCCESS;
+    }
+
+    private function attempt(callable $call): void
+    {
+        try {
+            $call();
+        } catch (Throwable $e) {
+            report($e);
+            $this->components->warn($e->getMessage());
+        }
+    }
+}

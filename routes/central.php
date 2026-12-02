@@ -8,8 +8,12 @@ use App\Http\Controllers\Account\SecurityController;
 use App\Http\Controllers\Admin\BackupController;
 use App\Http\Controllers\Admin\RestaurantController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Billing\CheckoutReturnController;
+use App\Http\Controllers\Billing\InvoiceController;
+use App\Http\Controllers\Billing\WebhookController as BillingWebhookController;
 use App\Http\Controllers\BrowserTestLoginController;
 use App\Http\Controllers\DeliveryWebhookController;
+use App\Http\Controllers\LandingController;
 use App\Http\Controllers\Panel\DashboardController;
 use App\Http\Controllers\Panel\DomainController;
 use App\Http\Controllers\Panel\StaffController;
@@ -30,7 +34,12 @@ use Laravel\Fortify\Http\Controllers\TwoFactorAuthenticatedSessionController;
 use Laravel\Fortify\Http\Controllers\TwoFactorAuthenticationController;
 use Laravel\Fortify\Http\Controllers\VerifyEmailController;
 
-Route::view('/', 'central.home')->name('home');
+// The SaaS landing page, blog and plain pages (Platform > Website).
+Route::get('/', [LandingController::class, 'home'])->name('home');
+Route::get('blog', [LandingController::class, 'blog'])->name('blog');
+Route::get('blog/{slug}', [LandingController::class, 'post'])->where('slug', '[a-z0-9-]+')->name('blog.post');
+Route::view('signup', 'landing.signup')->name('signup');
+Route::get('p/{slug}', [LandingController::class, 'page'])->where('slug', '[a-z0-9-]+')->name('page');
 
 Route::middleware('styleguide')->group(function (): void {
     Route::post('styleguide/echo', [StyleguideController::class, 'echo'])->name('styleguide.echo');
@@ -80,7 +89,8 @@ Route::middleware(['auth:web', 'auth.session', 'account.active'])->group(functio
     Route::middleware(['verified', 'two-factor'])->group(function (): void {
         Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
-        Route::prefix('admin')->name('admin.')->middleware('can:platform.admin')->group(function (): void {
+        // The original admin screens (backups, two-factor resets, approval setting) live under /admin/tools; the Platform panel owns /admin.
+        Route::prefix('admin/tools')->name('admin.')->middleware('can:platform.admin')->group(function (): void {
             Route::get('/', [RestaurantController::class, 'index'])->name('restaurants');
             Route::get('users', [UserController::class, 'index'])->name('users');
             Route::get('backups', [BackupController::class, 'index'])->name('backups');
@@ -130,3 +140,9 @@ Route::get('website-themes/{theme}/preview', ThemePreviewController::class)->whe
 // Delivery apps post here. Signed per integration; no session or CSRF token.
 Route::post('webhooks/delivery/{integration}', DeliveryWebhookController::class)
     ->withoutMiddleware([ValidateCsrfToken::class])->middleware('throttle:120,1')->name('webhooks.delivery');
+
+// Subscription billing: provider webhooks (verified per gateway), signed invoice PDFs and the checkout return.
+Route::post('webhooks/billing/{gateway}', BillingWebhookController::class)
+    ->withoutMiddleware([ValidateCsrfToken::class])->middleware('throttle:240,1')->whereIn('gateway', ['stripe', 'paypal'])->name('webhooks.billing');
+Route::get('billing/invoices/{invoice}', InvoiceController::class)->middleware(['signed', 'throttle:60,1'])->name('billing.invoice');
+Route::get('billing/return/{subscription}', CheckoutReturnController::class)->middleware(['auth:web', 'throttle:30,1'])->name('billing.return');

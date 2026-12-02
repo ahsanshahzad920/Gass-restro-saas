@@ -22,6 +22,7 @@ use Filament\Navigation\NavigationGroup;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Tables\Table;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Session\Middleware\AuthenticateSession;
 
 /**
@@ -59,6 +60,8 @@ class RestaurantPanelProvider extends PanelProvider
                     ->url(fn (): string => MyNotifications::getUrl()),
             ])
             ->databaseNotificationsPolling('30s')
+            // Platform announcements for this restaurant's plan (Platform > Announcements).
+            ->renderHook(PanelsRenderHook::CONTENT_START, fn (): string => view('filament.restaurant.announcements')->render())
             ->plugin(DineInTheme::make())
             ->middleware(['web', EnsureCentralContext::class, ScopeSessionToHost::class, HandleImpersonation::class, AuthenticateSession::class], isPersistent: true)
             ->authGuard('web')

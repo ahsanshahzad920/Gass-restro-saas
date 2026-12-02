@@ -118,12 +118,54 @@ class User extends Authenticatable implements FilamentUser, HasTenants, MustVeri
 
     public function makeSuperAdmin(): void
     {
+        $this->setPlatformRole(self::SUPER_ADMIN);
+    }
+
+    /** Platform staff roles. Super admin does everything; finance runs billing; support runs restaurants and content. */
+    public const array PLATFORM_ROLES = [self::SUPER_ADMIN => 'Super admin', 'finance' => 'Finance', 'support' => 'Support'];
+
+    /** What each platform role may open in the Platform panel. */
+    public const array PLATFORM_AREAS = [
+        'finance' => ['dashboard', 'billing', 'plans', 'reports', 'tenants.view'],
+        'support' => ['dashboard', 'tenants', 'tenants.view', 'cms', 'communication'],
+    ];
+
+    /** The person's platform role, or null for restaurant users. */
+    public function platformRole(): ?string
+    {
+        if ($this->deactivated_at !== null) {
+            return null;
+        }
+
+        /** @var string|null */
+        return $this->platformRoles()->whereIn('roles.name', array_keys(self::PLATFORM_ROLES))->value('roles.name');
+    }
+
+    /** Area keys: dashboard, tenants, tenants.view, billing, plans, reports, cms, communication, settings, admins, audit, health. */
+    public function canPlatform(string $area): bool
+    {
+        $role = once(fn (): ?string => $this->platformRole());
+
+        return $role === self::SUPER_ADMIN || in_array($area, self::PLATFORM_AREAS[$role] ?? [], true);
+    }
+
+    /** Replace the person's platform role (null removes it). */
+    public function setPlatformRole(?string $role): void
+    {
         $registrar = app(PermissionRegistrar::class);
         $team = $registrar->getPermissionsTeamId();
 
         try {
             $registrar->setPermissionsTeamId(self::PLATFORM_TEAM);
-            $this->unsetRelation('roles')->assignRole(self::SUPER_ADMIN);
+            $this->unsetRelation('roles');
+            foreach (array_keys(self::PLATFORM_ROLES) as $name) {
+                if ($name !== $role && $this->platformRoles()->where('roles.name', $name)->exists()) {
+                    $this->removeRole($name);
+                }
+            }
+            if ($role !== null) {
+                $this->unsetRelation('roles')->assignRole($role);
+            }
         } finally {
             $registrar->setPermissionsTeamId($team);
             $this->unsetRelation('roles');
@@ -148,6 +190,10 @@ class User extends Authenticatable implements FilamentUser, HasTenants, MustVeri
     /** The styleguide panel has its own access middleware. */
     public function canAccessPanel(Panel $panel): bool
     {
+        if ($panel->getId() === 'platform') {
+            return $this->platformRole() !== null;
+        }
+
         return $panel->getId() === 'styleguide' || $this->memberships()->where('status', MembershipStatus::Active)->exists();
     }
 
@@ -172,7 +218,7 @@ class User extends Authenticatable implements FilamentUser, HasTenants, MustVeri
     public function requiresTwoFactor(): bool
     {
         return $this->must_enrol_two_factor
-            || $this->isSuperAdmin()
+            || $this->platformRole() !== null
             || $this->ownedTenants()->exists()
             || $this->memberships()
                 ->where('status', MembershipStatus::Active)

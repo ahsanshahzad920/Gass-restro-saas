@@ -11,4 +11,15 @@ enum UsageMetric: string
     case StaffSeats = 'staff_seats';
     case Branches = 'branches';
     case StorageMb = 'storage_mb';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::MenuItems => __('menu items'),
+            self::OrdersPerMonth => __('online orders a month'),
+            self::StaffSeats => __('staff accounts'),
+            self::Branches => __('branches'),
+            self::StorageMb => __('MB of photo storage'),
+        };
+    }
 }

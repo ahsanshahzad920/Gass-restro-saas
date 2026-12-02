@@ -38,6 +38,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read int|null $live_guard
+ * @property int|null $platform_coupon_id
+ * @property int|null $pending_plan_price_id
+ * @property CarbonImmutable|null $grace_ends_at
+ * @property int $failed_attempts
+ * @property string|null $cancel_reason
+ * @property CarbonImmutable|null $trial_reminded_at
  */
 class Subscription extends Model
 {
@@ -54,6 +60,9 @@ class Subscription extends Model
         'gateway_subscription_id',
         'trial_ends_at',
         'cancel_at_period_end',
+        'platform_coupon_id',
+        'pending_plan_price_id',
+        'cancel_reason',
     ];
 
     /** @return array<string, string> */
@@ -69,6 +78,8 @@ class Subscription extends Model
             'cancel_at_period_end' => 'boolean',
             'canceled_at' => 'datetime',
             'ended_at' => 'datetime',
+            'grace_ends_at' => 'datetime',
+            'trial_reminded_at' => 'datetime',
         ];
     }
 
@@ -82,6 +93,28 @@ class Subscription extends Model
     public function planPrice(): BelongsTo
     {
         return $this->belongsTo(PlanPrice::class);
+    }
+
+    /** @return BelongsTo<PlanPrice, $this> */
+    public function pendingPrice(): BelongsTo
+    {
+        return $this->belongsTo(PlanPrice::class, 'pending_plan_price_id');
+    }
+
+    /** @return BelongsTo<PlatformCoupon, $this> */
+    public function coupon(): BelongsTo
+    {
+        return $this->belongsTo(PlatformCoupon::class, 'platform_coupon_id');
+    }
+
+    public function isLive(): bool
+    {
+        return in_array($this->status, [SubscriptionStatus::Trialing, SubscriptionStatus::Active, SubscriptionStatus::PastDue], true);
+    }
+
+    public function onTrial(): bool
+    {
+        return $this->status === SubscriptionStatus::Trialing && $this->trial_ends_at?->isFuture() === true;
     }
 
     /** @return HasMany<Invoice, $this> */

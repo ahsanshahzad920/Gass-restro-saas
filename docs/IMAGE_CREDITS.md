@@ -93,7 +93,7 @@ Generated 2026-12-01.
 
 ## Heritage
 
-Generated 2026-12-01.
+Generated 2026-12-02.
 
 | Used for | Source | Author | Licence |
 |---|---|---|---|
@@ -101,14 +101,14 @@ Generated 2026-12-01.
 | Jollof Rice | https://unsplash.com/photos/jollof-rice-with-grilled-fish-dinner-PqG32DYCTM8 | Keesha's Kitchen (https://unsplash.com/@keeshasskitchen) | Unsplash License, https://unsplash.com/license |
 | Vegetable Biryani | https://unsplash.com/photos/a-pan-filled-with-rice-and-broccoli-on-top-of-a-stove-3tpobXvtAEw | Rashpal Singh (https://unsplash.com/@rashpalsingh) | Unsplash License, https://unsplash.com/license |
 | Butter Chicken | https://unsplash.com/photos/a-bowl-of-chicken-curry-next-to-a-bowl-of-rice-tsQhEvzU6MQ | Rimsha Noor (https://unsplash.com/@rimshaj123) | Unsplash License, https://unsplash.com/license |
-| Lamb Nihari | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
+| Lamb Nihari | https://unsplash.com/photos/a-bowl-of-stew-on-a-wooden-table-RVWHhDVjBNI | Rimsha Noor (https://unsplash.com/@rimshaj123) | Unsplash License, https://unsplash.com/license |
 | Chana Masala | https://unsplash.com/photos/rice-with-green-leaf-vegetable-on-white-ceramic-plate-RELOvb0rrCE | Daniela (https://unsplash.com/@daniela_curly) | Unsplash License, https://unsplash.com/license |
-| Suya Skewers | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
+| Suya Skewers | https://unsplash.com/photos/a-person-is-cooking-food-on-a-grill-a74X5kHDs20 | Marek Mucha (https://unsplash.com/@marcc) | Unsplash License, https://unsplash.com/license |
 | Tandoori Lamb Chops | https://unsplash.com/photos/a-wooden-plate-topped-with-meat-on-top-of-a-wooden-table-5UkRSsJFxYw | Mayumi Maciel (https://unsplash.com/@mayumimaciel) | Unsplash License, https://unsplash.com/license |
 | Garlic Naan | https://unsplash.com/photos/a-plate-of-food-on-a-black-surface-ZwLHILZ9ML0 | Ananthan Chithiraikani (https://unsplash.com/@ananthan8110) | Unsplash License, https://unsplash.com/license |
 | Cucumber Raita | https://unsplash.com/photos/closeup-photo-of-white-bowl-on-white-surface-Mz__0nr1AM8 | Tom Crew (https://unsplash.com/@tomcrewceramics) | Unsplash License, https://unsplash.com/license |
 | Mango Lassi | https://unsplash.com/photos/mango-and-lemon-juice-lw8GflbJwLc | Sam Hojati (https://unsplash.com/@samhojati) | Unsplash License, https://unsplash.com/license |
-| Masala Chai | https://unsplash.com/photos/a-glass-of-orange-juice-and-some-toast-on-a-plate-DPBWHb2X81w | Ananthan Chithiraikani (https://unsplash.com/@ananthan8110) | Unsplash License, https://unsplash.com/license |
+| Masala Chai | https://unsplash.com/photos/person-pouring-tea-into-small-clay-cups-gXYwwTQ_tZw | AJOY DAS (https://unsplash.com/@champsara) | Unsplash License, https://unsplash.com/license |
 | Biryani Feast | https://unsplash.com/photos/two-plates-of-food-on-a-black-table-o5XB6XwTb1I | Omkar Jadhav (https://unsplash.com/@jadhav24omkar) | Unsplash License, https://unsplash.com/license |
 | Nihari Night | https://unsplash.com/photos/roti-and-meat-slices-with-sauce-on-plate-ZSukCSw5VV4 | amirali mirhashemian (https://unsplash.com/@amir_v_ali) | Unsplash License, https://unsplash.com/license |
 | Grill Platter for Two | https://unsplash.com/photos/grilled-meat-and-vegetable-on-the-table-UC0HZdUitWY | Victoria Shes (https://unsplash.com/@victoriakosmo) | Unsplash License, https://unsplash.com/license |
@@ -116,14 +116,14 @@ Generated 2026-12-01.
 | Category: Curry | https://unsplash.com/photos/chicken-curry-in-a-white-bowl-with-sauce-VtNLbOAeO68 | Kalindu Waranga (https://unsplash.com/@varanga22) | Unsplash License, https://unsplash.com/license |
 | Category: Grill | https://unsplash.com/photos/a-tray-of-chicken-wings-with-a-side-of-dipping-sauce-R25pvpErlsI | Madhurima Basak (https://unsplash.com/@bskmadhu_15) | Unsplash License, https://unsplash.com/license |
 | Category: Breads | https://unsplash.com/photos/selective-focus-photograph-of-bowl-of-food-N2N7svpSFxk | Pinar Kucuk (https://unsplash.com/@pinarimsi) | Unsplash License, https://unsplash.com/license |
-| Category: Sides | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
-| Category: Drinks | https://unsplash.com/photos/red-and-yellow-round-fruits-McxsrN3WW48 | JACQUELINE BRANDWAYN (https://unsplash.com/@lajaxx) | Unsplash License, https://unsplash.com/license |
+| Category: Sides | https://unsplash.com/photos/bowl-of-vegetable-salad-_Uqj5BQb-mw | Anh Nguyen (https://unsplash.com/@pwign) | Unsplash License, https://unsplash.com/license |
+| Category: Drinks | https://unsplash.com/photos/hand-holding-mango-juice-in-street-MpKPq9sWYSM | CR (https://unsplash.com/@cr029) | Unsplash License, https://unsplash.com/license |
 | Category: Set Meals | https://unsplash.com/photos/a-silver-plate-topped-with-rice-and-different-types-of-food-dncjnYtmWHo | Zoshua Colah (https://unsplash.com/@zoshuacolah) | Unsplash License, https://unsplash.com/license |
 | About card 1 | https://unsplash.com/photos/brown-paper-bag-on-gray-concrete-floor-UuzUfw4qepk | Jon Tyson (https://unsplash.com/@jontyson) | Unsplash License, https://unsplash.com/license |
 | About card 2 | https://unsplash.com/photos/a-pile-of-corn-cixYLF7eIjI | Shabeeba Ameen (https://unsplash.com/@shabiba_amin) | Unsplash License, https://unsplash.com/license |
 | About card 3 | https://unsplash.com/photos/elegant-dining-tables-set-in-a-cozy-restaurant-interior-jSH-7IjJVsQ | Tanja Tepavac (https://unsplash.com/@ttepavac) | Unsplash License, https://unsplash.com/license |
 | About photo | https://unsplash.com/photos/a-long-table-with-place-settings-and-plates-on-it-LcDWGTIXMZo | Akkash Shah (https://unsplash.com/@im_sky) | Unsplash License, https://unsplash.com/license |
-| Set-meal band | Drawn placeholder | Drawn by website:demo-images | Project artwork, no third-party rights |
+| Set-meal band | https://unsplash.com/photos/dosa-with-chutney-on-steel-tray-P-A89mA-6hs | Barney Goodman (https://unsplash.com/@bgoodpic) | Unsplash License, https://unsplash.com/license |
 | Blog: How we make our dum biryani | https://unsplash.com/photos/a-white-plate-topped-with-rice-and-meat-n7kqI1mISOY | Circle Digital Marketing Agency (https://unsplash.com/@circledigitalmarketingagency) | Unsplash License, https://unsplash.com/license |
 | Blog: Five spices we grind every week | https://unsplash.com/photos/a-table-topped-with-different-types-of-spices-Nihdo084Yos | Anju Ravindranath (https://unsplash.com/@anjurnath) | Unsplash License, https://unsplash.com/license |
 | Blog: Planning a party menu for 50 | https://unsplash.com/photos/buffet-table-with-silver-chafing-dishes-SiwrpBnxDww | Saile Ilyas (https://unsplash.com/@saile_ilyas) | Unsplash License, https://unsplash.com/license |

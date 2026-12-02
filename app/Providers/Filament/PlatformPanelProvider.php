@@ -1,0 +1,78 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Providers\Filament;
+
+use App\Filament\DineInTheme;
+use App\Http\Middleware\EnsureAccountIsActive;
+use App\Http\Middleware\EnsureCentralContext;
+use App\Http\Middleware\EnsurePanelUserIsVerified;
+use App\Http\Middleware\EnsureTwoFactorEnrolled;
+use App\Http\Middleware\ScopeSessionToHost;
+use App\Models\Activity;
+use Filament\Facades\Filament;
+use Filament\Http\Middleware\Authenticate;
+use Filament\Navigation\NavigationGroup;
+use Filament\Navigation\NavigationItem;
+use Filament\Panel;
+use Filament\PanelProvider;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Session\Middleware\AuthenticateSession;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Str;
+
+/**
+ * The platform back office at {central}/admin for Dine In staff: restaurants, plans, subscriptions,
+ * payments, coupons, gateways, the landing page, announcements, settings, admins, audit and health.
+ * Every person here has a platform role and two-factor authentication.
+ */
+class PlatformPanelProvider extends PanelProvider
+{
+    /** Never written to the audit log. */
+    private const array SECRET = ['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'credentials', 'updated_at', 'created_at'];
+
+    /** Every create, update and delete made from the Platform panel is written to the audit log. */
+    public function boot(): void
+    {
+        Event::listen(['eloquent.created: *', 'eloquent.updated: *', 'eloquent.deleted: *'], function (string $event, array $payload): void {
+            $model = $payload[0] ?? null;
+            if (! $model instanceof Model || $model instanceof Activity || Filament::getCurrentPanel()?->getId() !== 'platform' || ! auth()->check()) {
+                return;
+            }
+
+            $verb = Str::between($event, 'eloquent.', ':');
+            activity('platform')->causedBy(auth()->user())->performedOn($model)->event(Str::snake(class_basename($model)).'.'.$verb)
+                ->withProperties(Arr::except($verb === 'updated' ? $model->getChanges() : $model->getAttributes(), self::SECRET))
+                ->log(ucfirst($verb).' '.Str::lower(Str::headline(class_basename($model))));
+        });
+    }
+
+    public function panel(Panel $panel): Panel
+    {
+        return $panel
+            ->id('platform')
+            ->domain((string) config('dinein.central_domain'))
+            ->path('admin')
+            ->brandName(fn (): string => config('app.name').' · '.__('Platform'))
+            ->discoverResources(in: app_path('Filament/Platform/Resources'), for: 'App\\Filament\\Platform\\Resources')
+            ->discoverPages(in: app_path('Filament/Platform/Pages'), for: 'App\\Filament\\Platform\\Pages')
+            ->discoverWidgets(in: app_path('Filament/Platform/Widgets'), for: 'App\\Filament\\Platform\\Widgets')
+            ->navigationGroups(array_map(fn (string $group): NavigationGroup => NavigationGroup::make($group)->label(fn (): string => __($group)), [
+                'Restaurants', 'Billing', 'Website', 'Communication', 'Reports', 'System',
+            ]))
+            ->navigationItems([
+                NavigationItem::make(fn (): string => __('Database backups'))->group('System')->icon('lucide-database-backup')->sort(50)
+                    ->url(fn (): string => route('admin.backups'))->visible(fn (): bool => auth()->user()?->isSuperAdmin() ?? false),
+                NavigationItem::make(fn (): string => __('Two-factor resets'))->group('System')->icon('lucide-key-round')->sort(60)
+                    ->url(fn (): string => route('admin.users'))->visible(fn (): bool => auth()->user()?->isSuperAdmin() ?? false),
+            ])
+            ->databaseNotifications()
+            ->globalSearch(false)
+            ->plugin(DineInTheme::make())
+            ->middleware(['web', EnsureCentralContext::class, ScopeSessionToHost::class, AuthenticateSession::class], isPersistent: true)
+            ->authGuard('web')
+            ->authMiddleware([Authenticate::class, EnsureAccountIsActive::class, EnsurePanelUserIsVerified::class, EnsureTwoFactorEnrolled::class], isPersistent: true);
+    }
+}

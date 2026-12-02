@@ -1,0 +1,147 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\Platform\Resources;
+
+use App\Billing\BillingException;
+use App\Billing\SubscriptionService;
+use App\Enums\PaymentGateway as GatewayKey;
+use App\Enums\SubscriptionStatus;
+use App\Filament\Platform\PlatformResource;
+use App\Models\PlanPrice;
+use App\Models\Subscription;
+use App\Support\Money\Money;
+use BackedEnum;
+use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use UnitEnum;
+
+/** Every restaurant subscription, with cancel, resume, change plan, extend trial and offline renewal. */
+class SubscriptionResource extends PlatformResource
+{
+    protected static ?string $model = Subscription::class;
+
+    protected static string $area = 'billing';
+
+    protected static string|BackedEnum|null $navigationIcon = 'lucide-repeat';
+
+    protected static string|UnitEnum|null $navigationGroup = 'Billing';
+
+    protected static ?int $navigationSort = 20;
+
+    public static function getModelLabel(): string
+    {
+        return __('subscription');
+    }
+
+    public static function getPluralModelLabel(): string
+    {
+        return __('Subscriptions');
+    }
+
+    public static function canCreate(): bool
+    {
+        return false;
+    }
+
+    /** @return Builder<Subscription> */
+    public static function getEloquentQuery(): Builder
+    {
+        return Subscription::withoutTenancy()->with(['tenant', 'plan', 'planPrice', 'pendingPrice.plan', 'coupon']);
+    }
+
+    /** Runs a service call and reports the result. */
+    private static function run(callable $call, string $done): void
+    {
+        try {
+            $call(app(SubscriptionService::class));
+            Notification::make()->title($done)->success()->send();
+        } catch (BillingException $e) {
+            Notification::make()->title($e->getMessage())->danger()->send();
+        }
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->defaultSort('created_at', 'desc')
+            ->columns([
+                TextColumn::make('tenant.name')->label(__('Restaurant'))->searchable(),
+                TextColumn::make('plan.name')->label(__('Plan'))
+                    ->description(fn (Subscription $record): ?string => $record->pendingPrice ? __('→ :plan at renewal', ['plan' => $record->pendingPrice->plan->name]) : null),
+                TextColumn::make('amount_minor')->label(__('Price'))
+                    ->formatStateUsing(fn (Subscription $record): string => (new Money($record->amount_minor, $record->currency_code))->format().' / '.$record->interval->value),
+                TextColumn::make('status')->label(__('Status'))->badge()
+                    ->formatStateUsing(fn (Subscription $record): string => __(str_replace('_', ' ', ucfirst($record->status->value))).($record->cancel_at_period_end ? ' · '.__('ends') : ''))
+                    ->color(fn (Subscription $record): string => match ($record->status) {
+                        SubscriptionStatus::Active => $record->cancel_at_period_end ? 'warning' : 'success',
+                        SubscriptionStatus::Trialing => 'info',
+                        SubscriptionStatus::PastDue => 'danger',
+                        default => 'gray',
+                    }),
+                TextColumn::make('gateway')->label(__('Gateway'))->formatStateUsing(fn (Subscription $record): string => $record->gateway->name),
+                TextColumn::make('current_period_ends_at')->label(__('Renews / ends'))->date()->sortable(),
+                TextColumn::make('coupon.code')->label(__('Coupon'))->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('created_at')->label(__('Started'))->date()->sortable()->toggleable(),
+            ])
+            ->filters([
+                SelectFilter::make('status')->label(__('Status'))->multiple()
+                    ->options(collect(SubscriptionStatus::cases())->mapWithKeys(fn (SubscriptionStatus $s): array => [$s->value => __(str_replace('_', ' ', ucfirst($s->value)))])->all())
+                    ->default(['trialing', 'active', 'past_due']),
+                SelectFilter::make('gateway')->label(__('Gateway'))->options(['stripe' => 'Stripe', 'paypal' => 'PayPal', 'offline' => __('Offline / trial')]),
+                SelectFilter::make('plan_id')->label(__('Plan'))->relationship('plan', 'name'),
+            ])
+            ->recordActions([
+                ActionGroup::make([
+                    Action::make('cancel')->label(__('Cancel'))->icon('lucide-x')->color('danger')
+                        ->visible(fn (Subscription $record): bool => $record->isLive() && ! $record->cancel_at_period_end)
+                        ->schema([
+                            Toggle::make('at_end')->label(__('At the end of the paid period'))->default(true),
+                            TextInput::make('reason')->label(__('Reason'))->maxLength(255),
+                        ])
+                        ->action(fn (Subscription $record, array $data) => self::run(fn (SubscriptionService $s) => $s->cancel($record, (bool) $data['at_end'], $data['reason'] ?? null, auth()->user()), __('Subscription cancelled.'))),
+                    Action::make('resume')->label(__('Resume'))->icon('lucide-rotate-ccw')
+                        ->visible(fn (Subscription $record): bool => $record->isLive() && $record->cancel_at_period_end)
+                        ->requiresConfirmation()
+                        ->action(fn (Subscription $record) => self::run(fn (SubscriptionService $s) => $s->resume($record, auth()->user()), __('Subscription resumed.'))),
+                    Action::make('swap')->label(__('Change plan'))->icon('lucide-arrow-left-right')
+                        ->visible(fn (Subscription $record): bool => $record->isLive())
+                        ->schema([
+                            Select::make('price')->label(__('New price'))->required()
+                                ->options(fn (Subscription $record): array => PlanPrice::query()->with('plan')->where('is_active', true)->where('currency_code', $record->currency_code)->whereKeyNot($record->plan_price_id)->get()
+                                    ->mapWithKeys(fn (PlanPrice $p): array => [$p->id => $p->plan->name.' · '.$p->amount()->format().' / '.$p->interval->value])->all()),
+                        ])
+                        ->modalDescription(__('Upgrades apply now with proration. Downgrades apply at renewal. PayPal asks the payer to approve a new price, so for PayPal the owner must change it from their Billing page.'))
+                        ->action(fn (Subscription $record, array $data) => self::run(function (SubscriptionService $s) use ($record, $data): void {
+                            if ($record->gateway === GatewayKey::PayPal && $record->gateway_subscription_id !== null) {
+                                throw new BillingException(__('PayPal subscribers change plan from their own Billing page.'));
+                            }
+                            $s->swap($record, PlanPrice::query()->with('plan')->findOrFail($data['price']), url('/'), auth()->user());
+                        }, __('Plan changed.'))),
+                    Action::make('extend')->label(__('Extend trial'))->icon('lucide-calendar-plus')
+                        ->visible(fn (Subscription $record): bool => $record->status === SubscriptionStatus::Trialing)
+                        ->schema([TextInput::make('days')->label(__('Extra days'))->numeric()->required()->minValue(1)->maxValue(90)->default(7)])
+                        ->action(fn (Subscription $record, array $data) => self::run(fn (SubscriptionService $s) => $s->extendTrial($record, (int) $data['days'], auth()->user()), __('Trial extended.'))),
+                    Action::make('offline')->label(__('Record bank transfer'))->icon('lucide-landmark')
+                        ->visible(fn (Subscription $record): bool => $record->gateway === GatewayKey::Offline && in_array($record->status, [SubscriptionStatus::Trialing, SubscriptionStatus::Active, SubscriptionStatus::PastDue, SubscriptionStatus::Expired], true))
+                        ->schema([TextInput::make('reference')->label(__('Bank reference'))->required()->maxLength(80)])
+                        ->modalDescription(fn (Subscription $record): string => __('Records :amount as paid and extends the plan by one :interval.', ['amount' => (new Money($record->amount_minor, $record->currency_code))->format(), 'interval' => $record->interval->value]))
+                        ->action(fn (Subscription $record, array $data) => self::run(fn (SubscriptionService $s) => $s->markPaidOffline($record, $data['reference'], auth()->user()), __('Payment recorded and invoice issued.'))),
+                ]),
+            ]);
+    }
+
+    public static function getPages(): array
+    {
+        return ['index' => SubscriptionResource\ManageSubscriptions::route('/')];
+    }
+}

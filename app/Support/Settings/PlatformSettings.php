@@ -21,7 +21,7 @@ final class PlatformSettings
         $this->set('restaurants.require_approval', $required ? '1' : '0');
     }
 
-    private function get(string $path): ?string
+    public function get(string $path, ?string $default = null): ?string
     {
         /** @var array<string, string|null> $all */
         $all = Cache::rememberForever(self::CACHE_KEY, fn (): array => Setting::query()
@@ -30,10 +30,10 @@ final class PlatformSettings
             ->mapWithKeys(fn (Setting $setting): array => ["{$setting->group}.{$setting->key}" => $setting->value])
             ->all());
 
-        return $all[$path] ?? null;
+        return $all[$path] ?? $default;
     }
 
-    private function set(string $path, string $value): void
+    public function set(string $path, ?string $value): void
     {
         [$group, $key] = explode('.', $path, 2);
 

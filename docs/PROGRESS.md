@@ -37,3 +37,11 @@ Push warning banner + owner bell when Firebase has no service account; partial r
 - T4 done: Bite theme.
 - T5 done: pages, blog, custom pages, contact, newsletter, call waiter, content admin, account page.
 - T6 done: SEO (meta, OG, canonical, sitemap, robots, JSON-LD), WebP and lazy images, page cache, screenshot previews, Baobab demo content, website:theme command.
+
+## SaaS phases 1–4 (2026-12-02)
+- [x] Phase 1 billing core: gateways (Stripe, PayPal), SubscriptionService, webhooks + job, billing:lifecycle (hourly), invoice PDFs (dompdf), BillingNotice emails, plan limits, restaurant "Plan & billing" page.
+- [x] Phase 2 Platform panel /admin: dashboard (KPIs + 3 charts), restaurants, plans, plan features, subscriptions, payments & invoices (refunds), coupons, gateways, landing CMS (sections, FAQ, testimonials, blog, pages), announcements, settings, admins & roles, audit log, system health, reports + CSV.
+- [x] Phase 3 landing page at / (+ /blog, /p/{slug}), JSON-LD, 390 px checked.
+- [x] Phase 4 /signup (3 steps, trial or Stripe/PayPal), Getting started checklist, abandoned checkout cleanup.
+- Demo: 16 subscribed restaurants (22 in total), 79 payments over 12 months, platform staff admin@ / finance@ / support@example.com.
+- Checks: tools/platform-check.mjs (every Platform page as each role), tools/landing-check.mjs (landing 1366/390 + trial signup).

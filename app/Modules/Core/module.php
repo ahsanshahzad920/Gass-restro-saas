@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 // Always on. The foundation every other module relies on (W1).
-$owned = ['roles.viewAny', 'roles.view', 'roles.create', 'roles.update', 'roles.delete', 'roles.restore', 'roles.export', 'roles.import', 'data.export'];
+$owned = ['roles.viewAny', 'roles.view', 'roles.create', 'roles.update', 'roles.delete', 'roles.restore', 'roles.export', 'roles.import', 'data.export', 'billing.manage'];
 
 $all = [];
 foreach (['branches', 'staff', 'roles', 'taxes', 'reasons'] as $resource) {
@@ -11,7 +11,7 @@ foreach (['branches', 'staff', 'roles', 'taxes', 'reasons'] as $resource) {
         $all[] = "{$resource}.{$ability}";
     }
 }
-$custom = ['staff.pin.set', 'staff.pin.unlock', 'staff.sessions.revoke', 'settings.edit', 'localization.edit', 'activity.view', 'logins.view', 'media.view', 'data.export', 'notifications.edit'];
+$custom = ['staff.pin.set', 'staff.pin.unlock', 'staff.sessions.revoke', 'settings.edit', 'localization.edit', 'activity.view', 'logins.view', 'media.view', 'data.export', 'notifications.edit', 'billing.manage'];
 
 return [
     'key' => 'core',
@@ -38,6 +38,7 @@ return [
         'media.view' => 'See storage use',
         'data.export' => 'Download a full copy of the restaurant data',
         'notifications.edit' => 'Change how the restaurant sends notifications',
+        'billing.manage' => 'Change the plan, pay and download invoices',
     ],
     'grants' => [
         'manager' => array_values(array_diff([...$all, ...$custom], $owned)),

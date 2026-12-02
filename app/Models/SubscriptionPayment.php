@@ -28,6 +28,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int|null $reviewed_by_id
  * @property CarbonImmutable|null $reviewed_at
  * @property CarbonImmutable|null $paid_at
+ * @property int $refunded_minor
+ * @property CarbonImmutable|null $refunded_at
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
@@ -54,6 +56,7 @@ class SubscriptionPayment extends Model
             'status' => PaymentStatus::class,
             'reviewed_at' => 'datetime',
             'paid_at' => 'datetime',
+            'refunded_at' => 'datetime',
         ];
     }
 

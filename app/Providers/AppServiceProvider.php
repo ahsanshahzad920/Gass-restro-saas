@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Billing\PlanLimits;
 use App\Events\Orders\OrderCompleted;
 use App\Events\Orders\OrderPlaced;
 use App\Events\Orders\OrderRefunded;
@@ -38,6 +39,7 @@ use App\Support\Dns\DnsResolver;
 use App\Support\Dns\NativeDnsResolver;
 use App\Support\Modules\ModuleRegistry;
 use App\Support\Modules\TenantModules;
+use App\Support\Tenancy\TenantPlan;
 use App\Support\Website\Catalog;
 use App\Support\Website\ThemeRegistry;
 use Carbon\CarbonImmutable;
@@ -61,6 +63,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(ModuleRegistry::class, fn (): ModuleRegistry => new ModuleRegistry(array_values((array) config('modules.paths'))));
         // Per request, so a long-running worker never keeps one restaurant's answers.
         $this->app->scoped(TenantModules::class);
+        $this->app->scoped(TenantPlan::class);
         $this->app->scoped(CurrentBranch::class);
         $this->app->singleton(ThemeRegistry::class);
         $this->app->scoped(Catalog::class);
@@ -73,6 +76,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->make(ThemeRegistry::class)->all();
         Event::subscribe(RecordAuthEvents::class);
         Reservation::observe(ReservationObserver::class);
+        PlanLimits::register();
         Event::listen([OrderCompleted::class, OrderRefunded::class], DeductStockOnCompletion::class);
         Event::listen(OrderCompleted::class, RewardCompletedOrders::class);
         Event::listen(OrderStatusChanged::class, PushDeliveryStatus::class);

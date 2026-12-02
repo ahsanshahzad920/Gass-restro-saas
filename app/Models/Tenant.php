@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\SubscriptionStatus;
 use App\Enums\TenantStatus;
 use App\Models\Concerns\HasPublicUlid;
+use App\Models\Scopes\TenantScope;
 use App\Support\Money\CurrencyStyle;
 use Carbon\CarbonImmutable;
 use Database\Factories\TenantFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Stancl\Tenancy\Database\Models\Tenant as BaseTenant;
 
@@ -155,5 +158,17 @@ class Tenant extends BaseTenant
     public function subscriptions(): HasMany
     {
         return $this->hasMany(Subscription::class);
+    }
+
+    /**
+     * The live subscription (trialing, active or past due). At most one exists (subscriptions.live_guard).
+     * Unscoped so the platform admin can list it outside any restaurant.
+     *
+     * @return HasOne<Subscription, $this>
+     */
+    public function liveSubscription(): HasOne
+    {
+        return $this->hasOne(Subscription::class)->withoutGlobalScope(TenantScope::class)
+            ->whereIn('status', [SubscriptionStatus::Trialing, SubscriptionStatus::Active, SubscriptionStatus::PastDue]);
     }
 }

@@ -144,3 +144,29 @@ Small choices made while building, so nobody has to guess later. Newest last.
 - Customise: required choice groups are seeded (Biryani size, Butter Chicken spice). The modal add updates the card stepper, the badge and the order bar from the cart summary `qty` map. "−" on a customised dish removes its most recent line.
 - Jollof moved into "Biryani & Rice"; prep times vary per dish.
 - Checked by tools/hx-verify.mjs (Customise flow + 390 px overlap).
+
+## SaaS billing, Platform panel, landing page, signup (2026-12-02)
+
+### Reused (no parallel system)
+- Billing tables from 2026_11_25_000040: `plans` (features/limits JSON), `plan_prices`, `subscriptions` (live_guard = one live subscription per restaurant), `invoices`, `invoice_items`, `subscription_payments`, `platform_gateways` (encrypted credentials), `usage_counters`, `webhook_events` (unique per gateway + event id = idempotency). Enums PaymentGateway, SubscriptionStatus, BillingInterval, UsageMetric, InvoiceStatus, PaymentStatus, WebhookStatus.
+- `TenantPlan` (extended with limits/usage/allows) and `TenantModules` (features `module.{key}`) for gating; `EvaluateGoLive` + `SubscriptionObserver` put a restaurant live when it has a plan.
+- CMS tables from 2026_11_25_000100: `landing_sections`, `faqs`, `testimonials`, `posts`, `pages`.
+- Platform roles on the spatie permission PLATFORM_TEAM (0) that already held `super-admin`; impersonation (`StartImpersonation`), `ChangeTenantStatus`, `PlatformSettings`, activity log, Fortify 2FA (`EnsureTwoFactorEnrolled`).
+- The old blade admin (backups, 2FA resets, approval setting) moved from /admin to /admin/tools and is linked from the Platform panel.
+
+### New
+- Migration 2026_12_08_000010_saas_billing: plans.description + gateway_ids; `plan_features` (pricing-table catalogue; values stay in plans.features/limits); `platform_coupons` (separate from the restaurant food `coupons`, which are tenant-owned); subscription columns (coupon, pending downgrade, grace, failed attempts, cancel reason, trial reminder); payment refunded_minor/refunded_at; `signups`; `announcements`.
+- Gateways over REST with Laravel Http (no stripe-php or PayPal SDK): fewer dependencies, one code style, and every call is in two files. Stripe webhooks are verified by HMAC (`Stripe-Signature`, 5-minute tolerance); PayPal webhooks by its verify-webhook-signature API.
+- All money changes go through `SubscriptionService`; the provider is called first, so a failed API call leaves the local row unchanged. Webhooks are stored once, then processed on the queue (`ProcessBillingWebhook`, 5 tries with back-off). The checkout return URL also pulls the subscription at once, so the Billing page is right before the webhook arrives.
+- Upgrades apply now (Stripe prorates with always_invoice); downgrades wait for the period end (`pending_plan_price_id`, applied by `billing:lifecycle`). Currency cannot change on a gateway subscription.
+- PayPal has no cancel-at-period-end: we suspend, and `billing:lifecycle` cancels at the period end. PayPal plan changes need payer approval (revise → approve link), so admins cannot swap PayPal subscribers. PayPal coupons only work as "every payment" (a price override); one-off and repeating coupons are Stripe-only.
+- Stripe prices are immutable: a changed amount creates a new price and deactivates the old one; existing subscribers keep theirs.
+- Trials need no card. Paying at signup still starts the trial; the gateway's first charge waits for the trial end.
+- Grace period after a failed payment: 7 days (setting); the plan keeps working while past due, then it expires. Active plans get 3 days of slack after period end for late renewal webhooks.
+- Hard limits (menu items, branches, staff seats) are enforced on create (`PlanLimits`); orders per month are shown but never blocked; storage stays with MediaQuota. No plan = no limits (modules are off anyway).
+- Prices: Starter US$29 / A$45, Growth US$59 / A$89, Pro US$119 / A$179 a month; yearly = 10 × monthly. Editable on Platform > Plans.
+- Platform roles: Super admin (all), Finance (dashboard, billing, plans, reports, read restaurants), Support (restaurants, landing CMS, announcements). Every create/update/delete made in the Platform panel is written to the audit log (secrets excluded).
+- Metrics and reports keep USD and AUD separate (no exchange rates), and charts show one currency at a time.
+- Landing page: "Tomato & Ink" (tomato #e4472b, buttons #b8321a for 5.6:1 white text, ink #161a33, paper #fffaf5). All copy comes from landing_sections and the seed copy only describes real features. Testimonials stay empty until real quotes are switched on; a section with nothing to show is hidden. The models are not cached, because the cache store refuses to unserialize objects.
+- /signup is a Livewire component in 3 steps with a live subdomain check (`AvailableSubdomain`), 5 attempts an hour per IP, and a `signups` row per visitor. An abandoned checkout gets one reminder after 2 hours, is marked abandoned after 7 days and deleted after 90. Nothing touches the restaurant itself.
+- Onboarding checklist (`GettingStarted`) is ticked from real data; when the required steps are done, tenants.onboarded_at is set and the page leaves the menu.

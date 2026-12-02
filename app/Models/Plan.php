@@ -18,6 +18,8 @@ use Spatie\Translatable\HasTranslations;
  * @property string $key
  * @property string $name
  * @property string|null $tagline
+ * @property string|null $description
+ * @property array<string, string>|null $gateway_ids
  * @property array<array-key, mixed> $limits
  * @property array<array-key, mixed> $features
  * @property int $trial_days
@@ -34,12 +36,14 @@ class Plan extends Model
     use HasFactory, HasTranslations, SoftDeletes;
 
     /** @var list<string> */
-    public array $translatable = ['name', 'tagline'];
+    public array $translatable = ['name', 'tagline', 'description'];
 
     protected $fillable = [
         'key',
         'name',
         'tagline',
+        'description',
+        'gateway_ids',
         'limits',
         'features',
         'trial_days',
@@ -54,6 +58,7 @@ class Plan extends Model
         return [
             'limits' => 'array',
             'features' => 'array',
+            'gateway_ids' => 'array',
             'is_popular' => 'boolean',
             'is_active' => 'boolean',
         ];

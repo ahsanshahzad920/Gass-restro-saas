@@ -13,3 +13,6 @@ Schedule::command('loyalty:expire')->dailyAt('03:30');
 // Whole-platform database backups (spatie/laravel-backup). Restaurants make their own data backups on the Backups screen.
 Schedule::command('backup:clean')->dailyAt('01:00')->onOneServer();
 Schedule::command('backup:run --only-db')->dailyAt('01:30')->onOneServer();
+
+// Subscriptions: trial reminders and ends, grace periods, period-end cancellations/downgrades, abandoned checkouts.
+Schedule::command('billing:lifecycle')->hourly()->withoutOverlapping()->onOneServer();

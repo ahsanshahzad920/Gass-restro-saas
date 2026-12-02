@@ -34,7 +34,9 @@ class RolesAndPermissionsSeeder extends Seeder
         app(ModulePermissions::class)->sync();
 
         // Pinned to the platform team, so it can never be assigned inside a restaurant.
-        Role::query()->firstOrCreate(['name' => User::SUPER_ADMIN, 'guard_name' => 'web', 'tenant_id' => User::PLATFORM_TEAM]);
+        foreach (array_keys(User::PLATFORM_ROLES) as $platformRole) {
+            Role::query()->firstOrCreate(['name' => $platformRole, 'guard_name' => 'web', 'tenant_id' => User::PLATFORM_TEAM]);
+        }
 
         $registrar->forgetCachedPermissions();
     }

@@ -21,8 +21,8 @@ class DashboardController extends Controller
     {
         $user = $request->user();
 
-        if ($user->isSuperAdmin()) {
-            return redirect()->route('admin.restaurants');
+        if ($user->platformRole() !== null) {
+            return redirect()->route('filament.platform.pages.dashboard');
         }
 
         $tenants = Tenant::query()

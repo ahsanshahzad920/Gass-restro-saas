@@ -114,6 +114,9 @@ class DemoSeeder extends Seeder
             $this->allModules($tenant);
             $tenant->run(fn () => Demo\ThemeDemo::run(Demo\ThemeDemo::specs()[$slug]));
         }
+
+        // The SaaS side: platform staff, 16 subscribed restaurants and a year of invoices.
+        Demo\SaasDemo::run();
     }
 
     /** A demo plan with every module, so every screen can be tried. */
