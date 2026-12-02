@@ -10,6 +10,7 @@ use App\Actions\Tenants\ChangeTenantStatus;
 use App\Billing\BillingException;
 use App\Billing\SubscriptionService;
 use App\Enums\MembershipStatus;
+use App\Enums\PaymentGateway as GatewayKey;
 use App\Enums\SubscriptionStatus;
 use App\Enums\TenantStatus;
 use App\Jobs\ExportRestaurantData;
@@ -126,13 +127,17 @@ final class TenantActions
                 ->authorize(fn (): bool => self::can('tenants.change_plan'))
                 ->visible(fn (Tenant $record): bool => self::live($record) !== null)
                 ->schema(fn (Tenant $record): array => [
-                    Select::make('price')->label(__('New plan'))->required()->live()->options(fn (): array => self::priceOptions(self::live($record)?->currency_code)),
-                    Toggle::make('charge')->label(__('Charge the difference now (proration)'))->default(true)
+                    Select::make('price')->label(__('New plan'))->required()->live()
+                        ->options(fn (): array => collect(self::priceOptions(self::live($record)?->currency_code))->map(fn (string $label, int $id): string => $id === self::live($record)?->plan_price_id ? $label.' '.__('(current plan)') : $label)->all())
+                        ->disableOptionWhen(fn ($value): bool => (int) $value === self::live($record)?->plan_price_id)
+                        ->rule(fn () => fn (string $attribute, mixed $value, \Closure $fail) => (int) $value === self::live($record)?->plan_price_id ? $fail(__('This is already the current plan. Choose a different one.')) : null)
                         ->helperText(fn (Get $get): string => self::preview($record, (int) $get('price'))),
+                    Toggle::make('charge')->label(__('Charge the difference now (proration)'))->default(true)
+                        ->visible(fn (Get $get): bool => self::canProrate($record) && (int) $get('price') > 0 && (int) $get('price') !== self::live($record)?->plan_price_id),
                 ])
                 ->action(fn (Tenant $record, array $data) => self::run(function () use ($record, $data): void {
                     $s = self::live($record) ?? throw new BillingException(__('No live subscription.'));
-                    app(SubscriptionService::class)->swap($s, PlanPrice::query()->with('plan')->findOrFail($data['price']), url('admin'), auth()->user(), (bool) $data['charge']);
+                    app(SubscriptionService::class)->swap($s, PlanPrice::query()->with('plan')->findOrFail($data['price']), url('admin'), auth()->user(), self::canProrate($record) && (bool) ($data['charge'] ?? false));
                     self::log($record, 'plan_changed', 'Changed plan', ['price' => $data['price'], 'charge' => (bool) $data['charge']]);
                 }, __('Plan changed.'))),
 
@@ -242,17 +247,42 @@ final class TenantActions
     }
 
     /** "Upgrade: about +A$12.40 now for the 9 days left" */
+    /** Only an active Stripe subscription can be charged a prorated difference right away. */
+    public static function canProrate(Tenant $tenant): bool
+    {
+        $s = self::live($tenant);
+
+        return $s !== null && ! $s->onTrial() && $s->gateway === GatewayKey::Stripe && app(SubscriptionService::class)->onGateway($s);
+    }
+
+    /** What happens when the plan changes, by subscription state and gateway. */
     public static function preview(Tenant $tenant, int $priceId): string
     {
         $s = self::live($tenant);
         $new = PlanPrice::query()->find($priceId);
         if ($s === null || $new === null) {
-            return __('Pick a plan to see the price difference.');
+            return __('Pick a plan to see what happens.');
         }
-        $old = SubscriptionService::monthly($s->planPrice);
-        $diff = SubscriptionService::monthly($new) - $old;
-        if ($s->current_period_ends_at === null || $s->current_period_starts_at === null || $diff <= 0) {
-            return $diff <= 0 ? __('Downgrade: applies at the end of the paid period, nothing is charged.') : __('Upgrade: applies now.');
+        if ($new->id === $s->plan_price_id) {
+            return __('This is the current plan.');
+        }
+        $newPrice = $new->amount()->format().' / '.$new->interval->value;
+        if ($s->onTrial()) {
+            return __('Trial: the plan changes now, first charge on :date at :price. Nothing is charged today.', ['date' => $s->trial_ends_at?->toFormattedDateString() ?? '—', 'price' => $newPrice]);
+        }
+        $service = app(SubscriptionService::class);
+        if (! $service->onGateway($s)) {
+            return __('No card or PayPal on file (:gateway): the plan changes now and no charge is taken automatically. Record a manual payment for the new price if needed.', ['gateway' => $s->gateway->value]);
+        }
+        $diff = SubscriptionService::monthly($new) - SubscriptionService::monthly($s->planPrice);
+        if ($diff <= 0) {
+            return __('Downgrade: applies at the end of the paid period (:date), nothing is charged.', ['date' => $s->current_period_ends_at?->toFormattedDateString() ?? '—']);
+        }
+        if ($s->gateway === GatewayKey::PayPal) {
+            return __('PayPal: the payer must approve the new plan in PayPal. It changes after they approve; PayPal handles any charge.');
+        }
+        if ($s->current_period_ends_at === null || $s->current_period_starts_at === null) {
+            return __('Upgrade: applies now.');
         }
         $daysLeft = max(0, now()->diffInDays($s->current_period_ends_at));
         $period = max(1, $s->current_period_starts_at->diffInDays($s->current_period_ends_at));

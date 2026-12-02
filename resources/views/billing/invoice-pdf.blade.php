@@ -30,17 +30,23 @@
         $labels = collect(preg_split('/\R/', (string) $ps->get('billing.tax_labels')))->mapWithKeys(fn ($l) => str_contains($l, '=') ? [strtoupper(trim(\Illuminate\Support\Str::before($l, '='))) => trim(\Illuminate\Support\Str::after($l, '='))] : [])->all();
         $buyerTaxLabel = $labels[strtoupper((string) ($to['country'] ?? ''))] ?? __('Tax number');
         $terms = $ps->get('billing.payment_terms');
+        // GST applies to Australian customers when the GST setting is on; it is a tax invoice only when the seller's tax number (ABN) is set too.
+        $gst = ($to['country'] ?? '') === 'AU' && $ps->get('billing.gst_au') === '1';
+        $gstRate = (int) $ps->get('billing.gst_rate', '10');
+        $gstMinor = $invoice->tax_minor > 0 ? $invoice->tax_minor : (int) round($invoice->total_minor * $gstRate / (100 + $gstRate));
+        $taxInvoice = $gst && filled($seller['tax_id']);
+        $country = filled($to['country'] ?? null) ? (function_exists('locale_get_display_region') ? (locale_get_display_region('-'.$to['country'], app()->getLocale()) ?: $to['country']) : $to['country']) : null;
     @endphp
     <table class="meta"><tr>
         <td>
-            <h1>{{ __('Tax invoice') }}</h1>
+            <h1>{{ $taxInvoice ? __('Tax invoice') : __('Invoice') }}</h1>
             <div class="muted">{{ $invoice->number }}</div>
             @if ($invoice->status === \App\Enums\InvoiceStatus::Paid)<div class="stamp">{{ $refunded > 0 ? __('Paid · refunded :amount', ['amount' => $money($refunded)]) : __('Paid') }}</div>@endif
         </td>
         <td class="num">
             <strong>{{ $seller['name'] }}</strong><br>
             @if ($seller['address']){!! nl2br(e($seller['address'])) !!}<br>@endif
-            @if ($seller['tax_id']){{ __('Tax number') }}: {{ $seller['tax_id'] }}<br>@endif
+            @if ($seller['tax_id']){{ $gst ? 'ABN' : __('Tax number') }}: {{ $seller['tax_id'] }}<br>@endif
             @if ($seller['email']){{ $seller['email'] }}@endif
         </td>
     </tr></table>
@@ -51,6 +57,7 @@
             <strong>{{ $to['name'] ?? '' }}</strong><br>
             @if (! empty($to['address'])){!! nl2br(e($to['address'])) !!}<br>@endif
             @if (! empty($to['tax_id'])){{ $buyerTaxLabel }}: {{ $to['tax_id'] }}<br>@endif
+            @if ($country){{ $country }}<br>@endif
             {{ $to['email'] ?? '' }}
         </td>
         <td class="num">
@@ -71,8 +78,9 @@
     <table class="totals">
         <tr><td>{{ __('Subtotal') }}</td><td class="num">{{ $money($invoice->subtotal_minor) }}</td></tr>
         @if ($invoice->discount_minor > 0)<tr><td>{{ __('Discount') }}</td><td class="num">−{{ $money($invoice->discount_minor) }}</td></tr>@endif
-        @if ($invoice->tax_minor > 0)<tr><td>{{ ($to['country'] ?? '') === 'AU' ? __('GST included') : __('Tax') }}</td><td class="num">{{ $money($invoice->tax_minor) }}</td></tr>@endif
+        @if (! $gst && $invoice->tax_minor > 0)<tr><td>{{ __('Tax') }}</td><td class="num">{{ $money($invoice->tax_minor) }}</td></tr>@endif
         <tr class="grand"><td>{{ __('Total') }} ({{ $invoice->currency_code }})</td><td class="num">{{ $money($invoice->total_minor) }}</td></tr>
+        @if ($gst)<tr><td colspan="2" class="num muted">{{ __('Includes GST of :amount', ['amount' => $money($gstMinor)]) }}</td></tr>@endif
     </table>
 
     @if ($terms)<p class="foot" style="margin-top: 24px; white-space: pre-line">{{ $terms }}</p>@endif

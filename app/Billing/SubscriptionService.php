@@ -279,7 +279,7 @@ final readonly class SubscriptionService
     public function swap(Subscription $subscription, PlanPrice $price, string $returnUrl, ?User $by = null, bool $charge = true): ?string
     {
         if ($price->id === $subscription->plan_price_id) {
-            return null;
+            throw new BillingException(__('This is already the current plan. Choose a different one.'));
         }
         $fromPrice = $subscription->plan_price_id;
         if ($price->currency_code !== $subscription->currency_code && $this->onGateway($subscription)) {

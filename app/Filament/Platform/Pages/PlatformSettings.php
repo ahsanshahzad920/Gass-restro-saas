@@ -109,6 +109,19 @@ class PlatformSettings extends Page
         $this->form->fill($state);
     }
 
+    /** @return list<string> Seller details and support email still missing. */
+    private static function missing(): array
+    {
+        $s = app(Settings::class);
+
+        return array_values(array_filter([
+            (string) $s->get('platform.legal_name') === '' ? __('legal name') : null,
+            (string) $s->get('platform.address') === '' ? __('address') : null,
+            (string) $s->get('platform.tax_id') === '' ? __('tax number (ABN)') : null,
+            (string) $s->get('platform.support_email') === '' ? __('support email') : null,
+        ]));
+    }
+
     public function form(Schema $schema): Schema
     {
         $pages = fn (): array => CmsPage::query()->orderBy('slug')->get()->mapWithKeys(fn (CmsPage $p): array => [$p->slug => $p->title.' (/p/'.$p->slug.')'])->all();
@@ -116,6 +129,9 @@ class PlatformSettings extends Page
         $saved = fn (string $key): string => app(Settings::class)->get($key) ? __('Saved. Leave empty to keep it.') : __('Not set');
 
         return $schema->statePath('data')->components([
+            // Setup checklist: what is still missing for correct invoices and the public contact page.
+            Text::make(fn (): string => __('Setup needed: :items.', ['items' => implode(', ', self::missing())]))->color('warning')->weight('bold')
+                ->visible(fn (): bool => self::missing() !== []),
             Tabs::make()->persistTabInQueryString()->tabs([
                 Tab::make(__('General'))->columns(2)->schema([
                     TextInput::make('legal_name')->label(__('Legal name on invoices'))->maxLength(160)->placeholder(config('app.name')),
