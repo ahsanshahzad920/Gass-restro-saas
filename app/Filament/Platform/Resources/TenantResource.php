@@ -111,7 +111,7 @@ class TenantResource extends PlatformResource
                 TextColumn::make('owner.phone')->searchable()->hidden(),
                 TextColumn::make('plan')->label(__('Plan'))
                     ->state(fn (Tenant $record): HtmlString => new HtmlString(
-                        e(TenantActions::planLabel($record))
+                        ($record->liveSubscription === null ? '<span class="inline-block rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">'.e(__('No subscription')).'</span>' : e(TenantActions::planLabel($record)))
                         .($record->liveSubscription ? '<br><span class="text-xs font-semibold text-'.$statusColor($record->liveSubscription->status).'-600">'.e(__(str_replace('_', ' ', ucfirst($record->liveSubscription->status->value)))).($record->liveSubscription->status === SubscriptionStatus::Trialing && $record->liveSubscription->trial_ends_at ? ' · '.e(__('ends :d', ['d' => $record->liveSubscription->trial_ends_at->toFormattedDateString()])) : '').'</span>' : ''))),
                 TextColumn::make('status')->label(__('Status'))->badge()
                     ->formatStateUsing(fn (Tenant $record): string => $record->status->label())

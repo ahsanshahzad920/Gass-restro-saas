@@ -19,7 +19,6 @@ use App\Models\Tenant;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Database\Seeders\DemoSeeder;
-use Spatie\Permission\Models\Role;
 
 /**
  * Platform demo: 16 restaurants on Starter, Growth and Pro in USD and AUD, in every billing state
@@ -51,10 +50,7 @@ final class SaasDemo
 
     public static function run(): void
     {
-        // A custom role with no permissions, to check that every Platform page refuses it.
-        Role::query()->firstOrCreate(['name' => 'no-access', 'guard_name' => 'web', 'tenant_id' => User::PLATFORM_TEAM], ['description' => 'Demo: no permissions at all']);
-
-        foreach ([['admin@example.com', 'Platform Admin', User::SUPER_ADMIN], ['finance@example.com', 'Finance Demo', 'finance'], ['support@example.com', 'Support Demo', 'support'], ['content@example.com', 'Content Demo', 'content-editor'], ['auditor@example.com', 'Auditor Demo', 'auditor'], ['noaccess@example.com', 'No Access Demo', 'no-access']] as [$email, $name, $role]) {
+        foreach ([['admin@example.com', 'Platform Admin', User::SUPER_ADMIN], ['finance@example.com', 'Finance Demo', 'finance'], ['support@example.com', 'Support Demo', 'support'], ['content@example.com', 'Content Demo', 'content-editor'], ['auditor@example.com', 'Auditor Demo', 'auditor']] as [$email, $name, $role]) {
             $user = User::query()->where('email', $email)->first()
                 ?? User::factory()->create(['email' => $email, 'name' => $name, 'password' => DemoSeeder::PASSWORD, 'email_verified_at' => now()]);
             $user->setPlatformRole($role);
@@ -88,6 +84,40 @@ final class SaasDemo
             $tenant->run(function () use ($tenant, $price, $state, $months, $joined, $coupon, $i, &$seq): void {
                 self::billing($tenant, $price, (string) $state, (int) $months, $joined, $coupon, (int) $i, $seq);
             });
+        }
+    }
+
+    /** Adds the paid renewals of every active demo subscription up to today, so the revenue charts reach the current month. */
+    public static function topUpRenewals(): void
+    {
+        $seq = (int) substr((string) Invoice::withoutTenancy()->where('number', 'like', 'INV-%')->max('number'), -6);
+        Tenant::query()->where('is_demo', true)->each(function (Tenant $tenant) use (&$seq): void {
+            $tenant->run(function () use ($tenant, &$seq): void {
+                Subscription::query()->where('status', SubscriptionStatus::Active)->each(function (Subscription $sub) use ($tenant, &$seq): void {
+                    self::renew($tenant, $sub, $seq);
+                });
+            });
+        });
+    }
+
+    /** Charges each period of an active subscription that ended before now and moves it to the next period. */
+    private static function renew(Tenant $tenant, Subscription $sub, int &$seq): void
+    {
+        $tenant->loadMissing('owner');
+        $sub->loadMissing('plan');
+        $yearly = $sub->interval->value === 'yearly';
+        while ($sub->status === SubscriptionStatus::Active && ! $sub->cancel_at_period_end && $sub->current_period_ends_at !== null && $sub->current_period_ends_at->isPast()) {
+            $start = CarbonImmutable::parse($sub->current_period_ends_at);
+            $end = $yearly ? $start->addYear() : $start->addMonthNoOverflow();
+            $seq++;
+            $invoice = new Invoice(['subscription_id' => $sub->id, 'currency_code' => $sub->currency_code, 'subtotal_minor' => $sub->amount_minor, 'discount_minor' => 0, 'tax_minor' => 0, 'total_minor' => $sub->amount_minor,
+                'billing_details' => ['name' => $tenant->name, 'email' => $tenant->owner?->email, 'country' => $tenant->country_code], 'issued_at' => $start, 'due_at' => $start]);
+            $invoice->forceFill(['number' => 'INV-'.$start->format('Y').'-'.str_pad((string) $seq, 6, '0', STR_PAD_LEFT), 'status' => InvoiceStatus::Paid, 'paid_at' => $start, 'created_at' => $start])->save();
+            (new InvoiceItem(['description' => ($sub->plan->name ?? 'Plan').' · '.ucfirst($sub->interval->value).' ('.$start->toFormattedDateString().' – '.$end->toFormattedDateString().')', 'quantity' => 1]))
+                ->forceFill(['invoice_id' => $invoice->id, 'unit_minor' => $sub->amount_minor, 'total_minor' => $sub->amount_minor])->save();
+            (new SubscriptionPayment(['subscription_id' => $sub->id, 'invoice_id' => $invoice->id, 'gateway' => $sub->gateway, 'gateway_reference' => 'demo_pay_'.$sub->id.'_'.$start->format('Ym'), 'currency_code' => $sub->currency_code, 'amount_minor' => $sub->amount_minor]))
+                ->forceFill(['status' => PaymentStatus::Paid, 'refunded_minor' => 0, 'paid_at' => $start, 'created_at' => $start])->save();
+            $sub->forceFill(['current_period_starts_at' => $start, 'current_period_ends_at' => $end])->save();
         }
     }
 
@@ -144,6 +174,8 @@ final class SaasDemo
             (new SubscriptionPayment(['subscription_id' => $sub->id, 'invoice_id' => $invoice->id, 'gateway' => $sub->gateway, 'gateway_reference' => 'demo_pay_'.$i.'_'.$p, 'currency_code' => $price->currency_code, 'amount_minor' => $total]))
                 ->forceFill(['status' => $refunded > 0 ? PaymentStatus::PartiallyRefunded : PaymentStatus::Paid, 'refunded_minor' => $refunded, 'refunded_at' => $refunded > 0 ? $start->addDays(3) : null, 'paid_at' => $start, 'created_at' => $start])->save();
         }
+
+        self::renew($tenant, $sub, $seq);
 
         if ($state === 'past_due') {
             (new SubscriptionPayment(['subscription_id' => $sub->id, 'gateway' => $sub->gateway, 'gateway_reference' => 'demo_fail_'.$i, 'currency_code' => $price->currency_code, 'amount_minor' => $price->amount_minor, 'failure_reason' => 'Card declined']))

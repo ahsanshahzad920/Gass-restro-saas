@@ -71,14 +71,14 @@ class RoleResource extends PlatformResource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            Section::make()->columns(2)->schema([
+            Section::make()->columns(2)->columnSpanFull()->schema([
                 TextInput::make('name')->label(__('Name'))->required()->maxLength(60)->alphaDash()
                     ->disabled(fn (?Role $record): bool => self::isSuper($record) || (bool) $record?->getAttribute('is_system'))
                     ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule) => $rule->where('tenant_id', User::PLATFORM_TEAM)->where('guard_name', 'web'))
                     ->helperText(__('Lower case, e.g. "billing-clerk". System roles keep their name.')),
                 TextInput::make('description')->label(__('Description'))->maxLength(255)->disabled(fn (?Role $record): bool => self::isSuper($record)),
             ]),
-            Section::make(__('Permissions'))->schema([
+            Section::make(__('Permissions'))->columnSpanFull()->schema([
                 ViewField::make('permission_keys')->hiddenLabel()->view('filament.platform.permission-matrix')
                     ->viewData(fn (?Role $record): array => ['mode' => 'role', 'locked' => self::isSuper($record)])
                     ->afterStateHydrated(fn (ViewField $component, ?Role $record) => $component->state($record ? app(AccessManager::class)->roleKeys($record) : []))

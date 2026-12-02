@@ -1,6 +1,6 @@
 <x-layouts.app :title="__('Security')">
     <h1 class="text-3xl font-extrabold">{{ __('Two-factor authentication') }}</h1>
-    <p class="mt-2 max-w-prose text-ink-soft">{{ __('A second code at sign in keeps your restaurant safe even if a password leaks.') }}
+    <p class="mt-2 max-w-prose text-ink-soft">{{ auth()->user()?->platformRole() !== null ? __('A second code at sign in keeps the platform and every restaurant\'s data safe even if a password leaks.') : __('A second code at sign in keeps your restaurant safe even if a password leaks.') }}
         @if ($required) {{ __('Your role requires it.') }} @endif</p>
 
     <section class="panel p-6 mt-8">

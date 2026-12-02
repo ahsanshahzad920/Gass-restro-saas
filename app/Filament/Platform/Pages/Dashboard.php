@@ -36,12 +36,18 @@ class Dashboard extends BaseDashboard
     public function filtersForm(Schema $schema): Schema
     {
         return $schema->components([
-            Section::make()->columns(5)->schema([
-                Select::make('range')->label(__('Period'))->options(['30d' => __('Last 30 days'), '90d' => __('Last 90 days'), '12m' => __('Last 12 months'), 'custom' => __('Custom')])->default('12m')->selectablePlaceholder(false)->live(),
+            Section::make()->columns(['default' => 1, 'sm' => 2, 'lg' => 5])->schema([
+                Select::make('range')->label(__('Period'))->options(['30d' => __('Last 30 days'), '90d' => __('Last 90 days'), '12m' => __('Last 12 months'), 'custom' => __('Custom')])->default('12m')->selectablePlaceholder(false)->live()->extraFieldWrapperAttributes(['style' => 'min-width: 140px']),
                 DatePicker::make('from')->label(__('From'))->visible(fn (Get $get): bool => $get('range') === 'custom'),
                 DatePicker::make('until')->label(__('Until'))->visible(fn (Get $get): bool => $get('range') === 'custom'),
-                Select::make('currency')->label(__('Currency'))->options(fn (): array => array_combine($c = app(Metrics::class)->currencies(), $c) ?: ['USD' => 'USD'])->default('AUD')->selectablePlaceholder(false),
-                Toggle::make('demo')->label(__('Include demo data'))->inline(false),
+                Select::make('currency')->label(__('Currency'))->options(fn (): array => array_combine($c = app(Metrics::class)->currencies(), $c) ?: ['USD' => 'USD'])->default('AUD')->selectablePlaceholder(false)->extraFieldWrapperAttributes(['style' => 'min-width: 140px']),
+                Toggle::make('demo')->label(__('Include demo data'))->inline(false)->live()
+                    // Off by default; each person's choice is remembered on their account.
+                    ->default(fn (): bool => (bool) (auth()->user()?->preferences['dashboard_demo'] ?? false))
+                    ->afterStateUpdated(function (bool $state): void {
+                        $user = auth()->user();
+                        $user?->forceFill(['preferences' => ['dashboard_demo' => $state] + (array) $user->preferences])->save();
+                    }),
             ]),
         ]);
     }

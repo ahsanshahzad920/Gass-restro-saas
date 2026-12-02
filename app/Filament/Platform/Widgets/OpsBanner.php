@@ -23,9 +23,20 @@ class OpsBanner extends Widget
 
     protected string $view = 'filament.platform.ops-banner';
 
+    /** On a developer machine (APP_ENV=local) the banner can be hidden for a day; never in production. */
+    public function dismiss(): void
+    {
+        if (app()->isLocal()) {
+            Cache::put('ops-banner:dismissed:'.auth()->id(), true, now()->addDay());
+        }
+    }
+
     /** @return list<string> */
     public function problems(): array
     {
+        if (app()->isLocal() && Cache::has('ops-banner:dismissed:'.auth()->id())) {
+            return [];
+        }
         $out = [];
         $oldest = DB::table('jobs')->min('created_at');
         if ($oldest !== null && (int) $oldest < now()->subMinutes(10)->getTimestamp()) {

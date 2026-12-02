@@ -25,7 +25,7 @@ final readonly class RecordPlatformLogin
         }
 
         // An admin viewing a restaurant must not look like a login by its owner.
-        if (! $this->impersonation->active()) {
+        if (! $this->impersonation->active() && ($event->user->hasEnabledTwoFactorAuthentication() || ! $event->user->requiresTwoFactor())) {
             $event->user->forceFill(['last_login_at' => now(), 'last_login_ip' => request()->ip()])->save();
         }
     }

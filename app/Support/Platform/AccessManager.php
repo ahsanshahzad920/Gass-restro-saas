@@ -64,7 +64,8 @@ final readonly class AccessManager
         $this->mustManageRoles($by);
 
         $before = $this->roleKeys($role);
-        $keys = array_values(array_intersect(array_unique($keys), $this->registry->keys()));
+        // An action without the right to see its list/record is useless: add what it implies.
+        $keys = array_values(array_intersect($this->registry->withImplied(array_values(array_unique($keys))), $this->registry->keys()));
         $added = array_values(array_diff($keys, $before));
         $removed = array_values(array_diff($before, $keys));
 

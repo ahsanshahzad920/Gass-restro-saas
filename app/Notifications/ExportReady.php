@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Notifications;
 
 use App\Models\DataExport;
+use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification as FilamentNotification;
 use Illuminate\Bus\Queueable;
@@ -26,9 +27,12 @@ final class ExportReady extends Notification
 
     public function toMail(object $notifiable): MailMessage
     {
+        // Platform staff export other people's restaurants; owners export their own.
+        $staff = $notifiable instanceof User && $notifiable->platformRole() !== null;
+
         return (new MailMessage)
-            ->subject(__('Your restaurant data is ready'))
-            ->line(__('The copy of your restaurant data you asked for is ready.'))
+            ->subject($staff ? __('The restaurant data export is ready') : __('Your restaurant data is ready'))
+            ->line($staff ? __('The copy of the restaurant data you asked for is ready.') : __('The copy of your restaurant data you asked for is ready.'))
             ->action(__('Download'), $this->export->downloadUrl(24 * 60))
             ->line(__('The link works for 24 hours, and only when you are signed in.'));
     }

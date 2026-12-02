@@ -2,8 +2,14 @@
 
 declare(strict_types=1);
 
+use App\Models\User;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
+use Illuminate\Support\Str;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 Schedule::command('domains:recheck')->everyTenMinutes()->withoutOverlapping()->onOneServer();
 Schedule::command('sanctum:prune-expired --hours=24')->daily();
@@ -26,3 +32,25 @@ Schedule::call(fn () => Cache::put('scheduler:heartbeat', now()->toIso8601String
 Schedule::command('tenants:purge --deleted')->dailyAt('02:30')->onOneServer();
 Schedule::command('webhooks:prune')->dailyAt('03:10')->onOneServer();
 Schedule::command('audit:prune')->dailyAt('03:20')->onOneServer();
+
+// Local checks only (tools/permission-check.mjs): a throw-away platform user + role, flagged is_test and removed afterwards.
+Artisan::command('platform:test-fixtures {action : create|delete}', function (string $action): void {
+    abort_if(app()->isProduction(), 403);
+    if ($action === 'create') {
+        Role::query()->firstOrCreate(['name' => 'test-no-access', 'guard_name' => 'web', 'tenant_id' => User::PLATFORM_TEAM], ['description' => 'Automated check: no permissions'])->forceFill(['is_test' => true])->save();
+        $user = User::query()->firstOrNew(['email' => 'test-noaccess@example.test']);
+        $user->forceFill(['name' => 'Test No Access', 'password' => Str::password(), 'email_verified_at' => now(), 'is_test' => true])->save();
+        $user->setPlatformRole('test-no-access');
+        $this->info('created');
+
+        return;
+    }
+    User::query()->where('is_test', true)->get()->each(function (User $u): void {
+        DB::table('model_has_roles')->where('model_type', User::class)->where('model_id', $u->id)->delete();
+        DB::table('model_has_permissions')->where('model_type', User::class)->where('model_id', $u->id)->delete();
+        $u->delete();
+    });
+    Role::query()->where('is_test', true)->delete();
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+    $this->info('deleted');
+})->purpose('Create or delete the throw-away fixtures used by the local permission check');

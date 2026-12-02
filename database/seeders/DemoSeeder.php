@@ -35,7 +35,7 @@ use Illuminate\Support\Str;
  */
 class DemoSeeder extends Seeder
 {
-    public const string PASSWORD = 'long-password-1';
+    public const string PASSWORD = '12345678';
 
     public function run(): void
     {

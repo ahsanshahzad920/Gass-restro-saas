@@ -102,7 +102,7 @@ class AuditLog extends Page implements HasTable
                     ->formatStateUsing(fn (?string $state, Activity $record): string => $state ? class_basename($state).' #'.$record->subject_id : '—')
                     ->url(fn (Activity $record): ?string => self::targetUrl($record)),
                 TextColumn::make('properties')->label(__('Changes'))->wrap()->toggleable()
-                    ->formatStateUsing(fn ($state, Activity $record): HtmlString => self::diff($record)),
+                    ->formatStateUsing(fn ($state, Activity $record): HtmlString => new HtmlString('<div class="max-w-md break-all">'.self::diff($record)->toHtml().'</div>')),
                 TextColumn::make('ip')->label('IP')->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('user_agent')->label(__('Browser'))->limit(40)->toggleable(isToggledHiddenByDefault: true),
             ])

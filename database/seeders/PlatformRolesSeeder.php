@@ -28,13 +28,14 @@ class PlatformRolesSeeder extends Seeder
                 'dashboard.access', ...$widgets, 'tenants.view_any', 'plans.view_any', 'plan_features.view_any',
                 'subscriptions.view_any', 'subscriptions.cancel', 'subscriptions.resume', 'subscriptions.swap', 'subscriptions.sync', 'subscriptions.record_offline',
                 'payments.view_any', 'payments.refund', 'payments.retry', 'invoices.resend',
-                'coupons.view_any', 'coupons.manage', 'reports.view', 'reports.export',
+                'coupons.view_any', 'coupons.manage', 'reports.view', 'reports.export', 'webhooks.view_any',
             ]],
             'support' => ['Restaurants, trials, announcements and the audit log', [
                 'dashboard.access', 'widgets.platform_stats', 'widgets.signups_chart', 'widgets.plan_mix_chart',
                 'tenants.view_any', 'tenants.impersonate', 'tenants.extend_trial',
                 'subscriptions.view_any', 'payments.view_any',
                 'announcements.view_any', 'announcements.create', 'announcements.update', 'announcements.send', 'audit_log.view',
+                'tenants.view', 'contact_requests.view_any', 'contact_requests.update', 'sent_emails.view_any',
             ]],
             'content-editor' => ['Landing page, blog, FAQ and pages (drafts), announcement drafts', [
                 'landing.view_any', 'landing.create', 'landing.update', 'faqs.view_any', 'faqs.create', 'faqs.update', 'faqs.delete',
@@ -48,6 +49,12 @@ class PlatformRolesSeeder extends Seeder
 
     public function run(): void
     {
+        self::apply(false);
+    }
+
+    /** $force re-applies the defaults to the system roles (used once when the defaults change). */
+    public static function apply(bool $force): void
+    {
         $manager = app(AccessManager::class);
         $manager->syncPermissions();
 
@@ -56,7 +63,7 @@ class PlatformRolesSeeder extends Seeder
         foreach (self::matrix() as $name => [$description, $keys]) {
             $role = Role::query()->firstOrCreate(['name' => $name, 'guard_name' => 'web', 'tenant_id' => User::PLATFORM_TEAM]);
             $role->forceFill(['description' => $role->getAttribute('description') ?? $description, 'is_system' => true])->save();
-            if ($manager->roleKeys($role) === []) {
+            if ($force || $manager->roleKeys($role) === []) {
                 $manager->syncRolePermissions($role, array_values(array_unique($keys)), null);
             }
         }

@@ -100,6 +100,28 @@ final class TenantActions
                     redirect()->route('panel.home', $record->slug);
                 }),
 
+            Action::make('startPlan')->label(__('Give plan / start trial'))->icon('lucide-badge-plus')->color('success')
+                ->authorize(fn (): bool => self::can('tenants.change_plan') || self::can('tenants.give_comp_plan'))
+                ->visible(fn (Tenant $record): bool => ! $record->trashed() && self::live($record) === null)
+                ->modalDescription(__('This restaurant has no subscription. Start a free trial, or give a complimentary plan until a date.'))
+                ->schema(fn (Tenant $record): array => [
+                    Select::make('mode')->label(__('Start'))->required()->live()->default('trial')
+                        ->options(array_filter(['trial' => self::can('tenants.change_plan') ? __('Free trial') : null, 'comp' => self::can('tenants.give_comp_plan') ? __('Complimentary plan') : null])),
+                    Select::make('price')->label(__('Plan'))->required()->options(fn (): array => self::priceOptions($record->currency_code) ?: self::priceOptions()),
+                    TextInput::make('days')->label(__('Trial days'))->numeric()->minValue(1)->maxValue(90)->default(14)->visible(fn (Get $get): bool => $get('mode') === 'trial'),
+                    DatePicker::make('until')->label(__('Free until'))->minDate(now()->addDay())->default(now()->addMonths(3))->required(fn (Get $get): bool => $get('mode') === 'comp')->visible(fn (Get $get): bool => $get('mode') === 'comp'),
+                    TextInput::make('reason')->label(__('Reason (logged)'))->maxLength(255)->required(fn (Get $get): bool => $get('mode') === 'comp')->visible(fn (Get $get): bool => $get('mode') === 'comp'),
+                ])
+                ->action(fn (Tenant $record, array $data) => self::run(function () use ($record, $data): void {
+                    $price = PlanPrice::query()->with('plan')->findOrFail($data['price']);
+                    if ($data['mode'] === 'comp') {
+                        app(SubscriptionService::class)->giveComplimentary($record, $price, CarbonImmutable::parse($data['until'])->endOfDay(), (string) $data['reason'], auth()->user());
+                    } else {
+                        app(SubscriptionService::class)->startTrial($record, $price, (int) ($data['days'] ?: 14));
+                    }
+                    self::log($record, 'plan_started', 'Started a '.($data['mode'] === 'comp' ? 'complimentary plan' : 'trial'), ['price' => $price->id]);
+                }, __('Plan started.'))),
+
             Action::make('changePlan')->label(__('Change plan'))->icon('lucide-arrow-left-right')
                 ->authorize(fn (): bool => self::can('tenants.change_plan'))
                 ->visible(fn (Tenant $record): bool => self::live($record) !== null)

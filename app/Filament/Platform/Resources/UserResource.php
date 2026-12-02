@@ -108,6 +108,16 @@ class UserResource extends PlatformResource
             ->map(fn (string $name): string => __(User::PLATFORM_ROLES[$name] ?? $name))->all();
     }
 
+    /** Why Deactivate/Remove is unavailable for this person (the server guard in AccessManager still applies). */
+    public static function protectedReason(User $u): ?string
+    {
+        return match (true) {
+            $u->isSuperAdmin() && $u->deactivated_at === null && app(AccessManager::class)->activeSuperAdmins() <= 1 => __('Last super admin'),
+            $u->id === auth()->id() => __('This is your own account'),
+            default => null,
+        };
+    }
+
     public static function status(User $u): string
     {
         return match (true) {
@@ -216,6 +226,7 @@ class UserResource extends PlatformResource
                 EditAction::make(),
                 Action::make('deactivate')->label(__('Deactivate'))->icon('lucide-user-x')->color('danger')
                     ->authorize(fn (): bool => self::allowed('users.manage'))->visible(fn (User $record): bool => $record->deactivated_at === null)
+                    ->disabled(fn (User $record): bool => self::protectedReason($record) !== null)->tooltip(fn (User $record): ?string => self::protectedReason($record))
                     ->requiresConfirmation()->modalDescription(__('They are signed out everywhere at once.'))
                     ->action(fn (User $record) => $guard(fn () => $manager()->deactivate($record, auth()->user()))),
                 Action::make('reactivate')->label(__('Reactivate'))->icon('lucide-user-check')
@@ -228,6 +239,7 @@ class UserResource extends PlatformResource
                     ->action(fn (User $record) => redirect(URL::temporarySignedRoute('platform.impersonate', now()->addMinute(), ['user' => $record->ulid]))),
                 Action::make('remove')->label(__('Remove'))->icon('lucide-trash-2')->color('danger')
                     ->authorize(fn (): bool => self::allowed('users.manage'))
+                    ->disabled(fn (User $record): bool => self::protectedReason($record) !== null)->tooltip(fn (User $record): ?string => self::protectedReason($record))
                     ->schema(fn (User $record): array => [TextInput::make('confirm')->label(__('Type :email to confirm', ['email' => $record->email]))->required()->in([$record->email])])
                     ->modalDescription(__('Removes every platform role and permission and deactivates the account. The audit trail stays.'))
                     ->action(fn (User $record) => $guard(fn () => $manager()->remove($record, auth()->user()))),

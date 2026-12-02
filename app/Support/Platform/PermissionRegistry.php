@@ -52,8 +52,81 @@ final class PermissionRegistry
         'users.manage', 'users.reset_2fa', 'users.impersonate', 'roles.manage', 'webhooks.reprocess',
     ];
 
+    /** Actions whose list page lives in another module. */
+    public const array IMPLIES_EXTRA = [
+        'invoices.resend' => ['payments.view_any'], 'webhooks.reprocess' => ['webhooks.view_any'],
+        'gateways.view_keys' => ['gateways.access'], 'gateways.update' => ['gateways.access'], 'gateways.test' => ['gateways.access'],
+        'settings.update' => ['settings.access'], 'legal_pages.publish' => ['pages.view_any'], 'announcements.send' => ['announcements.view_any'],
+        'reports.export' => ['reports.view'], 'coupons.manage' => ['coupons.view_any'], 'plans.sync_gateways' => ['plans.view_any'],
+        'emails.send_test' => ['email_templates.view_any'],
+    ];
+
     /** @var array<string, array{key: string, module: string, ability: string, group: string, label: string, module_label: string, description: string|null, sensitive: bool, crud: bool}>|null */
     private ?array $all = null;
+
+    /**
+     * What a permission needs to be usable: every action on a record implies seeing the list and the record
+     * (module.view_any + module.view, or module.access for pages), plus the extras above. Recursive.
+     *
+     * @return list<string>
+     */
+    public function implied(string $key): array
+    {
+        $all = $this->all();
+        $out = [];
+        $queue = [$key];
+        while ($queue !== []) {
+            $k = array_shift($queue);
+            [$module, $ability] = explode('.', $k, 2) + [1 => ''];
+            $needs = self::IMPLIES_EXTRA[$k] ?? [];
+            if ($ability === 'view_any') {
+                $needs[] = "{$module}.view"; // whoever can list a module can open its records
+            }
+            if (! in_array($ability, ['view_any', 'access'], true)) {
+                foreach (["{$module}.view_any", "{$module}.access"] as $n) {
+                    $needs[] = $n;
+                }
+                if ($ability !== 'view') {
+                    $needs[] = "{$module}.view";
+                }
+            }
+            foreach ($needs as $n) {
+                if ($n !== $key && isset($all[$n]) && ! in_array($n, $out, true)) {
+                    $out[] = $n;
+                    $queue[] = $n;
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param  list<string>  $keys
+     * @return list<string> The keys plus everything they imply.
+     */
+    public function withImplied(array $keys): array
+    {
+        $out = $keys;
+        foreach ($keys as $k) {
+            array_push($out, ...$this->implied($k));
+        }
+
+        return array_values(array_unique($out));
+    }
+
+    /** @return array<string, list<string>> key => implied keys, for the matrix UI. */
+    public function impliesMap(): array
+    {
+        $map = [];
+        foreach ($this->keys() as $k) {
+            if (($i = $this->implied($k)) !== []) {
+                $map[$k] = $i;
+            }
+        }
+
+        return $map;
+    }
 
     /** @return array<string, array{key: string, module: string, ability: string, group: string, label: string, module_label: string, description: string|null, sensitive: bool, crud: bool}> */
     public function all(): array

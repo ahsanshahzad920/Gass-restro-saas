@@ -66,7 +66,7 @@ class User extends Authenticatable implements FilamentUser, HasTenants, MustVeri
         'locale' => 'en', 'timezone' => 'UTC', 'email_verified_at' => null, 'deactivated_at' => null,
         'two_factor_secret' => null, 'two_factor_recovery_codes' => null, 'two_factor_confirmed_at' => null,
         'must_enrol_two_factor' => false, 'session_version' => 1,
-        'invite_token' => null, 'invited_at' => null, 'invite_accepted_at' => null, 'locked_until' => null, 'must_change_password' => false,
+        'invite_token' => null, 'invited_at' => null, 'invite_accepted_at' => null, 'locked_until' => null, 'must_change_password' => false, 'is_test' => false,
     ];
 
     /** @return array<string, string> */
@@ -245,6 +245,10 @@ class User extends Authenticatable implements FilamentUser, HasTenants, MustVeri
 
     public function requiresTwoFactor(): bool
     {
+        if (config('dinein.two_factor_disabled') === true && ! app()->isProduction()) {
+            return false;
+        }
+
         return $this->must_enrol_two_factor
             || ($this->platformRole() !== null && ($this->isSuperAdmin() || app(PlatformSettings::class)->get('security.require_2fa', '1') !== '0'))
             || $this->ownedTenants()->exists()

@@ -252,3 +252,15 @@ Small choices made while building, so nobody has to guess later. Newest last.
 - Every Platform table has an empty-state line; deletes and bulk deletes say they cannot be undone; every other destructive action says what happens and whether it can be undone. Translatable fields are filled into edit forms as the current-language text (fixes the Pages/Email templates edit errors).
 - Tables were tightened to fit at 1366 px (dashboard in two columns; secondary columns toggleable).
 - tools/platform-actions-check.mjs visits every Platform page at 1366 px as Super admin, checks server/JS errors and sideways scrolling, and opens every header and first-row action modal (closing it again). Last run: 31/31 pages OK.
+
+## Platform panel fixes (Dec 2026)
+- Permission matrix: the dirty check normalises the state first ([] from PHP = nothing), then compares a canonical, key-sorted JSON form; hydration never marks the form dirty, so no false "Leave site?" dialog. tools/unsaved-dialog-check.mjs opens every edit page, switches every tab and navigates away.
+- Implication rule (PermissionRegistry::implied): any action implies its module's list + view (view_any/access + view), list implies view, plus a few cross-module needs (IMPLIES_EXTRA). Enforced on save (AccessManager::syncRolePermissions) and in the matrix UI (auto-switch with a note; switching a view off switches its dependents off).
+- Seeded defaults: Finance + webhooks.view_any; Support + tenants.view, contact_requests.view_any/update, sent_emails.view_any; Content editor unchanged; Auditor = every view_any/view/access. PlatformRolesSeeder::apply(true) re-applies them to the system roles (normal seeding never overwrites edited roles).
+- Matrix layout: full-width Name/Description row, full-width matrix, switch rows, red SENSITIVE pill, coloured source pills, modules collapsed except those with permissions/overrides, Expand/Collapse all.
+- Users list: Deactivate/Remove are disabled with a tooltip for the last active Super admin and for yourself; the server guard stays.
+- Automated checks create fixtures with is_test = true (users.is_test, roles.is_test) via `php artisan platform:test-fixtures create|delete` and always delete them. The old no-access demo role/user were removed.
+- Dashboard: Period/Currency selects min 140 px; "Include demo data" off by default and remembered in users.preferences.dashboard_demo; ops banner has "Dismiss for 24h (local only)" when APP_ENV=local (per-user cache key).
+- Demo seeding charges every active subscription's renewals up to today (SaasDemo::renew / topUpRenewals) so revenue charts reach the current month.
+- Restaurants without a live subscription show a red "No subscription" badge, a dashboard card links to the filtered list, and "Give plan / start trial" starts a trial or a complimentary plan. Existing data is not changed.
+- Local only: DINEIN_DISABLE_2FA=true turns two-factor enforcement off (ignored in production). Last sign-in is stamped only after two-factor (Fortify fires Login after the challenge) or when 2FA is not required.

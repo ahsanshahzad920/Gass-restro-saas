@@ -6,6 +6,7 @@ namespace App\Filament\Platform\Widgets;
 
 use App\Filament\Platform\Concerns\HasPlatformPermission;
 use App\Filament\Platform\Pages\Dashboard;
+use App\Models\Tenant;
 use App\Support\Money\Money;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\StatsOverviewWidget;
@@ -43,6 +44,8 @@ class PlatformStats extends StatsOverviewWidget
             $finance ? Stat::make(__('Revenue this month'), $money(array_sum($byGateway)))->description($gatewayText) : null,
             $finance ? Stat::make(__('Open failed payments'), (string) $failed['count'])->description($failed['amount'] === [] ? __('None') : implode(' · ', array_map(fn (string $c, int $v): string => (new Money($v, $c))->format(), array_keys($failed['amount']), $failed['amount'])))
                 ->color($failed['count'] > 0 ? 'danger' : null)->url(url('admin/subscriptions').'?'.http_build_query(['tableFilters' => ['status' => ['values' => ['past_due']]]])) : null,
+            Stat::make(__('Restaurants without a plan'), (string) ($noPlan = Tenant::query()->whereDoesntHave('liveSubscription')->count()))->color($noPlan > 0 ? 'danger' : null)
+                ->description(__('No trial and no subscription'))->url(url('admin/tenants').'?'.http_build_query(['tableFilters' => ['billing' => ['value' => 'none']]])),
             Stat::make(__('Trials ending in 7 days'), (string) $m->trialsEnding())->url($trialsUrl),
             Stat::make(__('Paying restaurants'), (string) $counts['active']),
             Stat::make(__('On trial'), (string) $counts['trialing']),
