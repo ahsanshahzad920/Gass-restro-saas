@@ -18,8 +18,14 @@ class BillingNotice extends Notification implements ShouldQueue
 {
     use Queueable;
 
+    /** Skip quietly when the restaurant was deleted before the email went out. */
+    public bool $deleteWhenMissingModels = true;
+
     /** @param array<string, string|int|null> $data */
-    public function __construct(public readonly string $event, public readonly ?Tenant $tenant, public readonly array $data = []) {}
+    public function __construct(public readonly string $event, public readonly ?Tenant $tenant, public readonly array $data = [])
+    {
+        $this->onQueue('billing');
+    }
 
     /** @return list<string> */
     public function via(object $notifiable): array

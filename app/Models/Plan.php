@@ -16,6 +16,7 @@ use Spatie\Translatable\HasTranslations;
 /**
  * @property int $id
  * @property string $key
+ * @property string $type standard, complimentary or demo
  * @property string $name
  * @property string|null $tagline
  * @property string|null $description
@@ -40,6 +41,7 @@ class Plan extends Model
 
     protected $fillable = [
         'key',
+        'type',
         'name',
         'tagline',
         'description',

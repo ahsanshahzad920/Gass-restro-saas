@@ -129,7 +129,7 @@ class DemoSeeder extends Seeder
             }
         }
 
-        $plan = Plan::query()->updateOrCreate(['key' => 'demo-all'], ['name' => ['en' => 'Demo (all modules)'], 'limits' => [], 'features' => $features, 'is_active' => false]);
+        $plan = Plan::query()->updateOrCreate(['key' => 'demo-all'], ['type' => 'complimentary', 'name' => ['en' => 'Complimentary / Partner (all modules)'], 'limits' => [], 'features' => $features, 'is_active' => false]);
         $price = PlanPrice::query()->firstOrCreate(['plan_id' => $plan->id, 'interval' => 'monthly', 'currency_code' => 'AUD'], ['amount_minor' => 0, 'is_active' => true]);
 
         $tenant->run(fn () => Subscription::query()->where('status', 'active')->exists() || (new Subscription)->forceFill([
@@ -150,7 +150,8 @@ class DemoSeeder extends Seeder
         $tenant = Tenant::query()->where('slug', $slug)->first()
             ?? app(CreateTenant::class)->handle($this->user($email, $owner), $name, $slug);
 
-        $tenant->forceFill(['is_demo' => true, 'status' => TenantStatus::Active, 'currency_code' => $currency, 'timezone' => $timezone, 'country_code' => $country])->save();
+        // Baobab Table is a real client restaurant: never flagged as demo.
+        $tenant->forceFill(['is_demo' => $slug !== 'baobab-table', 'status' => TenantStatus::Active, 'currency_code' => $currency, 'timezone' => $timezone, 'country_code' => $country])->save();
 
         return $tenant;
     }

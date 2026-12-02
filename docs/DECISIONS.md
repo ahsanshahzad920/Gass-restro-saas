@@ -193,3 +193,9 @@ Small choices made while building, so nobody has to guess later. Newest last.
 - Country of last sign-in is not shown (no GeoIP database); IP and device are.
 - My account notification preferences are stored (users.preferences.platform_notifications); wiring each email to them follows with the notification work.
 - tools/permission-check.mjs prints the role × URL matrix (no-access user: 403 everywhere except My account).
+
+## A. Operations (2026-12-02)
+- Queues: webhooks > billing > default. ProcessBillingWebhook runs on `webhooks`, BillingNotice on `billing`. Supervisor and cron are in docs/DEPLOY.md. The local backlog (3,065 jobs) was processed once with MAIL_MAILER=log, so nothing reached real inboxes; 5 notifications for deleted test restaurants failed and were flushed, and notifications now skip deleted models.
+- The dashboard OpsBanner turns red when the oldest job is older than 10 minutes or the scheduler heartbeat (written every minute) is older than 5 minutes.
+- Plans have a `type` (standard / complimentary / demo). The old "Demo (all modules)" plan is now "Complimentary / Partner (all modules)" with type complimentary, so restaurants on it show a "Comp" badge. Baobab Table stays on it, unchanged, with is_demo = false; its real plan is the owner's decision.
+- Restaurants have `is_test`. `tenants:purge --test [slug…]` hard-deletes test restaurants with every row that has their tenant_id (found from the schema), their media folder, and accounts that belong to nothing else. tools/landing-check.mjs deletes the restaurant it signs up. The six "Check Bistro" restaurants were deleted.

@@ -2,6 +2,7 @@
 // present, JSON-LD parses), toggles pricing, then signs up a throwaway restaurant on the free trial and
 // opens its Getting started page. Usage: node tools/landing-check.mjs [port]
 import puppeteer from 'puppeteer-core';
+import { execSync } from 'node:child_process';
 
 const port = process.argv[2] || '8000';
 const base = `http://dinein.localhost:${port}`;
@@ -68,6 +69,10 @@ for (const [w, h, mobile] of [[1440, 900, false], [390, 844, true]]) {
     await Promise.all([p.waitForNavigation({ waitUntil: 'networkidle0', timeout: 60000 }).catch(() => null), p.click('form button[type=submit]')]);
     await wait(1000);
     console.log(JSON.stringify({ signup: { slugState, step3, landedOn: p.url().replace(base, ''), jsErrors: errors } }));
+    // Test restaurants never stay: flag it is_test and delete it with its owner.
+    const slug = slugState.match(/([a-z0-9-]+)\.dinein/)?.[1];
+    if (slug) console.log(execSync(`bash -c ". .local/env.sh && php artisan tenants:purge --test ${slug}"`).toString().trim().split('
+').pop());
     await ctx.close();
 }
 await b.close();

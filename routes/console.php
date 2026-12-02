@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schedule;
 
 Schedule::command('domains:recheck')->everyTenMinutes()->withoutOverlapping()->onOneServer();
@@ -19,3 +20,7 @@ Schedule::command('billing:lifecycle')->hourly()->withoutOverlapping()->onOneSer
 
 // Temporary per-user platform permissions.
 Schedule::command('permissions:expire-overrides')->everyFifteenMinutes()->onOneServer();
+
+// Heartbeat for Platform › System health and the dashboard banner (scheduler must run every minute).
+Schedule::call(fn () => Cache::put('scheduler:heartbeat', now()->toIso8601String(), now()->addDay()))->everyMinute()->name('scheduler-heartbeat');
+Schedule::command('tenants:purge --deleted')->dailyAt('02:30')->onOneServer();

@@ -21,7 +21,10 @@ final class ProcessBillingWebhook implements ShouldQueue
     /** @var list<int> */
     public array $backoff = [10, 60, 300, 900];
 
-    public function __construct(public readonly int $eventId) {}
+    public function __construct(public readonly int $eventId)
+    {
+        $this->onQueue('webhooks');
+    }
 
     public function handle(Gateways $gateways): void
     {

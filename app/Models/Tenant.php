@@ -33,6 +33,7 @@ use Stancl\Tenancy\Database\Models\Tenant as BaseTenant;
  * @property string $timezone
  * @property bool $show_on_landing
  * @property bool $is_demo
+ * @property bool $is_test
  * @property bool $require_staff_two_factor
  * @property string|null $rejection_reason
  * @property string|null $suspension_reason
@@ -54,7 +55,7 @@ class Tenant extends BaseTenant
     {
         return [
             'id', 'ulid', 'name', 'slug', 'owner_id', 'template_id', 'status', 'currency_code', 'locale', 'timezone',
-            'country_code', 'cuisine', 'is_demo', 'show_on_landing', 'featured_sort', 'onboarding_step', 'require_staff_two_factor', 'onboarded_at',
+            'country_code', 'cuisine', 'is_demo', 'is_test', 'show_on_landing', 'featured_sort', 'onboarding_step', 'require_staff_two_factor', 'onboarded_at',
             'went_live_at', 'submitted_at', 'approved_at', 'rejected_at', 'rejection_reason', 'suspended_at', 'suspension_reason',
             'created_at', 'updated_at', 'deleted_at',
         ];
@@ -72,6 +73,7 @@ class Tenant extends BaseTenant
             'status' => TenantStatus::class,
             'show_on_landing' => 'boolean',
             'is_demo' => 'boolean',
+            'is_test' => 'boolean',
             'require_staff_two_factor' => 'boolean',
             'onboarded_at' => 'datetime',
             'went_live_at' => 'datetime',
