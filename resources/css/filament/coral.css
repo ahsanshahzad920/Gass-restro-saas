@@ -881,3 +881,29 @@ body.coral-page .panel {
     .fi-body .fi-main-sidebar:not(.fi-sidebar-open) .c-sidebar-search { justify-content: center; padding-inline: 0; }
     .fi-body .fi-main-sidebar:not(.fi-sidebar-open) .c-sidebar-search-label { display: none; }
 }
+
+/* ---------- Tables round 2 ---------- */
+@layer components {
+    /* Toolbar: search on the left (320px), Filter right after it, column manager / export pushed right. */
+    .fi-body .fi-ta-header-toolbar { justify-content: flex-start; gap: 0.75rem; }
+    .fi-body .fi-ta-header-toolbar > :last-child { flex: 1 1 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 0.5rem; }
+    .fi-body .fi-ta-header-toolbar .fi-ta-search-field { order: -2; width: min(320px, 100%); }
+    .fi-body .fi-ta-header-toolbar .fi-ta-filters-dropdown,
+    .fi-body .fi-ta-header-toolbar .fi-ta-filters-trigger-action-ctn { order: -1; }
+    .fi-body .fi-ta-header-toolbar .fi-ta-col-manager-dropdown { margin-inline-start: auto; }
+
+    /* Row icon actions appear on hover/focus (the ⋯ menu stays visible). */
+    @media (hover: hover) {
+        .fi-body .fi-ta-row .fi-ta-actions > .fi-icon-btn:not(.fi-dropdown-trigger .fi-icon-btn) { opacity: 0; transition: opacity 0.15s ease; }
+        .fi-body .fi-ta-row:hover .fi-ta-actions > .fi-icon-btn,
+        .fi-body .fi-ta-row:focus-within .fi-ta-actions > .fi-icon-btn { opacity: 1; }
+    }
+
+    /* Index pages: no "Resource › List" breadcrumb (detail and edit pages keep theirs). */
+    .fi-body .fi-resource-list-records-page .fi-breadcrumbs { display: none; }
+
+    .fi-body .fi-ta-text.fi-align-end,
+    .fi-body .fi-ta-cell .fi-align-end { font-variant-numeric: tabular-nums; }
+
+    [data-zero-badge] { display: none !important; }
+}

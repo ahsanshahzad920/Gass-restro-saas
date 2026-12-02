@@ -10,7 +10,9 @@ use App\Filament\Platform\PlatformResource;
 use App\Filament\Platform\Resources\TenantResource\TenantActions;
 use App\Models\Plan;
 use App\Models\Tenant;
+use App\Support\Dashboard\PlatformOverview;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
@@ -98,10 +100,6 @@ class TenantResource extends PlatformResource
 
     public static function table(Table $table): Table
     {
-        $statusColor = fn (?SubscriptionStatus $s): string => match ($s) {
-            SubscriptionStatus::Active => 'success', SubscriptionStatus::Trialing => 'info', SubscriptionStatus::PastDue => 'danger', default => 'gray',
-        };
-
         return $table
             ->defaultSort('created_at', 'desc')
             ->recordUrl(fn (Tenant $record): ?string => static::can('view', $record) ? static::getUrl('view', ['record' => $record]) : null)
@@ -109,16 +107,21 @@ class TenantResource extends PlatformResource
                 TextColumn::make('name')->label(__('Restaurant'))->searchable(['name', 'slug'])->sortable()->wrap()
                     ->formatStateUsing(fn (Tenant $record): HtmlString => new HtmlString(
                         '<span class="font-semibold">'.e($record->name).'</span>'
-                        .($record->is_demo ? ' <span class="rounded bg-gray-200 px-1.5 text-[10px] font-bold uppercase text-gray-700">'.e(__('Demo')).'</span>' : '')
-                        .($record->is_test ? ' <span class="rounded bg-warning-200 px-1.5 text-[10px] font-bold uppercase text-warning-800">'.e(__('Test')).'</span>' : '')
-                        .($record->trashed() ? ' <span class="rounded bg-danger-100 px-1.5 text-[10px] font-bold uppercase text-danger-700">'.e(__('Deleted')).'</span>' : '')
+                        .($record->is_demo ? '<span class="c-chip c-chip-neutral c-chip-square ms-1.5 !px-1.5 !py-0 text-[10px] uppercase">'.e(__('Demo')).'</span>' : '')
+                        .($record->is_test ? '<span class="c-chip c-chip-active c-chip-square ms-1.5 !px-1.5 !py-0 text-[10px] uppercase">'.e(__('Test')).'</span>' : '')
+                        .($record->trashed() ? '<span class="c-chip c-chip-neg c-chip-square ms-1.5 !px-1.5 !py-0 text-[10px] uppercase">'.e(__('Deleted')).'</span>' : '')
                         .'<br><span class="text-xs text-gray-500">'.e($record->slug.'.'.config('dinein.central_domain')).' · '.e((string) $record->owner?->email).'</span>')),
                 TextColumn::make('owner.email')->label(__('Owner'))->searchable()->hidden(),
                 TextColumn::make('owner.phone')->searchable()->hidden(),
                 TextColumn::make('plan')->label(__('Plan'))
-                    ->state(fn (Tenant $record): HtmlString => new HtmlString(
-                        ($record->liveSubscription === null ? '<span class="inline-block rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">'.e(__('No subscription')).'</span>' : e(TenantActions::planLabel($record)))
-                        .($record->liveSubscription ? '<br><span class="text-xs font-semibold text-'.$statusColor($record->liveSubscription->status).'-600">'.e(__(str_replace('_', ' ', ucfirst($record->liveSubscription->status->value)))).($record->liveSubscription->status === SubscriptionStatus::Trialing && $record->liveSubscription->trial_ends_at ? ' · '.e(__('ends :d', ['d' => $record->liveSubscription->trial_ends_at->toFormattedDateString()])) : '').'</span>' : ''))),
+                    ->tooltip(fn (Tenant $record): ?string => $record->liveSubscription ? TenantActions::planLabel($record) : null)
+                    ->state(fn (Tenant $record): HtmlString => new HtmlString($record->liveSubscription === null
+                        ? '<span class="c-chip c-chip-neg c-chip-square">'.e(__('No subscription')).'</span>'
+                        : '<span class="font-medium">'.e(PlatformOverview::shortPlan((string) $record->liveSubscription->plan?->name)).'</span>'
+                            .' <span class="c-chip c-chip-square ms-1 '.match ($record->liveSubscription->status) {
+                                SubscriptionStatus::Active => 'c-chip-pos', SubscriptionStatus::Trialing => 'c-chip-info', SubscriptionStatus::PastDue => 'c-chip-neg', default => 'c-chip-neutral',
+                            }.'">'.e(__(str_replace('_', ' ', ucfirst($record->liveSubscription->status->value)))).'</span>'
+                            .($record->liveSubscription->status === SubscriptionStatus::Trialing && $record->liveSubscription->trial_ends_at ? '<br><span class="text-xs text-[var(--text-muted)]">'.e(__('ends :d', ['d' => $record->liveSubscription->trial_ends_at->toFormattedDateString()])).'</span>' : ''))),
                 TextColumn::make('status')->label(__('Status'))->badge()
                     ->formatStateUsing(fn (Tenant $record): string => $record->status->label())
                     ->color(fn (Tenant $record): string => match ($record->status) {
@@ -154,6 +157,11 @@ class TenantResource extends PlatformResource
                 TrashedFilter::make(),
             ])
             ->recordActions([
+                // The two most used actions as icon buttons (shown on row hover), everything else in the ⋯ menu.
+                Action::make('open')->label(__('Open'))->tooltip(__('Open'))->iconButton()->icon('lucide-eye')->color('gray')
+                    ->url(fn (Tenant $record): string => static::getUrl('view', ['record' => $record]))->visible(fn (Tenant $record): bool => static::can('view', $record)),
+                Action::make('visitQuick')->label(__('Visit website'))->tooltip(__('Visit website'))->iconButton()->icon('lucide-external-link')->color('gray')
+                    ->url(fn (Tenant $record): string => $record->url(), shouldOpenInNewTab: true),
                 ActionGroup::make([EditAction::make(), ...TenantActions::all()]),
             ])
             ->emptyStateHeading(__('No restaurants match'))

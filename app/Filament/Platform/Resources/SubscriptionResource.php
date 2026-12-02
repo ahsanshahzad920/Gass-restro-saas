@@ -130,7 +130,7 @@ class SubscriptionResource extends PlatformResource
                 TextColumn::make('tenant.name')->label(__('Restaurant'))->searchable()->description(fn (Subscription $record): ?string => $record->tenant?->slug),
                 TextColumn::make('plan.name')->label(__('Plan'))->wrap()
                     ->description(fn (Subscription $record): ?string => $record->pendingPrice ? __('→ :plan at renewal', ['plan' => $record->pendingPrice->plan->name]) : null),
-                TextColumn::make('amount_minor')->label(__('Price'))->toggleable(isToggledHiddenByDefault: true)
+                TextColumn::make('amount_minor')->label(__('Price'))->alignEnd()->toggleable(isToggledHiddenByDefault: true)
                     ->formatStateUsing(fn (Subscription $record): string => (new Money($record->amount_minor, $record->currency_code))->format().' / '.$record->interval->value),
                 TextColumn::make('status')->label(__('Status'))->badge()
                     ->formatStateUsing(fn (Subscription $record): string => __(str_replace('_', ' ', ucfirst($record->status->value))).($record->cancel_at_period_end ? ' · '.__('ends') : ''))
