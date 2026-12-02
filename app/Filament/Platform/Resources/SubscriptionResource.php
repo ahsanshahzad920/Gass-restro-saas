@@ -9,8 +9,11 @@ use App\Billing\SubscriptionService;
 use App\Enums\PaymentGateway as GatewayKey;
 use App\Enums\SubscriptionStatus;
 use App\Filament\Platform\PlatformResource;
+use App\Models\Activity;
 use App\Models\PlanPrice;
+use App\Models\PlatformGateway;
 use App\Models\Subscription;
+use App\Models\SubscriptionPayment;
 use App\Support\Money\Money;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -23,6 +26,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\HtmlString;
 use UnitEnum;
 
 /** Every restaurant subscription, with cancel, resume, change plan, extend trial and offline renewal. */
@@ -101,9 +105,20 @@ class SubscriptionResource extends PlatformResource
                     ->default(['trialing', 'active', 'past_due']),
                 SelectFilter::make('gateway')->label(__('Gateway'))->options(['stripe' => 'Stripe', 'paypal' => 'PayPal', 'offline' => __('Offline / trial')]),
                 SelectFilter::make('plan_id')->label(__('Plan'))->relationship('plan', 'name'),
+                SelectFilter::make('currency_code')->label(__('Currency'))->options(['USD' => 'USD', 'AUD' => 'AUD']),
             ])
             ->recordActions([
                 ActionGroup::make([
+                    Action::make('timeline')->label(__('Timeline'))->icon('lucide-history')->slideOver()
+                        ->modalSubmitAction(false)->modalCancelActionLabel(__('Close'))
+                        ->modalContent(fn (Subscription $record): HtmlString => self::timeline($record)),
+                    Action::make('sync')->label(__('Sync from gateway'))->icon('lucide-refresh-cw')
+                        ->authorize(fn (): bool => self::allowed('subscriptions.sync'))
+                        ->visible(fn (Subscription $record): bool => $record->gateway_subscription_id !== null && ! str_starts_with((string) $record->gateway_subscription_id, 'demo_'))
+                        ->action(fn (Subscription $record) => self::run(fn (SubscriptionService $s) => $s->refreshFromGateway($record, auth()->user()), __('Synced from the gateway.'))),
+                    Action::make('openGateway')->label(fn (Subscription $record): string => __('Open in :g', ['g' => $record->gateway->name]))->icon('lucide-external-link')
+                        ->visible(fn (Subscription $record): bool => $record->gateway_subscription_id !== null && in_array($record->gateway, [GatewayKey::Stripe, GatewayKey::PayPal], true) && ! str_starts_with((string) $record->gateway_subscription_id, 'demo_'))
+                        ->url(fn (Subscription $record): string => self::gatewayUrl($record), shouldOpenInNewTab: true),
                     Action::make('cancel')->label(__('Cancel'))->icon('lucide-x')->color('danger')
                         ->authorize(fn (): bool => self::allowed('subscriptions.cancel'))->visible(fn (Subscription $record): bool => $record->isLive() && ! $record->cancel_at_period_end)
                         ->schema([
@@ -140,6 +155,41 @@ class SubscriptionResource extends PlatformResource
                         ->action(fn (Subscription $record, array $data) => self::run(fn (SubscriptionService $s) => $s->markPaidOffline($record, $data['reference'], auth()->user()), __('Payment recorded and invoice issued.'))),
                 ]),
             ]);
+    }
+
+    /** Stripe/PayPal dashboard page of the subscription (test or live mode from the gateway settings). */
+    public static function gatewayUrl(Subscription $s): string
+    {
+        $test = (bool) PlatformGateway::query()->where('gateway', $s->gateway)->value('is_test_mode');
+
+        return $s->gateway === GatewayKey::Stripe
+            ? 'https://dashboard.stripe.com/'.($test ? 'test/' : '').'subscriptions/'.$s->gateway_subscription_id
+            : 'https://www.'.($test ? 'sandbox.' : '').'paypal.com/billing/subscriptions/'.$s->gateway_subscription_id;
+    }
+
+    /** Status changes and payments of one subscription, newest first. */
+    private static function timeline(Subscription $s): HtmlString
+    {
+        /** @var \Illuminate\Support\Collection<int, array{at: \Carbon\CarbonInterface|null, text: string}> $events */
+        $events = collect([['at' => $s->created_at, 'text' => (string) __('Created · :plan · :status', ['plan' => $s->plan?->name, 'status' => $s->status->value])]]);
+        foreach (Activity::query()->with('causer')->where('subject_type', $s->getMorphClass())->where('subject_id', $s->id)->get() as $a) {
+            $who = $a->causer instanceof \App\Models\User ? ' · '.$a->causer->name : '';
+            $events->push(['at' => $a->created_at, 'text' => (string) $a->description.$who]);
+        }
+        foreach (SubscriptionPayment::withoutTenancy()->where('subscription_id', $s->id)->get() as $p) {
+            $events->push(['at' => $p->paid_at ?? $p->created_at, 'text' => __('Payment :status · :amount', ['status' => $p->status->value, 'amount' => (new Money($p->amount_minor, $p->currency_code))->format()])]);
+        }
+        foreach (['trial_ends_at' => __('Trial ends'), 'canceled_at' => __('Cancelled'), 'ended_at' => __('Ended')] as $field => $label) {
+            if ($s->{$field} !== null) {
+                $events->push(['at' => $s->{$field}, 'text' => $label]);
+            }
+        }
+        $html = '<ol class="relative ms-3 border-s ps-6 text-sm">';
+        foreach ($events->sortByDesc('at') as $e) {
+            $html .= '<li class="mb-4"><span class="absolute -start-1.5 mt-1.5 size-3 rounded-full bg-primary-500"></span><p class="text-gray-500">'.e((string) $e['at']?->toDayDateTimeString()).'</p><p class="font-medium">'.e((string) $e['text']).'</p></li>';
+        }
+
+        return new HtmlString($html.'</ol>');
     }
 
     public static function getPages(): array

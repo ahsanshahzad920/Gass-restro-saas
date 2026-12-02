@@ -128,6 +128,14 @@ final readonly class StripeGateway implements PaymentGateway
         $this->call('post', "subscriptions/{$subscription->gateway_subscription_id}", ['cancel_at_period_end' => 'false']);
     }
 
+    /** Asks Stripe to charge the open invoice of a past-due subscription again. */
+    public function retryLatestInvoice(Subscription $subscription): void
+    {
+        $remote = $this->call('get', 'subscriptions/'.$subscription->gateway_subscription_id);
+        $invoice = is_string($remote['latest_invoice'] ?? null) ? $remote['latest_invoice'] : throw new BillingException(__('Stripe has no open invoice for this subscription.'));
+        $this->call('post', "invoices/{$invoice}/pay");
+    }
+
     public function refresh(Subscription $subscription): void
     {
         $this->apply($subscription, $this->call('get', 'subscriptions/'.$subscription->gateway_subscription_id));

@@ -210,3 +210,8 @@ Small choices made while building, so nobody has to guess later. Newest last.
 - One filter bar on the Platform dashboard (period 30d / 90d / 12m / custom, currency AUD/USD, "Include demo data") drives every widget through Dashboard::resolve(). Metrics leaves demo and test restaurants out by default.
 - Cards: MRR, ARR (MRR × 12), ARPA (MRR ÷ paying accounts), revenue this month by gateway, open failed payments (failed payments of still-past-due subscriptions, count + amount), trials ending in 7 days, plus the existing counts. Money cards need payments.view_any.
 - Tables (10 rows, "View all" opens the filtered list): latest sign-ups, trials ending in 7 days, past due, latest payments, recent failed webhooks. Each needs the permission of the list it links to.
+
+## D. Subscriptions & payments (2026-12-02)
+- Subscriptions: timeline (activity, payments, trial/cancel/end dates), "Sync from gateway" (Stripe/PayPal refresh() pulls the remote state), "Open in Stripe/PayPal" (test or live dashboard from the gateway settings), currency filter. Resume was already there. Demo subscriptions (ids "demo_…") hide sync and gateway links.
+- Payments: invoice preview (signed inline PDF in a modal), download, resend invoice email, details drawer (gateway ids, failure reason, bank reference, link to the matching raw webhook), Stripe retry (charges the subscription's latest open invoice), date/status/gateway/currency filters, CSV export of the current filters (reports.export) and bulk ZIP of up to 200 PDFs. Card brand/last 4 and gateway fees are not stored by us; the drawer says so and links to the gateway.
+- Refund is disabled with the tooltip "Demo payment — no gateway record" for demo payments, and refused on the server too.
