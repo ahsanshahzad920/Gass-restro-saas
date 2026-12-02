@@ -4,7 +4,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#0f3325">
+    <meta name="theme-color" content="{{ $coral ? '#fbede8' : '#0f3325' }}">
     <link rel="icon" href="{{ asset('brand/icon.svg') }}" type="image/svg+xml">
     <link rel="apple-touch-icon" href="{{ asset('brand/icon-180.png') }}">
     <title>{{ $title ? $title.' | '.$brand : $brand }}</title>

@@ -10,13 +10,14 @@
 @endphp
 <div {{ $attributes->class(['grid justify-items-center gap-4']) }}>
     <div class="relative size-44">
-        <svg viewBox="0 0 128 128" class="size-full -rotate-90" role="img" aria-label="{{ $caption }}: {{ $value }}">
+        <svg viewBox="0 0 128 128" class="c-ring size-full -rotate-90" role="img" aria-label="{{ $caption }}: {{ $value }}">
             <circle cx="64" cy="64" r="{{ $r }}" fill="none" stroke="var(--chart-track)" stroke-width="16" />
             @if ($total > 0)
-                @foreach (array_values($parts) as $i => $v)
+                @foreach ($parts as $segLabel => $v)
+                    @php($i = $loop->index)
                     @php($len = $v / $total * $c)
                     @if ($len > 0)
-                        <circle cx="64" cy="64" r="{{ $r }}" fill="none" stroke="{{ $colours[$i % count($colours)] }}" stroke-width="16" stroke-dasharray="{{ count($parts) > 1 ? max(0, $len - 2) : $len }} {{ $c }}" stroke-dashoffset="{{ -$offset }}" />
+                        <circle data-seg cx="64" cy="64" r="{{ $r }}" fill="none" stroke="{{ $colours[$i % count($colours)] }}" stroke-width="16" stroke-dasharray="{{ count($parts) > 1 ? max(0, $len - 2) : $len }} {{ $c }}" stroke-dashoffset="{{ -$offset }}"><title>{{ $segLabel }}: {{ $format($v) }} ({{ round($v / $total * 100) }}%)</title></circle>
                     @endif
                     @php($offset += $len)
                 @endforeach

@@ -9,6 +9,7 @@ use App\Support\Design\FilamentPalette;
 use Closure;
 use Filament\Contracts\Plugin;
 use Filament\Panel;
+use Filament\Support\Colors\Color;
 use Filament\Support\Facades\FilamentIcon;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Support\Facades\Blade;
@@ -36,6 +37,17 @@ final class DineInTheme implements Plugin
 
     /** @var Closure(): array<string, list<array{string, string, string, string}>> */
     private Closure $palette;
+
+    /**
+     * Warm neutral for Filament's gray (borders, hovers, toggles off, table heads). The old scale came from the green
+     * "Tomato & Ink" tokens, which tinted every neutral state grey-green.
+     *
+     * @var array<int, string>
+     */
+    public const array WARM_GRAY = [
+        50 => '#faf6f4', 100 => '#f4eeeb', 200 => '#eadbd4', 300 => '#d9c9c2', 400 => '#a89890', 500 => '#8a817c',
+        600 => '#746b66', 700 => '#4a4340', 800 => '#2e2420', 900 => '#241c19', 950 => '#1a1412',
+    ];
 
     public function __construct()
     {
@@ -74,7 +86,7 @@ final class DineInTheme implements Plugin
         $panel
             ->viteTheme('resources/css/filament/theme.css')
             ->font('Plus Jakarta Sans Variable', provider: BundledFont::class)
-            ->colors(['primary' => self::CORAL] + FilamentPalette::from(DesignTokens::load()))
+            ->colors(['primary' => self::CORAL, 'gray' => self::WARM_GRAY, 'success' => Color::Green, 'danger' => Color::Red, 'warning' => Color::Amber, 'info' => Color::Blue] + FilamentPalette::from(DesignTokens::load()))
             ->brandName((string) config('app.name'))
             ->brandLogo(fn (): HtmlString => new HtmlString(Blade::render('<x-brand />')))
             ->favicon(asset('brand/icon.svg'))

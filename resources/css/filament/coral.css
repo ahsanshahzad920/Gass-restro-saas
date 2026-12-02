@@ -748,3 +748,70 @@ body.coral-page .panel {
         border-color: var(--card-border);
     }
 }
+
+/* ---------- State matrix (default / hover / pressed / focus-visible / disabled / selected) ---------- */
+@layer components {
+    :is(.fi-body, .coral) :focus-visible {
+        outline: 3px solid rgb(232 96 60 / 0.45);
+        outline-offset: 2px;
+    }
+
+    /* Primary: darker on hover and press, muted when disabled. */
+    .fi-body .fi-btn.fi-color-primary:not(.fi-outlined):not(.fi-link):active,
+    .c-btn-primary:active { background-color: var(--coral-900); }
+    .c-btn-primary:hover { background-color: var(--coral-800); }
+    .fi-body .fi-btn.fi-color-primary:not(.fi-outlined):not(.fi-link):is([disabled], .fi-disabled),
+    .c-btn-primary:is([disabled], [aria-disabled='true']) {
+        background-color: var(--coral-200);
+        color: var(--coral-50);
+        cursor: not-allowed;
+    }
+
+    /* Secondary / outline / ghost / icon buttons: tint on hover, a step darker when pressed, round focus. */
+    .fi-body .fi-btn.fi-color-gray:hover,
+    .fi-body .fi-btn.fi-outlined:hover,
+    .fi-body .fi-icon-btn:hover,
+    .c-btn-secondary:hover,
+    .c-btn-outline:hover,
+    .c-icon-btn:hover { background-color: var(--card-tint); }
+    .fi-body .fi-btn.fi-color-gray:active,
+    .fi-body .fi-icon-btn:active,
+    .c-btn-secondary:active,
+    .c-icon-btn:active { background-color: #fae6de; }
+    .fi-body .fi-icon-btn:focus-visible,
+    .c-icon-btn:focus-visible { border-radius: 999px; }
+    .dark .fi-body :is(.fi-btn.fi-color-gray, .fi-icon-btn):active { background-color: #3a2b26; }
+
+    /* Sidebar: hover tint, active white pill (above). */
+    .fi-body .fi-sidebar-item-btn:active { background-color: #fae6de; }
+
+    /* Segmented: inactive hover = white 60% + strong text. */
+    .c-seg button:not([aria-pressed='true']):hover {
+        background: rgb(255 255 255 / 0.6);
+        color: var(--text-strong);
+    }
+
+    /* Toggle switch: warm off track, coral on. */
+    .fi-body .fi-toggle.fi-toggle-off { background-color: #e7ddd8; }
+    .fi-body .fi-toggle.fi-toggle-on { background-color: var(--coral-600); }
+    .dark .fi-body .fi-toggle.fi-toggle-off { background-color: #4a3a33; }
+
+    /* Clickable tiles get hover + pointer; plain tiles none. */
+    a.c-tile { cursor: pointer; transition: background-color 0.15s ease; }
+    a.c-tile:hover { background-color: #fbe6dd; }
+    .dark a.c-tile:hover { background-color: #3a2b26; }
+
+    /* Chart bars: hovered bar full coral with tooltip, the others dim to 60 %. */
+    .c-bars:hover .c-bar { opacity: 0.6; }
+    .c-bars .c-bar-wrap:hover .c-bar { opacity: 1; background-color: var(--chart-highlight); background-image: none; }
+    .c-bar-tip { display: none; }
+    .c-bars .c-bar-wrap:hover .c-bar-tip,
+    .c-bars .c-bar-wrap:focus-within .c-bar-tip { display: block; }
+    .c-ring circle[data-seg]:hover { stroke-width: 19; }
+
+    /* Table header cells: same warm head everywhere (the last cell used to keep the old tint). */
+    .fi-body .fi-ta-table > thead > tr > th,
+    .fi-body .fi-ta-header-cell,
+    .fi-body .fi-ta-actions-header-cell,
+    .fi-body .fi-ta-selection-cell { background-color: var(--table-head); }
+}
