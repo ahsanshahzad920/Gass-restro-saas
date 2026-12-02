@@ -4,14 +4,15 @@ declare(strict_types=1);
 
 namespace App\Filament\Platform\Widgets;
 
-use App\Billing\Metrics;
 use App\Filament\Platform\Concerns\HasPlatformPermission;
+use App\Filament\Platform\Pages\Dashboard;
 use Filament\Widgets\ChartWidget;
+use Filament\Widgets\Concerns\InteractsWithPageFilters;
 
 /** Live subscriptions (trial, paying, past due) per plan, as bars so plans compare by length. */
 class PlanMixChart extends ChartWidget
 {
-    use HasPlatformPermission;
+    use HasPlatformPermission, InteractsWithPageFilters;
 
     protected static ?string $permission = 'widgets.plan_mix_chart';
 
@@ -26,7 +27,7 @@ class PlanMixChart extends ChartWidget
 
     protected function getData(): array
     {
-        $rows = app(Metrics::class)->planMix();
+        $rows = Dashboard::resolve($this->pageFilters)['metrics']->planMix();
 
         return [
             'datasets' => [['label' => __('Restaurants'), 'data' => array_values($rows), 'borderRadius' => 4, 'maxBarThickness' => 28]],

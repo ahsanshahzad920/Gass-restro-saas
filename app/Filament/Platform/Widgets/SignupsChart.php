@@ -4,15 +4,16 @@ declare(strict_types=1);
 
 namespace App\Filament\Platform\Widgets;
 
-use App\Billing\Metrics;
 use App\Filament\Platform\Concerns\HasPlatformPermission;
+use App\Filament\Platform\Pages\Dashboard;
 use Carbon\CarbonImmutable;
 use Filament\Widgets\ChartWidget;
+use Filament\Widgets\Concerns\InteractsWithPageFilters;
 
 /** New restaurants per month. */
 class SignupsChart extends ChartWidget
 {
-    use HasPlatformPermission;
+    use HasPlatformPermission, InteractsWithPageFilters;
 
     protected static ?string $permission = 'widgets.signups_chart';
 
@@ -27,7 +28,8 @@ class SignupsChart extends ChartWidget
 
     protected function getData(): array
     {
-        $rows = app(Metrics::class)->signupsByMonth();
+        ['from' => $from, 'months' => $months, 'metrics' => $m] = Dashboard::resolve($this->pageFilters);
+        $rows = $m->signupsByMonth($months, $from);
 
         return [
             'datasets' => [['label' => __('New restaurants'), 'data' => array_values($rows), 'borderRadius' => 4, 'maxBarThickness' => 28]],
