@@ -7,6 +7,7 @@ namespace App\Filament\Restaurant\Pages;
 use App\Filament\Restaurant\Dashboard\DashboardPage;
 use App\Filament\Restaurant\RestaurantResource;
 use App\Support\Dashboard\HubWidgets;
+use App\Support\Dashboard\RestaurantOverview;
 use BackedEnum;
 use UnitEnum;
 
@@ -20,6 +21,20 @@ class Hub extends DashboardPage
     protected static ?int $navigationSort = 0;
 
     protected static ?string $slug = 'hub';
+
+    /** "Soft Coral" overview toggles. */
+    public string $revenueView = 'monthly';
+
+    public string $posPeriod = 'daily';
+
+    public string $ordersPeriod = 'daily';
+
+    public function overview(): RestaurantOverview
+    {
+        $f = $this->filters();
+
+        return new RestaurantOverview($f->branchIds, $f->from, $f->until);
+    }
 
     public static function dashboardKey(): string
     {

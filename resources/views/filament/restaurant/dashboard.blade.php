@@ -20,6 +20,11 @@
         <button type="button" class="btn btn-quiet" x-on:click="$dispatch('open-drawer')"><x-ui.icon name="sliders-horizontal" class="size-4" />{{ __('Customize dashboard') }}</button>
     </div>
 
+    @if ($this instanceof \App\Filament\Restaurant\Pages\Hub)
+        @include('filament.restaurant.overview')
+        <h2 class="mt-2 text-[15px] font-semibold text-[var(--text-strong)]">{{ __('Your widgets') }}</h2>
+    @endif
+
     {{-- Widgets. In edit mode they can be dragged; the new order is saved for this person. --}}
     <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4"
         x-data="{ dragging: null }"
