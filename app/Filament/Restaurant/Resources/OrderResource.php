@@ -42,9 +42,9 @@ class OrderResource extends RestaurantResource
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-receipt';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Operations';
+    protected static string|UnitEnum|null $navigationGroup = 'Today';
 
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 50;
 
     public static function getModelLabel(): string
     {

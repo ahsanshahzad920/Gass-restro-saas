@@ -38,9 +38,9 @@ class RegisterResource extends RestaurantResource
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-monitor-smartphone';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Operations';
+    protected static string|UnitEnum|null $navigationGroup = 'Finance';
 
-    protected static ?int $navigationSort = 20;
+    protected static ?int $navigationSort = 30;
 
     public static function getModelLabel(): string
     {

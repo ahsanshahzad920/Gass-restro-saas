@@ -38,7 +38,7 @@ class Roles extends Page implements HasTable
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-shield-check';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Administration';
+    protected static string|UnitEnum|null $navigationGroup = 'Team & Settings';
 
     protected static ?int $navigationSort = 20;
 

@@ -29,9 +29,9 @@ class DataTransfers extends Page implements HasTable
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-archive';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Administration';
+    protected static string|UnitEnum|null $navigationGroup = 'Team & Settings';
 
-    protected static ?int $navigationSort = 60;
+    protected static ?int $navigationSort = 90;
 
     protected static ?string $slug = 'exports';
 

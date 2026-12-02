@@ -50,9 +50,10 @@ class RestaurantPanelProvider extends PanelProvider
             ->discoverPages(in: app_path('Filament/Restaurant/Pages'), for: 'App\\Filament\\Restaurant\\Pages')
             ->navigationGroups([
                 // Resources name their group in English; the label shown is translated.
-                ...array_map(fn (string $group): NavigationGroup => NavigationGroup::make($group)->label(fn (): string => __($group)), [
-                    'Hub', 'POS', 'KDS', 'Operations', 'Menu & Catalog', 'Inventory', 'Customers & Growth', 'Loyalty', 'Gift Cards', 'Reports', 'Administration', 'Settings',
-                ]),
+                // Ordered by daily use; everything after the first two starts collapsed (Filament remembers it per browser).
+                ...array_map(fn (string $group, int $i): NavigationGroup => NavigationGroup::make($group)->label(fn (): string => __($group))->collapsed($i >= 2), $groups = [
+                    'Today', 'Menu', 'Customers & Marketing', 'Inventory', 'Finance', 'Floor', 'Website', 'Team & Settings',
+                ], array_keys($groups)),
             ])
             ->homeUrl(fn (): ?string => Hub::canAccess() ? Hub::getUrl() : null)
             ->databaseNotifications()

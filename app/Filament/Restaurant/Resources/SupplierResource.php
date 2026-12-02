@@ -33,7 +33,7 @@ class SupplierResource extends RestaurantResource
 
     protected static string|UnitEnum|null $navigationGroup = 'Inventory';
 
-    protected static ?int $navigationSort = 6;
+    protected static ?int $navigationSort = 70;
 
     public static function getModelLabel(): string
     {

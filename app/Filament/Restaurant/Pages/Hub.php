@@ -16,9 +16,9 @@ class Hub extends DashboardPage
 {
     protected static string|BackedEnum|null $navigationIcon = 'lucide-gauge';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Hub';
+    protected static string|UnitEnum|null $navigationGroup = 'Today';
 
-    protected static ?int $navigationSort = 0;
+    protected static ?int $navigationSort = 10;
 
     protected static ?string $slug = 'hub';
 

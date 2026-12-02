@@ -38,7 +38,7 @@ class StaffResource extends RestaurantResource
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-users';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Administration';
+    protected static string|UnitEnum|null $navigationGroup = 'Team & Settings';
 
     protected static ?int $navigationSort = 10;
 

@@ -32,9 +32,9 @@ class ReasonResource extends RestaurantResource
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-message-square-warning';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Operations';
+    protected static string|UnitEnum|null $navigationGroup = 'Team & Settings';
 
-    protected static ?int $navigationSort = 3;
+    protected static ?int $navigationSort = 190;
 
     public static function getModelLabel(): string
     {

@@ -34,9 +34,9 @@ class CategoryResource extends RestaurantResource
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-layout-grid';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Menu & Catalog';
+    protected static string|UnitEnum|null $navigationGroup = 'Menu';
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 20;
 
     public static function getModelLabel(): string
     {

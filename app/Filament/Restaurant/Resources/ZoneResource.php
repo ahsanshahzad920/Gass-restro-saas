@@ -32,9 +32,9 @@ class ZoneResource extends RestaurantResource
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-square-dashed';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Operations';
+    protected static string|UnitEnum|null $navigationGroup = 'Floor';
 
-    protected static ?int $navigationSort = 41;
+    protected static ?int $navigationSort = 20;
 
     public static function getModelLabel(): string
     {

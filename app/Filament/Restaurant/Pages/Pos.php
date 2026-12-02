@@ -58,9 +58,9 @@ class Pos extends Page
 {
     protected static string|BackedEnum|null $navigationIcon = 'lucide-calculator';
 
-    protected static string|UnitEnum|null $navigationGroup = 'POS';
+    protected static string|UnitEnum|null $navigationGroup = 'Today';
 
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 30;
 
     protected static ?string $slug = 'pos';
 

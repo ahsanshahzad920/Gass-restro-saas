@@ -27,9 +27,9 @@ class Backups extends Page implements HasTable
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-database-backup';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Administration';
+    protected static string|UnitEnum|null $navigationGroup = 'Team & Settings';
 
-    protected static ?int $navigationSort = 70;
+    protected static ?int $navigationSort = 100;
 
     protected static ?string $slug = 'backups';
 

@@ -33,9 +33,9 @@ class Localization extends Page
 {
     protected static string|BackedEnum|null $navigationIcon = 'lucide-languages';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Settings';
+    protected static string|UnitEnum|null $navigationGroup = 'Team & Settings';
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 70;
 
     protected static ?string $slug = 'localization';
 

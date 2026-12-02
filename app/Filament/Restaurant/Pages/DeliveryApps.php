@@ -33,9 +33,9 @@ class DeliveryApps extends Page implements HasTable
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-bike';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Settings';
+    protected static string|UnitEnum|null $navigationGroup = 'Team & Settings';
 
-    protected static ?int $navigationSort = 50;
+    protected static ?int $navigationSort = 120;
 
     protected static ?string $slug = 'delivery-apps';
 

@@ -26,7 +26,7 @@ class GettingStarted extends Page
 {
     protected static string|BackedEnum|null $navigationIcon = 'lucide-list-checks';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Hub';
+    protected static string|UnitEnum|null $navigationGroup = 'Today';
 
     protected static ?int $navigationSort = -1;
 

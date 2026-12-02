@@ -33,9 +33,9 @@ class Storage extends Page implements HasTable
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-images';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Administration';
+    protected static string|UnitEnum|null $navigationGroup = 'Team & Settings';
 
-    protected static ?int $navigationSort = 50;
+    protected static ?int $navigationSort = 80;
 
     protected static ?string $slug = 'storage';
 

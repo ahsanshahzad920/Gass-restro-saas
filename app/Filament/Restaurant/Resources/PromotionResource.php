@@ -16,9 +16,9 @@ class PromotionResource extends CouponKindResource
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-megaphone';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Customers & Growth';
+    protected static string|UnitEnum|null $navigationGroup = 'Customers & Marketing';
 
-    protected static ?int $navigationSort = 4;
+    protected static ?int $navigationSort = 40;
 
     public static function getModelLabel(): string
     {

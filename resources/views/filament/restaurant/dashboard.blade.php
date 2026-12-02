@@ -4,20 +4,30 @@
     $filters = $this->filters();
 @endphp
 <x-filament-panels::page>
-    <div wire:poll.60s class="flex flex-wrap items-end gap-3">
-        <h1 class="me-auto text-2xl font-extrabold">{{ $this->getTitle() }}
-            <span class="block text-sm font-normal text-ink-soft">{{ $filters->from->format('j M Y') }}@if ($filters->days() > 1) – {{ $filters->until->format('j M Y') }}@endif · {{ __('business days') }}</span></h1>
-        <label class="grid gap-1"><span class="text-sm font-medium">{{ __('Period') }}</span>
-            <select wire:model.live="preset" class="input">@foreach ($presets as $k => $label)<option value="{{ $k }}">{{ $label }}</option>@endforeach</select></label>
-        @if ($preset === 'custom')
-            <label class="grid gap-1"><span class="text-sm font-medium">{{ __('From') }}</span><input type="date" wire:model.live="from" class="input"></label>
-            <label class="grid gap-1"><span class="text-sm font-medium">{{ __('Until') }}</span><input type="date" wire:model.live="until" class="input"></label>
+    <div wire:poll.60s class="flex flex-wrap items-center gap-3">
+        <h1 class="me-auto text-[22px] font-bold text-[var(--text-strong)]">{{ $this->getTitle() }}
+            <span class="block text-[13px] font-normal text-[var(--text-muted)]">{{ $filters->from->format('j M Y') }}@if ($filters->days() > 1) – {{ $filters->until->format('j M Y') }}@endif</span></h1>
+        <x-coral.seg model="preset" :current="in_array($preset, ['today', 'last_7', 'last_30'], true) ? $preset : ''" :label="__('Period')" :options="['today' => __('Today'), 'last_7' => __('7d'), 'last_30' => __('30d')]" />
+        @if (count($this->branchOptions()) > 1)
+            <label class="sr-only" for="hub-branch">{{ __('Branch') }}</label>
+            <select id="hub-branch" wire:model.live="branch" class="rounded-full border border-[var(--control-border)] bg-[var(--card-solid)] px-3 py-1.5 text-[13px]"><option value="all">{{ __('All branches') }}</option>@foreach ($this->branchOptions() as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select>
         @endif
-        <label class="grid gap-1"><span class="text-sm font-medium">{{ __('Branch') }}</span>
-            <select wire:model.live="branch" class="input"><option value="all">{{ __('All branches') }}</option>@foreach ($this->branchOptions() as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
-        <button type="button" class="btn btn-quiet" wire:click="$refresh"><x-ui.icon name="refresh-cw" class="size-4" />{{ __('Refresh') }}</button>
-        <button type="button" @class(['btn', 'btn-primary' => $editing, 'btn-quiet' => ! $editing]) wire:click="$toggle('editing')" aria-pressed="{{ $editing ? 'true' : 'false' }}"><x-ui.icon name="move" class="size-4" />{{ $editing ? __('Done') : __('Edit layout') }}</button>
-        <button type="button" class="btn btn-quiet" x-on:click="$dispatch('open-drawer')"><x-ui.icon name="sliders-horizontal" class="size-4" />{{ __('Customize dashboard') }}</button>
+        @if ($editing)<button type="button" class="c-btn c-btn-primary" wire:click="$toggle('editing')">{{ __('Done') }}</button>@endif
+        <div x-data="{ open: false }" class="relative" x-on:keydown.escape="open = false">
+            <button type="button" class="c-icon-btn !size-10 border border-[var(--card-border)] bg-[var(--card-solid)]" x-on:click="open = !open" :aria-expanded="open.toString()" aria-haspopup="menu" aria-label="{{ __('More') }}"><x-filament::icon icon="lucide-ellipsis" class="size-5" /></button>
+            <div x-show="open" x-cloak x-on:click.outside="open = false" role="menu" class="absolute end-0 z-20 mt-1 grid min-w-52 rounded-xl border border-[var(--card-border)] bg-[var(--card-solid)] p-1 text-sm shadow-lg">
+                <button type="button" role="menuitem" class="flex items-center gap-2 rounded-lg px-3 py-2 text-start hover:bg-[var(--card-tint)]" wire:click="$refresh" x-on:click="open = false"><x-ui.icon name="refresh-cw" class="size-4" />{{ __('Refresh') }}</button>
+                <button type="button" role="menuitem" class="flex items-center gap-2 rounded-lg px-3 py-2 text-start hover:bg-[var(--card-tint)]" wire:click="$toggle('editing')" x-on:click="open = false"><x-ui.icon name="move" class="size-4" />{{ $editing ? __('Done') : __('Edit layout') }}</button>
+                <button type="button" role="menuitem" class="flex items-center gap-2 rounded-lg px-3 py-2 text-start hover:bg-[var(--card-tint)]" x-on:click="open = false; $dispatch('open-drawer')"><x-ui.icon name="sliders-horizontal" class="size-4" />{{ __('Customise dashboard') }}</button>
+                <a role="menuitem" href="?preset=custom" class="flex items-center gap-2 rounded-lg px-3 py-2 hover:bg-[var(--card-tint)]" wire:click.prevent="$set('preset', 'custom')" x-on:click="open = false"><x-ui.icon name="calendar" class="size-4" />{{ __('Custom range…') }}</a>
+            </div>
+        </div>
+        @if ($preset === 'custom')
+            <div class="flex basis-full flex-wrap justify-end gap-2">
+                <label class="flex items-center gap-2 text-[13px]">{{ __('From') }}<input type="date" wire:model.live="from" class="input"></label>
+                <label class="flex items-center gap-2 text-[13px]">{{ __('Until') }}<input type="date" wire:model.live="until" class="input"></label>
+            </div>
+        @endif
     </div>
 
     @if ($this instanceof \App\Filament\Restaurant\Pages\Hub)

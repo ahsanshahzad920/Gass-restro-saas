@@ -31,9 +31,9 @@ class PosSessionResource extends RestaurantResource
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-history';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Operations';
+    protected static string|UnitEnum|null $navigationGroup = 'Finance';
 
-    protected static ?int $navigationSort = 21;
+    protected static ?int $navigationSort = 40;
 
     public static function getModelLabel(): string
     {

@@ -29,9 +29,9 @@ class FloorResource extends RestaurantResource
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-layers';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Operations';
+    protected static string|UnitEnum|null $navigationGroup = 'Floor';
 
-    protected static ?int $navigationSort = 40;
+    protected static ?int $navigationSort = 10;
 
     public static function getModelLabel(): string
     {

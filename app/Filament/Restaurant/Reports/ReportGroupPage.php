@@ -28,7 +28,7 @@ use UnitEnum;
  */
 abstract class ReportGroupPage extends Page
 {
-    protected static string|UnitEnum|null $navigationGroup = 'Reports';
+    protected static string|UnitEnum|null $navigationGroup = 'Finance';
 
     protected string $view = 'filament.restaurant.report';
 

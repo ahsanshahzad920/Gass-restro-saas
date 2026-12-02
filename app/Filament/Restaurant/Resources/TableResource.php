@@ -41,9 +41,9 @@ class TableResource extends RestaurantResource
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-armchair';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Operations';
+    protected static string|UnitEnum|null $navigationGroup = 'Floor';
 
-    protected static ?int $navigationSort = 42;
+    protected static ?int $navigationSort = 30;
 
     public static function getModelLabel(): string
     {

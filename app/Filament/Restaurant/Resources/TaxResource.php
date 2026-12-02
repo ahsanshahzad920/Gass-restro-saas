@@ -29,9 +29,9 @@ class TaxResource extends RestaurantResource
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-percent';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Settings';
+    protected static string|UnitEnum|null $navigationGroup = 'Team & Settings';
 
-    protected static ?int $navigationSort = 30;
+    protected static ?int $navigationSort = 180;
 
     public static function getModelLabel(): string
     {

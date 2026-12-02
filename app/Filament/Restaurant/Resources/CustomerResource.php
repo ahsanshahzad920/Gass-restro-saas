@@ -39,9 +39,9 @@ class CustomerResource extends RestaurantResource
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-contact';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Customers & Growth';
+    protected static string|UnitEnum|null $navigationGroup = 'Customers & Marketing';
 
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 10;
 
     public static function getModelLabel(): string
     {

@@ -50,9 +50,9 @@ class ProductResource extends RestaurantResource
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-utensils';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Menu & Catalog';
+    protected static string|UnitEnum|null $navigationGroup = 'Menu';
 
-    protected static ?int $navigationSort = 3;
+    protected static ?int $navigationSort = 30;
 
     public static function getModelLabel(): string
     {

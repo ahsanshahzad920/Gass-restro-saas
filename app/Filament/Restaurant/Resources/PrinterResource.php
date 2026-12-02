@@ -35,9 +35,9 @@ class PrinterResource extends RestaurantResource
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-printer';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Settings';
+    protected static string|UnitEnum|null $navigationGroup = 'Team & Settings';
 
-    protected static ?int $navigationSort = 60;
+    protected static ?int $navigationSort = 160;
 
     public static function getModelLabel(): string
     {

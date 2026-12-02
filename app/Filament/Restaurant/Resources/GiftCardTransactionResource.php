@@ -26,9 +26,9 @@ class GiftCardTransactionResource extends RestaurantResource
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-list';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Gift Cards';
+    protected static string|UnitEnum|null $navigationGroup = 'Customers & Marketing';
 
-    protected static ?int $navigationSort = 9;
+    protected static ?int $navigationSort = 130;
 
     public static function getModelLabel(): string
     {

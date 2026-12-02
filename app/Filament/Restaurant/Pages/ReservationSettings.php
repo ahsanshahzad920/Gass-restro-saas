@@ -28,9 +28,9 @@ class ReservationSettings extends Page
 {
     protected static string|BackedEnum|null $navigationIcon = 'lucide-calendar-cog';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Settings';
+    protected static string|UnitEnum|null $navigationGroup = 'Team & Settings';
 
-    protected static ?int $navigationSort = 45;
+    protected static ?int $navigationSort = 140;
 
     protected static ?string $slug = 'reservation-settings';
 

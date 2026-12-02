@@ -35,7 +35,7 @@ class DashboardController extends Controller
             : view('panel.restaurants', ['tenants' => $tenants]);
     }
 
-    public function home(): View
+    public function home(): View|RedirectResponse
     {
         $tenant = tenant();
 
@@ -43,10 +43,15 @@ class DashboardController extends Controller
             return view('panel.suspended');
         }
 
-        return view('panel.home', [
-            'hasPlan' => Subscription::query()->whereIn('status', ['active', 'trialing'])->exists(),
-            'ownerVerified' => $tenant->owner->hasVerifiedEmail(),
-        ]);
+        $hasPlan = Subscription::query()->whereIn('status', ['active', 'trialing'])->exists();
+        $ownerVerified = $tenant->owner->hasVerifiedEmail();
+
+        // Nothing to sort out first: open the back office (its home is the Hub, or the first page the person may use).
+        if ($tenant->status === TenantStatus::Active && $hasPlan && $ownerVerified) {
+            return redirect()->to(url('manage/'.$tenant->getAttribute('slug')));
+        }
+
+        return view('panel.home', ['hasPlan' => $hasPlan, 'ownerVerified' => $ownerVerified]);
     }
 
     public function resubmit(Request $request, ChangeTenantStatus $status): RedirectResponse

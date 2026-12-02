@@ -31,9 +31,9 @@ class Settings extends Page
 {
     protected static string|BackedEnum|null $navigationIcon = 'lucide-sliders-horizontal';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Settings';
+    protected static string|UnitEnum|null $navigationGroup = 'Team & Settings';
 
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 60;
 
     protected static ?string $slug = 'settings';
 

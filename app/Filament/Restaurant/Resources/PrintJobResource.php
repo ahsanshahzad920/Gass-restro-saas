@@ -27,9 +27,9 @@ class PrintJobResource extends RestaurantResource
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-list-ordered';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Settings';
+    protected static string|UnitEnum|null $navigationGroup = 'Team & Settings';
 
-    protected static ?int $navigationSort = 62;
+    protected static ?int $navigationSort = 170;
 
     public static function getModelLabel(): string
     {

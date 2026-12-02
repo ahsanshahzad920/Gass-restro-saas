@@ -20,9 +20,9 @@ class ReservationAnalytics extends Page
 {
     protected static string|BackedEnum|null $navigationIcon = 'lucide-chart-no-axes-column';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Operations';
+    protected static string|UnitEnum|null $navigationGroup = 'Today';
 
-    protected static ?int $navigationSort = 32;
+    protected static ?int $navigationSort = 80;
 
     protected static ?string $slug = 'reservation-analytics';
 

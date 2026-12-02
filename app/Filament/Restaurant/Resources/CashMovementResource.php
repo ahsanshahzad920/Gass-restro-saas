@@ -25,9 +25,9 @@ class CashMovementResource extends RestaurantResource
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-arrow-left-right';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Operations';
+    protected static string|UnitEnum|null $navigationGroup = 'Finance';
 
-    protected static ?int $navigationSort = 22;
+    protected static ?int $navigationSort = 50;
 
     public static function getModelLabel(): string
     {

@@ -24,9 +24,9 @@ class DailyFinances extends Page
 {
     protected static string|BackedEnum|null $navigationIcon = 'lucide-calculator';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Operations';
+    protected static string|UnitEnum|null $navigationGroup = 'Finance';
 
-    protected static ?int $navigationSort = 4;
+    protected static ?int $navigationSort = 20;
 
     protected static ?string $slug = 'daily-finances';
 

@@ -35,9 +35,9 @@ class WaitlistResource extends RestaurantResource
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-hourglass';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Operations';
+    protected static string|UnitEnum|null $navigationGroup = 'Today';
 
-    protected static ?int $navigationSort = 31;
+    protected static ?int $navigationSort = 70;
 
     public static function getModelLabel(): string
     {

@@ -39,9 +39,9 @@ class OnlineMenuResource extends RestaurantResource
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-qr-code';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Menu & Catalog';
+    protected static string|UnitEnum|null $navigationGroup = 'Menu';
 
-    protected static ?int $navigationSort = 5;
+    protected static ?int $navigationSort = 50;
 
     public static function getModelLabel(): string
     {

@@ -26,9 +26,9 @@ class LoyaltyGiftResource extends RestaurantResource
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-package-open';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Loyalty';
+    protected static string|UnitEnum|null $navigationGroup = 'Customers & Marketing';
 
-    protected static ?int $navigationSort = 5;
+    protected static ?int $navigationSort = 80;
 
     public static function getModelLabel(): string
     {

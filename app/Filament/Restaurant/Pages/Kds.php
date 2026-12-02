@@ -28,9 +28,9 @@ class Kds extends Page
 {
     protected static string|BackedEnum|null $navigationIcon = 'lucide-chef-hat';
 
-    protected static string|UnitEnum|null $navigationGroup = 'KDS';
+    protected static string|UnitEnum|null $navigationGroup = 'Today';
 
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 40;
 
     protected static ?string $slug = 'kds';
 

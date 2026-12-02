@@ -36,7 +36,7 @@ class RecipeResource extends RestaurantResource
 
     protected static string|UnitEnum|null $navigationGroup = 'Inventory';
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 30;
 
     public static function getModelLabel(): string
     {

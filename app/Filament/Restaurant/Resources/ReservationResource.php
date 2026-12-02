@@ -45,9 +45,9 @@ class ReservationResource extends RestaurantResource
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-calendar-clock';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Operations';
+    protected static string|UnitEnum|null $navigationGroup = 'Today';
 
-    protected static ?int $navigationSort = 30;
+    protected static ?int $navigationSort = 60;
 
     public static function getModelLabel(): string
     {

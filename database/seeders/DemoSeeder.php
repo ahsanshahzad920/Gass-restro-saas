@@ -113,6 +113,8 @@ class DemoSeeder extends Seeder
             $tenant = $this->restaurant($slug, $name, $email, $owner, $currency, $zone, $country);
             $this->allModules($tenant);
             $tenant->run(fn () => Demo\ThemeDemo::run(Demo\ThemeDemo::specs()[$slug]));
+            // About 60 days of trading so the back-office dashboard shows real numbers.
+            $tenant->run(fn () => Demo\ThemeHistoryDemo::run($slug));
         }
 
         // The SaaS side: platform staff, 16 subscribed restaurants and a year of invoices.

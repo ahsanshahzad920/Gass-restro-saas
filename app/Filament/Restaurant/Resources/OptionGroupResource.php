@@ -36,9 +36,9 @@ class OptionGroupResource extends RestaurantResource
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-list-checks';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Menu & Catalog';
+    protected static string|UnitEnum|null $navigationGroup = 'Menu';
 
-    protected static ?int $navigationSort = 4;
+    protected static ?int $navigationSort = 40;
 
     public static function getModelLabel(): string
     {

@@ -30,9 +30,9 @@ class LoyaltyTierResource extends RestaurantResource
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-layers';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Loyalty';
+    protected static string|UnitEnum|null $navigationGroup = 'Customers & Marketing';
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 60;
 
     public static function getModelLabel(): string
     {

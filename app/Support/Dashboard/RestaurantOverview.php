@@ -30,6 +30,12 @@ final readonly class RestaurantOverview
     /** @param list<int> $branchIds */
     public function __construct(public array $branchIds, public CarbonImmutable $from, public CarbonImmutable $until) {}
 
+    /** The restaurant's own timezone: business dates and hours are in it. */
+    public static function tz(): string
+    {
+        return (string) (tenant()?->getAttribute('timezone') ?: config('app.timezone'));
+    }
+
     public function money(int $minor): string
     {
         return Money::format($minor);
@@ -57,8 +63,8 @@ final readonly class RestaurantOverview
     /** @return array{revenue: int, revenuePrev: int, orders: int, ordersPrev: int, active: int} */
     public function today(): array
     {
-        $today = now()->toDateString();
-        $yesterday = now()->subDay()->toDateString();
+        $today = now(self::tz())->toDateString();
+        $yesterday = now(self::tz())->subDay()->toDateString();
 
         return [
             'revenue' => $this->revenue($this->orders()->whereDate('business_date', $today)),
@@ -75,15 +81,15 @@ final readonly class RestaurantOverview
         $labels = [];
         $values = [];
         if ($view === 'yearly') {
-            $from = now()->startOfYear()->subYears(4);
+            $from = now(self::tz())->startOfYear()->subYears(4);
             $rows = $this->orders()->where('business_date', '>=', $from->toDateString())
                 ->selectRaw('year(business_date) as y, sum(total_minor - refunded_minor) as t')->groupBy('y')->pluck('t', 'y');
-            for ($y = (int) $from->year; $y <= (int) now()->year; $y++) {
+            for ($y = (int) $from->year; $y <= (int) now(self::tz())->year; $y++) {
                 $labels[] = (string) $y;
                 $values[] = (int) ($rows[$y] ?? 0);
             }
         } else {
-            $from = now()->startOfMonth()->subMonths(11);
+            $from = now(self::tz())->startOfMonth()->subMonths(11);
             $rows = $this->orders()->where('business_date', '>=', $from->toDateString())
                 ->selectRaw("date_format(business_date, '%Y-%m') as m, sum(total_minor - refunded_minor) as t")->groupBy('m')->pluck('t', 'm');
             for ($i = 0; $i < 12; $i++) {
@@ -113,9 +119,9 @@ final readonly class RestaurantOverview
     public static function window(string $period): array
     {
         return match ($period) {
-            'weekly' => ['from' => now()->subDays(6)->startOfDay()->toImmutable(), 'until' => now()->endOfDay()->toImmutable()],
-            'monthly' => ['from' => now()->startOfMonth()->toImmutable(), 'until' => now()->endOfDay()->toImmutable()],
-            default => ['from' => now()->startOfDay()->toImmutable(), 'until' => now()->endOfDay()->toImmutable()],
+            'weekly' => ['from' => now(self::tz())->subDays(6)->startOfDay()->toImmutable(), 'until' => now(self::tz())->endOfDay()->toImmutable()],
+            'monthly' => ['from' => now(self::tz())->startOfMonth()->toImmutable(), 'until' => now(self::tz())->endOfDay()->toImmutable()],
+            default => ['from' => now(self::tz())->startOfDay()->toImmutable(), 'until' => now(self::tz())->endOfDay()->toImmutable()],
         };
     }
 
@@ -126,7 +132,7 @@ final readonly class RestaurantOverview
         $q = fn () => $this->orders()->whereBetween('business_date', [$from->toDateString(), $until->toDateString()]);
         $bills = $q()->count();
         $revenue = $this->revenue($q());
-        $peak = $q()->whereNotNull('placed_at')->selectRaw('hour(placed_at) as h, count(*) as n')->groupBy('h')->orderByDesc('n')->value('h');
+        $peak = $q()->whereNotNull('placed_at')->pluck('placed_at')->countBy(fn ($at): int => (int) CarbonImmutable::parse($at)->tz(self::tz())->format('G'))->sortDesc()->keys()->first();
         $parts = ['Card' => 0, 'Cash' => 0, 'Online' => 0];
         foreach (OrderPayment::query()->whereIn('order_id', $q()->select('id'))->where('status', PaymentStatus::Paid)->selectRaw('method, sum(amount_minor) as t')->groupBy('method')->pluck('t', 'method') as $method => $t) {
             $parts[match ((string) $method) {
@@ -153,7 +159,7 @@ final readonly class RestaurantOverview
                 'id' => $o->id,
                 'number' => '#'.$o->number,
                 'items' => $o->items->take(2)->map(fn (OrderItem $i): string => $i->quantity.'× '.$i->name)->implode(', ').($o->items->count() > 2 ? ' +'.($o->items->count() - 2) : ''),
-                'time' => (string) ($o->placed_at ?? $o->created_at)?->tz((string) (tenant()?->getAttribute('timezone') ?: config('app.timezone')))->format('g:i A'),
+                'time' => (string) ($o->placed_at ?? $o->created_at)?->tz(self::tz())->format('g:i A'),
                 'total' => Money::format($o->total_minor),
                 'status' => $o->status,
                 'channel' => $o->channel->value === 'table_qr' ? __('QR') : match ($o->type) {
@@ -165,7 +171,7 @@ final readonly class RestaurantOverview
     /** @return list<array{name: string, role: string, orders: int}> Active staff with their role and orders handled today (no clock-in data is kept). */
     public function staff(): array
     {
-        $today = Order::query()->whereIn('branch_id', $this->branchIds)->whereDate('business_date', now()->toDateString())->whereNotNull('created_by_id')
+        $today = Order::query()->whereIn('branch_id', $this->branchIds)->whereDate('business_date', now(self::tz())->toDateString())->whereNotNull('created_by_id')
             ->selectRaw('created_by_id, count(*) as n')->groupBy('created_by_id')->pluck('n', 'created_by_id');
 
         return Membership::query()->with('user.roles')->where('status', MembershipStatus::Active)->get()

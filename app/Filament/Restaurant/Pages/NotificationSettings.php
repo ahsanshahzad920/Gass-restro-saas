@@ -28,9 +28,9 @@ class NotificationSettings extends Page
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-plug-zap';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Settings';
+    protected static string|UnitEnum|null $navigationGroup = 'Team & Settings';
 
-    protected static ?int $navigationSort = 40;
+    protected static ?int $navigationSort = 130;
 
     protected static ?string $slug = 'notification-settings';
 

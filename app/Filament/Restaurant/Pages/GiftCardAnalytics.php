@@ -14,9 +14,9 @@ class GiftCardAnalytics extends DashboardPage
 {
     protected static string|BackedEnum|null $navigationIcon = 'lucide-chart-pie';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Gift Cards';
+    protected static string|UnitEnum|null $navigationGroup = 'Customers & Marketing';
 
-    protected static ?int $navigationSort = 0;
+    protected static ?int $navigationSort = 140;
 
     protected static ?string $slug = 'gift-card-analytics';
 

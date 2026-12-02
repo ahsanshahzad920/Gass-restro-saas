@@ -16,9 +16,9 @@ class DiscountResource extends CouponKindResource
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-badge-percent';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Customers & Growth';
+    protected static string|UnitEnum|null $navigationGroup = 'Customers & Marketing';
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 20;
 
     public static function getModelLabel(): string
     {

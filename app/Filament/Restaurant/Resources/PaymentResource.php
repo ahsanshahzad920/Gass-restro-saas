@@ -25,9 +25,9 @@ class PaymentResource extends RestaurantResource
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-credit-card';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Operations';
+    protected static string|UnitEnum|null $navigationGroup = 'Finance';
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 10;
 
     public static function getModelLabel(): string
     {

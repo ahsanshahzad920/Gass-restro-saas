@@ -32,9 +32,9 @@ class LoyaltyProgramResource extends RestaurantResource
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-award';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Loyalty';
+    protected static string|UnitEnum|null $navigationGroup = 'Customers & Marketing';
 
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 50;
 
     public static function getModelLabel(): string
     {

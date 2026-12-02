@@ -35,9 +35,9 @@ class MenuResource extends RestaurantResource
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-book-open';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Menu & Catalog';
+    protected static string|UnitEnum|null $navigationGroup = 'Menu';
 
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 10;
 
     public static function getModelLabel(): string
     {

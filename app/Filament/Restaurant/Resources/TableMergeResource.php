@@ -30,9 +30,9 @@ class TableMergeResource extends RestaurantResource
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-merge';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Operations';
+    protected static string|UnitEnum|null $navigationGroup = 'Floor';
 
-    protected static ?int $navigationSort = 43;
+    protected static ?int $navigationSort = 40;
 
     public static function getModelLabel(): string
     {

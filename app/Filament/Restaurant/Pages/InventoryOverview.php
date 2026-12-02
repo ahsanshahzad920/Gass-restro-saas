@@ -16,7 +16,7 @@ class InventoryOverview extends DashboardPage
 
     protected static string|UnitEnum|null $navigationGroup = 'Inventory';
 
-    protected static ?int $navigationSort = 0;
+    protected static ?int $navigationSort = 10;
 
     protected static ?string $slug = 'inventory-overview';
 

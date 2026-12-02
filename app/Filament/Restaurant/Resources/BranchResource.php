@@ -36,9 +36,9 @@ class BranchResource extends RestaurantResource
 
     protected static string|BackedEnum|null $navigationIcon = 'lucide-store';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Settings';
+    protected static string|UnitEnum|null $navigationGroup = 'Team & Settings';
 
-    protected static ?int $navigationSort = 10;
+    protected static ?int $navigationSort = 110;
 
     public static function getModelLabel(): string
     {
