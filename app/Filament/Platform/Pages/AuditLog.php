@@ -8,6 +8,7 @@ use App\Filament\Platform\Concerns\HasPlatformPermission;
 use App\Models\Activity;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Support\UserTime;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
@@ -80,7 +81,13 @@ class AuditLog extends Page implements HasTable
             return new HtmlString(e(self::short($p['before'])).' → '.e(self::short($p['after'])).(isset($p['setting']) ? ' <span class="font-mono text-xs">('.e((string) $p['setting']).')</span>' : ''));
         }
 
-        return new HtmlString(e(Str::limit((string) json_encode($p, JSON_UNESCAPED_UNICODE), 120)));
+        // Anything else: a short key/value list (full JSON in Details).
+        $p = collect($p)->except(['attributes'])->all();
+        if ($p === []) {
+            return new HtmlString('<span class="text-gray-400">—</span>');
+        }
+
+        return new HtmlString(collect($p)->take(6)->map(fn ($v, $k): string => '<span class="font-mono text-xs text-gray-500">'.e((string) $k).'</span>: '.e(self::short(is_array($v) && array_is_list($v) ? implode(', ', array_map(fn ($x) => is_scalar($x) ? (string) $x : (string) json_encode($x), $v)) : $v)))->implode('<br>'));
     }
 
     private static function short(mixed $v): string
@@ -94,15 +101,15 @@ class AuditLog extends Page implements HasTable
             ->query(Activity::query()->with('causer')->whereIn('log_name', ['platform', 'billing', 'impersonation', 'restaurants', 'security']))
             ->defaultSort('created_at', 'desc')
             ->columns([
-                TextColumn::make('created_at')->label(__('When'))->dateTime()->sortable(),
+                TextColumn::make('created_at')->label(__('When'))->dateTime()->sortable()->tooltip(fn (Activity $record): ?string => $record->created_at?->tz(UserTime::zone())->format('M j, Y g:i:s A T')),
                 TextColumn::make('causer.name')->label(__('Who'))->placeholder(__('System')),
                 TextColumn::make('description')->label(__('What'))->searchable()->wrap(),
                 TextColumn::make('event')->label(__('Action'))->badge()->color('gray')->toggleable(),
                 TextColumn::make('subject_type')->label(__('Target'))
                     ->formatStateUsing(fn (?string $state, Activity $record): string => $state ? class_basename($state).' #'.$record->subject_id : '—')
                     ->url(fn (Activity $record): ?string => self::targetUrl($record)),
-                TextColumn::make('properties')->label(__('Changes'))->wrap()->toggleable()
-                    ->formatStateUsing(fn ($state, Activity $record): HtmlString => new HtmlString('<div class="max-w-md break-all">'.self::diff($record)->toHtml().'</div>')),
+                TextColumn::make('changes')->label(__('Changes'))->wrap()->toggleable()->html()
+                    ->state(fn (Activity $record): string => '<div class="max-w-md break-words">'.self::diff($record)->toHtml().'</div>'),
                 TextColumn::make('ip')->label('IP')->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('user_agent')->label(__('Browser'))->limit(40)->toggleable(isToggledHiddenByDefault: true),
             ])
@@ -130,6 +137,11 @@ class AuditLog extends Page implements HasTable
                 ])->query(fn (Builder $query, array $data) => $query
                     ->when($data['from'] ?? null, fn (Builder $q, $d) => $q->whereDate('created_at', '>=', $d))
                     ->when($data['until'] ?? null, fn (Builder $q, $d) => $q->whereDate('created_at', '<=', $d))),
+            ])
+            ->recordActions([
+                Action::make('details')->label(__('Details'))->icon('lucide-file-json')->color('gray')->slideOver()->modalSubmitAction(false)->modalCancelActionLabel(__('Close'))
+                    ->modalHeading(fn (Activity $record): string => (string) $record->description)
+                    ->modalContent(fn (Activity $record): HtmlString => new HtmlString('<pre class="overflow-auto whitespace-pre-wrap break-all rounded-lg bg-gray-50 p-3 text-xs dark:bg-white/5">'.e((string) json_encode($record->properties, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)).'</pre>')),
             ])
             ->headerActions([
                 Action::make('export')->label(__('Export CSV'))->icon('lucide-download')

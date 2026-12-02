@@ -120,7 +120,7 @@ final class TenantActions
                     } else {
                         app(SubscriptionService::class)->startTrial($record, $price, (int) ($data['days'] ?: 14));
                     }
-                    self::log($record, 'plan_started', 'Started a '.($data['mode'] === 'comp' ? 'complimentary plan' : 'trial'), ['price' => $price->id]);
+                    self::log($record, 'plan_started', $data['mode'] === 'comp' ? 'Gave complimentary plan '.$price->plan->name.' until '.CarbonImmutable::parse($data['until'])->format('M j, Y') : 'Started a '.(int) ($data['days'] ?: 14).'-day trial of '.$price->plan->name, ['price' => $price->id]);
                 }, __('Plan started.'))),
 
             Action::make('changePlan')->label(__('Change plan'))->icon('lucide-arrow-left-right')
@@ -138,7 +138,6 @@ final class TenantActions
                 ->action(fn (Tenant $record, array $data) => self::run(function () use ($record, $data): void {
                     $s = self::live($record) ?? throw new BillingException(__('No live subscription.'));
                     app(SubscriptionService::class)->swap($s, PlanPrice::query()->with('plan')->findOrFail($data['price']), url('admin'), auth()->user(), self::canProrate($record) && (bool) ($data['charge'] ?? false));
-                    self::log($record, 'plan_changed', 'Changed plan', ['price' => $data['price'], 'charge' => (bool) $data['charge']]);
                 }, __('Plan changed.'))),
 
             Action::make('extendTrial')->label(__('Extend trial'))->icon('lucide-calendar-plus')

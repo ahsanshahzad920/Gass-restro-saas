@@ -5,6 +5,7 @@
         $sub = $this->currentSubscription();
         $money = fn (int $m, string $c) => (new \App\Support\Money\Money($m, $c))->format();
         $pill = 'rounded-full px-2.5 py-0.5 text-xs font-bold';
+        $tz = \App\Support\UserTime::zone();
     @endphp
 
     {{-- Header --}}
@@ -26,7 +27,7 @@
         <dl class="grid grid-cols-3 gap-6 text-sm">
             <div><dt class="text-gray-500">{{ __('Plan') }}</dt><dd class="font-semibold">{{ $sub?->plan?->name ?? __('No plan') }}</dd></div>
             <div><dt class="text-gray-500">MRR</dt><dd class="font-semibold">{{ $o['mrr'] }}</dd></div>
-            <div><dt class="text-gray-500">{{ __('Created') }}</dt><dd class="font-semibold">{{ $t->created_at?->toFormattedDateString() }}</dd></div>
+            <div><dt class="text-gray-500">{{ __('Created') }}</dt><dd class="font-semibold">{{ $t->created_at?->tz($tz)->toFormattedDateString() }}</dd></div>
         </dl>
     </section>
 
@@ -74,6 +75,15 @@
                         <li class="text-gray-500">{{ __('No subscriptions yet.') }}</li>
                     @endforelse
                 </ol>
+                <h3 class="mt-6 border-t pt-4 font-bold">{{ __('Billing events') }}</h3>
+                <ul class="mt-2 divide-y text-sm">
+                    @forelse ($this->billingEvents() as $a)
+                        <li class="flex flex-wrap justify-between gap-2 py-2"><span>{{ $a->description }}@if ($a->causer) <span class="text-gray-500">· {{ $a->causer->name }}</span>@endif</span>
+                            <time class="text-gray-500" datetime="{{ $a->created_at?->toIso8601String() }}" title="{{ $a->created_at?->tz($tz)->format('M j, Y g:i A T') }}">{{ $a->created_at?->tz($tz)->format('M j, Y g:i A') }}</time></li>
+                    @empty
+                        <li class="py-2 text-gray-500">{{ __('No billing events yet.') }}</li>
+                    @endforelse
+                </ul>
             </section>
 
             {{-- Payments --}}
@@ -124,7 +134,7 @@
             <section x-show="tab === 'activity'" x-cloak class="rounded-xl border bg-white dark:bg-gray-900">
                 <ul class="divide-y text-sm">
                     @forelse ($this->activity() as $a)
-                        <li class="p-3"><span class="text-gray-500">{{ $a->created_at?->toDayDateTimeString() }}</span> · <strong>{{ $a->causer?->name ?? __('System') }}</strong> · {{ $a->description }}</li>
+                        <li class="p-3"><time class="text-gray-500" datetime="{{ $a->created_at?->toIso8601String() }}" title="{{ $a->created_at?->tz($tz)->format('M j, Y g:i A T') }}">{{ $a->created_at?->tz($tz)->format('M j, Y g:i A') }}</time> · <strong>{{ $a->causer?->name ?? __('System') }}</strong> · {{ $a->description }}</li>
                     @empty
                         <li class="p-3 text-gray-500">{{ __('No activity yet.') }}</li>
                     @endforelse
@@ -143,7 +153,7 @@
                 @endif
                 <ul class="grid gap-2">
                     @forelse ($this->notes() as $n)
-                        <li class="rounded-xl border bg-white p-4 text-sm dark:bg-gray-900"><p class="whitespace-pre-line">{{ $n->body }}</p><p class="mt-2 text-xs text-gray-500">{{ $n->user?->name ?? __('Unknown') }} · {{ $n->created_at?->toDayDateTimeString() }}</p></li>
+                        <li class="rounded-xl border bg-white p-4 text-sm dark:bg-gray-900"><p class="whitespace-pre-line">{{ $n->body }}</p><p class="mt-2 text-xs text-gray-500">{{ $n->user?->name ?? __('Unknown') }} · <time datetime="{{ $n->created_at?->toIso8601String() }}" title="{{ $n->created_at?->tz($tz)->format('M j, Y g:i A T') }}">{{ $n->created_at?->tz($tz)->format('M j, Y g:i A') }}</time></p></li>
                     @empty
                         <li class="text-sm text-gray-500">{{ __('No notes yet.') }}</li>
                     @endforelse

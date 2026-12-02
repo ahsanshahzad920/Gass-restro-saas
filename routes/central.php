@@ -12,6 +12,7 @@ use App\Http\Controllers\Billing\CheckoutReturnController;
 use App\Http\Controllers\Billing\InvoiceController;
 use App\Http\Controllers\Billing\WebhookController as BillingWebhookController;
 use App\Http\Controllers\BrowserTestLoginController;
+use App\Http\Controllers\BrowserTimezoneController;
 use App\Http\Controllers\ContactRequestController;
 use App\Http\Controllers\DeliveryWebhookController;
 use App\Http\Controllers\LandingController;
@@ -57,6 +58,7 @@ Route::middleware(['signed', 'throttle:20,1'])->group(function (): void {
 Route::middleware(['auth:web', 'throttle:20,1'])->group(function (): void {
     Route::get('platform/impersonate/{user}', [PlatformAccountController::class, 'impersonate'])->middleware('signed')->name('platform.impersonate');
     Route::post('platform/impersonate/stop', [PlatformAccountController::class, 'stopImpersonating'])->name('platform.impersonate.stop');
+    Route::post('account/browser-timezone', BrowserTimezoneController::class)->name('account.browser-timezone');
 });
 Route::get('p/{slug}', [LandingController::class, 'page'])->where('slug', '[a-z0-9-]+')->name('page');
 

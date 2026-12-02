@@ -9,6 +9,7 @@ use App\Enums\InvoiceStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\SubscriptionStatus;
 use App\Enums\TenantStatus;
+use App\Models\Activity;
 use App\Models\Invoice;
 use App\Models\InvoiceItem;
 use App\Models\PlanPrice;
@@ -77,6 +78,7 @@ final class SaasDemo
                 'timezone' => $country === 'AU' ? 'Australia/Sydney' : 'America/New_York',
                 'is_demo' => true, 'show_on_landing' => $i < 6, 'featured_sort' => $i, 'created_at' => $joined,
             ])->save();
+            self::backdateCreation($tenant);
 
             $price = PlanPrice::query()->with('plan')->whereHas('plan', fn ($q) => $q->where('key', $planKey))
                 ->where('interval', $interval)->where('currency_code', $currency)->firstOrFail();
@@ -85,6 +87,13 @@ final class SaasDemo
                 self::billing($tenant, $price, (string) $state, (int) $months, $joined, $coupon, (int) $i, $seq);
             });
         }
+    }
+
+    /** Setup audit entries written while seeding (restaurant, first branch, …) get the restaurant's backdated creation time, so Activity matches the header. */
+    public static function backdateCreation(Tenant $tenant): void
+    {
+        Activity::query()->where(fn ($q) => $q->where('tenant_id', $tenant->getKey())->orWhere(fn ($s) => $s->where('subject_type', $tenant->getMorphClass())->where('subject_id', $tenant->getKey())))
+            ->whereIn('event', ['created', 'tenant.created'])->where('created_at', '>', $tenant->created_at)->update(['created_at' => $tenant->created_at, 'updated_at' => $tenant->created_at]);
     }
 
     /** Adds the paid renewals of every active demo subscription up to today, so the revenue charts reach the current month. */

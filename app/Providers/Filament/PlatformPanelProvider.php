@@ -10,9 +10,13 @@ use App\Http\Middleware\EnsureCentralContext;
 use App\Http\Middleware\EnsurePanelUserIsVerified;
 use App\Http\Middleware\EnsureTwoFactorEnrolled;
 use App\Http\Middleware\PlatformSecurity;
+use App\Http\Middleware\PlatformTimezone;
 use App\Http\Middleware\RedirectNonPlatformUsers;
 use App\Http\Middleware\ScopeSessionToHost;
 use App\Models\Activity;
+use App\Support\Audit\AuditScope;
+use App\Support\UserTime;
+use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -63,6 +67,12 @@ class PlatformPanelProvider extends PanelProvider
                 });
             }
         });
+        // One audit scope per action: action-specific entries replace the generic "updated" duplicates.
+        Action::configureUsing(function (Action $action) use ($platform): void {
+            if ($platform()) {
+                $action->before(fn () => AuditScope::start())->after(fn () => AuditScope::end());
+            }
+        });
         DeleteAction::configureUsing(function (DeleteAction $action) use ($platform): void {
             if ($platform()) {
                 $action->modalDescription(__('This deletes it permanently. It cannot be undone.'));
@@ -109,6 +119,10 @@ class PlatformPanelProvider extends PanelProvider
                     ->url(fn (): string => route('admin.users'))->visible(fn (): bool => auth()->user()?->isSuperAdmin() ?? false),
             ])
             ->renderHook(PanelsRenderHook::BODY_START, fn (): string => view('filament.platform.impersonation-banner')->render())
+            // First sign-in: default the display timezone from the browser (once).
+            ->renderHook(PanelsRenderHook::BODY_END, fn (): string => UserTime::needsBrowserDefault()
+                ? '<script>fetch('.json_encode(route('account.browser-timezone')).', {method: "POST", headers: {"Content-Type": "application/json", "X-CSRF-TOKEN": '.json_encode(csrf_token()).', "Accept": "application/json"}, body: JSON.stringify({tz: Intl.DateTimeFormat().resolvedOptions().timeZone})}).then(r => r.json()).then(d => d.changed && location.reload()).catch(() => {});</script>'
+                : '')
             ->homeUrl(fn (): string => auth()->user()?->canPlatform('dashboard.access') ? url('admin') : url('admin/my-account'))
             ->databaseNotifications()
             ->globalSearch()
@@ -117,6 +131,6 @@ class PlatformPanelProvider extends PanelProvider
             ->plugin(DineInTheme::make())
             ->middleware(['web', EnsureCentralContext::class, ScopeSessionToHost::class, AuthenticateSession::class, RedirectNonPlatformUsers::class, PlatformSecurity::class], isPersistent: true)
             ->authGuard('web')
-            ->authMiddleware([Authenticate::class, EnsureAccountIsActive::class, EnsurePanelUserIsVerified::class, EnsureTwoFactorEnrolled::class], isPersistent: true);
+            ->authMiddleware([Authenticate::class, EnsureAccountIsActive::class, EnsurePanelUserIsVerified::class, EnsureTwoFactorEnrolled::class, PlatformTimezone::class], isPersistent: true);
     }
 }

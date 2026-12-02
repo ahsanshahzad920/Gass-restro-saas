@@ -47,7 +47,12 @@ final class ChangeTenantStatus
 
             $log->tap(function ($activity) use ($locked): void {
                 $activity->tenant_id = $locked->id;
-            })->log("Restaurant moved from {$previous->value} to {$next->value}");
+            })->log(match ($next) {
+                TenantStatus::Suspended => 'Suspended'.($reason ? ': '.$reason : ''),
+                TenantStatus::Rejected => 'Rejected'.($reason ? ': '.$reason : ''),
+                TenantStatus::Active => $previous === TenantStatus::Suspended ? 'Reactivated' : 'Approved',
+                default => "Status changed from {$previous->value} to {$next->value}",
+            });
 
             return $locked;
         });

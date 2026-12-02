@@ -198,7 +198,7 @@ final readonly class SubscriptionService
         ])->save());
 
         activity('billing')->performedOn($subscription)->event('payment.failed')->withProperties(['reason' => $reason])->log('Payment failed for '.$subscription->tenant?->name);
-        PlatformAlerts::send('payment_failed', __('Payment failed: :r', ['r' => (string) $subscription->tenant?->name]), (string) $reason, url('admin/subscriptions'), 'subscriptions.view_any');
+        PlatformAlerts::send('payment_failed', __('Payment failed: :r', ['r' => (string) $subscription->tenant?->name]), (string) $reason, url('admin/subscriptions'), 'payments.view_any');
         $this->changed($subscription->tenant);
         $this->notify($subscription, 'payment_failed', [
             'amount' => (new Money($amountMinor ?? $subscription->amount_minor, $subscription->currency_code))->format(),
@@ -236,7 +236,7 @@ final readonly class SubscriptionService
         }
 
         $this->markRefunded($payment, $payment->refunded_minor + $amountMinor);
-        activity('billing')->causedBy($by)->performedOn($payment)->event('payment.refunded')->withProperties(['amount_minor' => $amountMinor])->log('Refunded a subscription payment');
+        activity('billing')->causedBy($by)->performedOn($payment)->event('payment.refunded')->withProperties(['amount_minor' => $amountMinor])->log('Refunded '.(new Money($amountMinor, $payment->currency_code))->format());
     }
 
     /** Cancel now or at the end of the paid period. */
@@ -252,7 +252,7 @@ final readonly class SubscriptionService
             ? ['cancel_at_period_end' => true, 'canceled_at' => now(), 'cancel_reason' => $reason, 'pending_plan_price_id' => null]
             : ['status' => SubscriptionStatus::Canceled, 'cancel_at_period_end' => false, 'canceled_at' => now(), 'ended_at' => now(), 'cancel_reason' => $reason])->save());
 
-        activity('billing')->causedBy($by)->performedOn($subscription)->event('subscription.canceled')->withProperties(['at_period_end' => $atPeriodEnd, 'reason' => $reason])->log('Cancelled a subscription');
+        activity('billing')->causedBy($by)->performedOn($subscription)->event('subscription.canceled')->withProperties(['at_period_end' => $atPeriodEnd, 'reason' => $reason])->log($atPeriodEnd ? 'Cancelled at period end'.($subscription->current_period_ends_at ? ' ('.$subscription->current_period_ends_at->format('M j, Y').')' : '').($reason ? ': '.$reason : '') : 'Cancelled now'.($reason ? ': '.$reason : ''));
         $this->changed($subscription->tenant);
         $this->notify($subscription, 'canceled', ['ends' => $atPeriodEnd ? $subscription->current_period_ends_at?->toFormattedDateString() : null]);
     }
@@ -282,6 +282,8 @@ final readonly class SubscriptionService
             throw new BillingException(__('This is already the current plan. Choose a different one.'));
         }
         $fromPrice = $subscription->plan_price_id;
+        $fromName = $subscription->planPrice?->plan?->name;
+        $price->loadMissing('plan');
         if ($price->currency_code !== $subscription->currency_code && $this->onGateway($subscription)) {
             throw new BillingException(__('Choose a price in :currency, or cancel and subscribe again in the other currency.', ['currency' => $subscription->currency_code]));
         }
@@ -304,7 +306,15 @@ final readonly class SubscriptionService
             $this->within($subscription->tenant, fn () => $subscription->forceFill(['pending_plan_price_id' => $price->id])->save());
         }
 
-        activity('billing')->causedBy($by)->performedOn($subscription)->event('subscription.swapped')->withProperties(['from' => $fromPrice, 'to' => $price->id, 'now' => $upgrade])->log('Changed plan');
+        activity('billing')->causedBy($by)->performedOn($subscription)->event('subscription.swapped')->withProperties(['from' => $fromPrice, 'to' => $price->id, 'now' => $upgrade, 'charge' => $charge])
+            ->log('Changed plan '.($fromName ?? '?').' → '.($price->plan->name ?? '?').' ('.match (true) {
+                ! $upgrade => 'at period end',
+                $subscription->onTrial() => 'no charge, trial',
+                ! $this->onGateway($subscription) => 'no charge, '.$subscription->gateway->value,
+                $url !== null => 'awaiting payer approval',
+                $charge => 'prorated charge',
+                default => 'no charge until renewal',
+            }.')');
         $this->changed($subscription->tenant);
         if ($upgrade && $url === null) {
             $this->notify($subscription->refresh(), 'plan_changed', ['amount' => $price->amount()->format().' / '.$price->interval->value]);
@@ -381,7 +391,8 @@ final readonly class SubscriptionService
         $end = $from->addDays($days);
 
         $this->within($subscription->tenant, fn () => $subscription->forceFill(['status' => SubscriptionStatus::Trialing, 'trial_ends_at' => $end, 'current_period_ends_at' => $end, 'ended_at' => null, 'trial_reminded_at' => null])->save());
-        activity('billing')->causedBy($by)->performedOn($subscription)->event('subscription.trial_extended')->withProperties(['days' => $days])->log('Extended a trial');
+        activity('billing')->causedBy($by)->performedOn($subscription)->event('subscription.trial_extended')->withProperties(['days' => $days, 'from' => $from->toDateString(), 'to' => $end->toDateString()])
+            ->log('Extended trial by '.$days.' '.($days === 1 ? 'day' : 'days').' ('.$from->format('M j').' → '.$end->format('M j, Y').')');
         $this->changed($subscription->tenant);
     }
 

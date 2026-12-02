@@ -114,6 +114,19 @@ class ViewTenant extends ViewRecord
             ->latest('id')->limit(100)->get();
     }
 
+    /**
+     * Specific billing actions for the Subscription tab (trial extended, plan changed, cancelled, refunds …).
+     *
+     * @return Collection<int, Activity>
+     */
+    public function billingEvents(): Collection
+    {
+        return Activity::query()->with('causer')->where('tenant_id', $this->tenant()->id)
+            ->where(fn ($q) => $q->where('event', 'like', 'subscription.%')->orWhere('event', 'like', 'payment.%')->orWhere('event', 'like', 'invoice.%')->orWhereIn('event', ['tenant.plan_started', 'tenant.comp_given']))
+            ->whereNotIn('event', ['subscription.created', 'subscription.updated', 'subscription.deleted', 'subscription_payment.created', 'subscription_payment.updated'])
+            ->latest('id')->limit(50)->get();
+    }
+
     /** @return Collection<int, TenantNote> */
     public function notes(): Collection
     {
