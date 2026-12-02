@@ -6,7 +6,7 @@
 
             @if ($page->slug === 'contact')
                 @if ($email = $settings->get('platform.support_email'))
-                    <p class="mt-4 text-lg">{{ __('Email:') }} <a class="font-bold text-tomato-700 underline" href="mailto:{{ $email }}">{{ $email }}</a></p>
+                    <p class="mt-4 text-lg">{{ __('Email our support team at') }} <a class="font-bold text-tomato-700 underline" href="mailto:{{ $email }}">{{ $email }}</a>{{ __(', or use the form below.') }}</p>
                 @endif
 
                 @if (session('contact_sent'))

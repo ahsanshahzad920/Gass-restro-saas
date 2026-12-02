@@ -127,7 +127,7 @@ class AuditLog extends Page implements HasTable
                 SelectFilter::make('subject_type')->label(__('Target type'))
                     ->options(fn (): array => Activity::query()->whereNotNull('subject_type')->distinct()->pluck('subject_type')->mapWithKeys(fn (string $t): array => [$t => class_basename($t)])->all()),
                 SelectFilter::make('tenant_id')->label(__('Restaurant'))->searchable()
-                    ->options(fn (): array => Tenant::query()->orderBy('name')->pluck('name', 'id')->all())
+                    ->options(fn (): array => Tenant::options())
                     ->query(fn (Builder $query, array $data) => $data['value'] ? $query->where(fn (Builder $q) => $q->where('tenant_id', $data['value'])->orWhere(fn (Builder $s) => $s->where('subject_type', (new Tenant)->getMorphClass())->where('subject_id', $data['value']))) : $query),
                 SelectFilter::make('event')->label(__('Action'))->searchable()
                     ->options(fn (): array => Activity::query()->whereNotNull('event')->distinct()->orderBy('event')->limit(300)->pluck('event', 'event')->all()),

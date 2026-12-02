@@ -30,7 +30,7 @@ class PastDueSubscriptions extends DashboardTable
         return $table->query($this->metrics()->subs()->with(['tenant', 'plan'])->where('status', 'past_due')->orderBy('grace_ends_at')->limit(10))
             ->recordUrl(fn (Subscription $record): ?string => $record->tenant ? url('admin/tenants/'.$record->tenant->getRouteKey()) : null)
             ->columns([
-                TextColumn::make('tenant.name')->label(__('Restaurant')),
+                TextColumn::make('tenant.name')->label(__('Restaurant'))->description(fn ($record): ?string => $record->tenant?->slug),
                 TextColumn::make('amount_minor')->label(__('Amount'))->formatStateUsing(fn (Subscription $record): string => (new Money($record->amount_minor, $record->currency_code))->format()),
                 TextColumn::make('grace_ends_at')->label(__('Grace ends'))->since()->placeholder('—'),
             ]);

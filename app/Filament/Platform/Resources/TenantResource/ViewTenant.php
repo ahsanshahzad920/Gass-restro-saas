@@ -143,6 +143,43 @@ class ViewTenant extends ViewRecord
         Notification::make()->title(__('Note added.'))->success()->send();
     }
 
+    /** The author may change their note for 15 minutes; anyone with tenants.update at any time. */
+    public function canChangeNote(TenantNote $note): bool
+    {
+        $me = auth()->user();
+
+        return ($me?->canPlatform('tenants.update') ?? false)
+            || ($note->user_id === $me?->id && $note->created_at !== null && $note->created_at->gt(now()->subMinutes(15)));
+    }
+
+    private function ownNote(int $id): TenantNote
+    {
+        $note = TenantNote::query()->where('tenant_id', $this->tenant()->id)->findOrFail($id);
+        abort_unless($this->canChangeNote($note), 403, __('You can no longer change this note.'));
+
+        return $note;
+    }
+
+    public function updateNote(int $id, string $body): void
+    {
+        $note = $this->ownNote($id);
+        validator(['body' => $body], ['body' => ['required', 'string', 'max:5000']])->validate();
+        $before = $note->body;
+        $note->forceFill(['body' => $body])->save();
+        activity('platform')->causedBy(auth()->user())->performedOn($this->tenant())->event('tenant.note_edited')
+            ->withProperties(['note_id' => $note->id, 'changes' => ['body' => ['before' => $before, 'after' => $body]]])->log('Edited a note — '.$this->tenant()->name);
+        Notification::make()->title(__('Note updated.'))->success()->send();
+    }
+
+    public function deleteNote(int $id): void
+    {
+        $note = $this->ownNote($id);
+        activity('platform')->causedBy(auth()->user())->performedOn($this->tenant())->event('tenant.note_deleted')
+            ->withProperties(['note_id' => $note->id, 'body' => $note->body])->log('Deleted a note — '.$this->tenant()->name);
+        $note->delete();
+        Notification::make()->title(__('Note deleted.'))->success()->send();
+    }
+
     public function verifyDomain(int $id): void
     {
         abort_unless(auth()->user()?->canPlatform('tenants.update') ?? false, 403);

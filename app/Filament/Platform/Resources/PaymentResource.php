@@ -81,7 +81,7 @@ class PaymentResource extends PlatformResource
     public static function getGlobalSearchResultTitle(Model $record): string
     {
         /** @var SubscriptionPayment $record */
-        return ($record->invoice->number ?? $record->gateway_reference ?? '?').' · '.($record->subscription->tenant->name ?? '');
+        return ($record->invoice->number ?? $record->gateway_reference ?? '?').' · '.($record->subscription?->tenant?->label() ?? '');
     }
 
     public static function getGlobalSearchResultDetails(Model $record): array
@@ -134,7 +134,7 @@ class PaymentResource extends PlatformResource
             ->columns([
                 TextColumn::make('paid_at')->label(__('Date'))->dateTime()->sortable()->placeholder(fn (SubscriptionPayment $record): string => (string) $record->created_at?->toDayDateTimeString()),
                 TextColumn::make('subscription.tenant.name')->label(__('Restaurant'))->searchable()
-                    ->description(fn (SubscriptionPayment $record): string => (string) $record->subscription?->plan?->name),
+                    ->description(fn (SubscriptionPayment $record): string => (string) $record->subscription?->tenant?->slug.' · '.$record->subscription?->plan?->name),
                 TextColumn::make('amount_minor')->label(__('Amount'))->sortable()
                     ->formatStateUsing(fn (SubscriptionPayment $record): string => self::money($record->amount_minor, $record->currency_code))
                     ->description(fn (SubscriptionPayment $record): ?string => $record->refunded_minor > 0 ? __('Refunded :amount', ['amount' => self::money($record->refunded_minor, $record->currency_code)]) : null),

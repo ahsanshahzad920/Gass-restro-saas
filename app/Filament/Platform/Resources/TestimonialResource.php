@@ -52,7 +52,7 @@ class TestimonialResource extends PlatformResource
             TextInput::make('author_name')->label(__('Name'))->required()->maxLength(120),
             TextInput::make('author_role')->label(__('Role and restaurant'))->maxLength(120),
             Select::make('tenant_id')->label(__('Restaurant on the platform'))->searchable()
-                ->options(fn (): array => Tenant::query()->orderBy('name')->pluck('name', 'id')->all()),
+                ->options(fn (): array => Tenant::options()),
             TextInput::make('rating')->label(__('Stars'))->numeric()->minValue(1)->maxValue(5),
             Textarea::make('quote')->label(__('Quote'))->required()->rows(3)->maxLength(600)->columnSpanFull(),
             SpatieMediaLibraryFileUpload::make('photo')->label(__('Photo'))->collection('photo')->image()->avatar()->maxSize(2048),

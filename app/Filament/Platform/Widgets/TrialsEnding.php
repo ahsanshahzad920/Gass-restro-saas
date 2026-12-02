@@ -29,7 +29,7 @@ class TrialsEnding extends DashboardTable
         return $table->query($this->metrics()->subs()->with(['tenant', 'plan'])->where('status', 'trialing')->whereBetween('trial_ends_at', [now(), now()->addDays(7)])->orderBy('trial_ends_at')->limit(10))
             ->recordUrl(fn (Subscription $record): ?string => $record->tenant ? url('admin/tenants/'.$record->tenant->getRouteKey()) : null)
             ->columns([
-                TextColumn::make('tenant.name')->label(__('Restaurant')),
+                TextColumn::make('tenant.name')->label(__('Restaurant'))->description(fn ($record): ?string => $record->tenant?->slug),
                 TextColumn::make('plan.name')->label(__('Plan')),
                 TextColumn::make('trial_ends_at')->label(__('Ends'))->since(),
             ]);

@@ -60,7 +60,7 @@ class SentEmailResource extends PlatformResource
                 TextColumn::make('created_at')->label(__('Sent'))->dateTime()->sortable(),
                 TextColumn::make('to')->label(__('To'))->searchable()->limit(32),
                 TextColumn::make('subject')->label(__('Subject'))->searchable()->limit(45)->wrap()->description(fn (SentEmail $record): ?string => $record->template),
-                TextColumn::make('tenant.name')->label(__('Restaurant'))->placeholder('—')->toggleable(),
+                TextColumn::make('tenant.name')->label(__('Restaurant'))->placeholder('—')->toggleable()->description(fn (SentEmail $record): ?string => $record->tenant?->slug),
                 TextColumn::make('status')->label(__('Status'))->badge()->color('success')->tooltip(__('Opens are not tracked')),
             ])
             ->filters([

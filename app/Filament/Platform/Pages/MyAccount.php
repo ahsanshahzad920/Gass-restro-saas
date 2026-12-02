@@ -107,7 +107,7 @@ class MyAccount extends Page
         ]);
         $me = $this->me();
         $me->fill(['name' => $data['name'], 'phone' => $data['phone'], 'timezone' => $data['timezone'], 'locale' => $data['locale']]);
-        $me->preferences = [...(array) $me->preferences, 'platform_notifications' => array_values(array_intersect($data['notify'], array_keys($this->notificationOptions())))];
+        $me->preferences = [...(array) $me->preferences, 'tz_set' => true, 'platform_notifications' => array_values(array_intersect($data['notify'], array_keys($this->notificationOptions())))];
         $me->save();
         Notification::make()->title(__('Saved.'))->success()->send();
     }

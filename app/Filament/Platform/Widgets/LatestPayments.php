@@ -29,7 +29,7 @@ class LatestPayments extends DashboardTable
     {
         return $table->query($this->metrics()->payments()->with(['subscription' => fn ($q) => $q->withoutGlobalScopes(), 'subscription.tenant'])->whereNotNull('paid_at')->latest('paid_at')->limit(10))
             ->columns([
-                TextColumn::make('subscription.tenant.name')->label(__('Restaurant')),
+                TextColumn::make('subscription.tenant.name')->label(__('Restaurant'))->description(fn ($record): ?string => $record->subscription?->tenant?->slug),
                 TextColumn::make('amount_minor')->label(__('Amount'))->formatStateUsing(fn (SubscriptionPayment $record): string => (new Money($record->amount_minor, $record->currency_code))->format()),
                 TextColumn::make('paid_at')->label(__('Paid'))->since(),
             ]);

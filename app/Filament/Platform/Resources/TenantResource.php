@@ -50,6 +50,12 @@ class TenantResource extends PlatformResource
 
     protected static ?string $recordTitleAttribute = 'name';
 
+    /** Global search: name plus subdomain (two restaurants can share a name). */
+    public static function getGlobalSearchResultTitle(Model $record): string
+    {
+        return $record instanceof Tenant ? $record->label() : (string) $record->getAttribute('name');
+    }
+
     public static function getModelLabel(): string
     {
         return __('restaurant');

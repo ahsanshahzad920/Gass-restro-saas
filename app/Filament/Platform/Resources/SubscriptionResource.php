@@ -75,7 +75,7 @@ class SubscriptionResource extends PlatformResource
     public static function getGlobalSearchResultTitle(Model $record): string
     {
         /** @var Subscription $record */
-        return ($record->tenant->name ?? '?').' · '.($record->plan->name ?? '');
+        return ($record->tenant?->label() ?? '?').' · '.($record->plan->name ?? '');
     }
 
     public static function getGlobalSearchResultDetails(Model $record): array
@@ -127,7 +127,7 @@ class SubscriptionResource extends PlatformResource
         return $table
             ->defaultSort('created_at', 'desc')
             ->columns([
-                TextColumn::make('tenant.name')->label(__('Restaurant'))->searchable(),
+                TextColumn::make('tenant.name')->label(__('Restaurant'))->searchable()->description(fn (Subscription $record): ?string => $record->tenant?->slug),
                 TextColumn::make('plan.name')->label(__('Plan'))->wrap()
                     ->description(fn (Subscription $record): ?string => $record->pendingPrice ? __('→ :plan at renewal', ['plan' => $record->pendingPrice->plan->name]) : null),
                 TextColumn::make('amount_minor')->label(__('Price'))->toggleable(isToggledHiddenByDefault: true)

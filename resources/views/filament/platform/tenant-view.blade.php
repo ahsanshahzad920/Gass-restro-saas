@@ -153,7 +153,23 @@
                 @endif
                 <ul class="grid gap-2">
                     @forelse ($this->notes() as $n)
-                        <li class="rounded-xl border bg-white p-4 text-sm dark:bg-gray-900"><p class="whitespace-pre-line">{{ $n->body }}</p><p class="mt-2 text-xs text-gray-500">{{ $n->user?->name ?? __('Unknown') }} · <time datetime="{{ $n->created_at?->toIso8601String() }}" title="{{ $n->created_at?->tz($tz)->format('M j, Y g:i A T') }}">{{ $n->created_at?->tz($tz)->format('M j, Y g:i A') }}</time></p></li>
+                        <li wire:key="note-{{ $n->id }}" x-data="{ editing: false, body: @js($n->body) }" class="rounded-xl border bg-white p-4 text-sm dark:bg-gray-900">
+                            <p x-show="!editing" class="whitespace-pre-line">{{ $n->body }}</p>
+                            <div x-show="editing" x-cloak class="grid gap-2">
+                                <label class="sr-only" for="note-edit-{{ $n->id }}">{{ __('Edit note') }}</label>
+                                <textarea id="note-edit-{{ $n->id }}" x-model="body" rows="3" maxlength="5000" class="fi-input rounded-lg border px-3 py-2"></textarea>
+                                <div class="flex gap-2">
+                                    <x-filament::button size="xs" x-on:click="$wire.updateNote({{ $n->id }}, body).then(() => editing = false)">{{ __('Save') }}</x-filament::button>
+                                    <x-filament::button size="xs" color="gray" x-on:click="editing = false; body = @js($n->body)">{{ __('Cancel') }}</x-filament::button>
+                                </div>
+                            </div>
+                            <p class="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-500">{{ $n->user?->name ?? __('Unknown') }} · <time datetime="{{ $n->created_at?->toIso8601String() }}" title="{{ $n->created_at?->tz($tz)->format('M j, Y g:i A T') }}">{{ $n->created_at?->tz($tz)->format('M j, Y g:i A') }}</time>@if ($n->updated_at && $n->created_at && $n->updated_at->gt($n->created_at->addSeconds(5))) · {{ __('edited') }}@endif
+                                @if ($this->canChangeNote($n))
+                                    <button type="button" x-show="!editing" x-on:click="editing = true" class="ms-auto font-semibold text-primary-700 underline">{{ __('Edit') }}</button>
+                                    <button type="button" x-show="!editing" wire:click="deleteNote({{ $n->id }})" wire:confirm="{{ __('Delete this note? This cannot be undone.') }}" class="font-semibold text-danger-700 underline">{{ __('Delete') }}</button>
+                                @endif
+                            </p>
+                        </li>
                     @empty
                         <li class="text-sm text-gray-500">{{ __('No notes yet.') }}</li>
                     @endforelse

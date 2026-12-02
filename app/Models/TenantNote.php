@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int|null $user_id
  * @property string $body
  * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
  */
 class TenantNote extends Model
 {

@@ -147,7 +147,7 @@ class LandingSeeder extends Seeder
         $updated = now()->format('j F Y');
         $pages = [
             'about' => ['About us', "We build restaurant software for independent restaurants: an ordering website, POS, kitchen display, QR table ordering, reservations and loyalty in one place, for a flat monthly price.\n\nWe believe a restaurant should own its customers and its orders. That is why we take no commission on orders and why every restaurant can download all of its data at any time.\n\nQuestions or ideas? Use the contact page and a person will reply."],
-            'contact' => ['Contact', "We read every message. Email our support team at the address below and we usually reply within one business day.\n\nIf you already have a restaurant with us, include your restaurant's web address so we can find it quickly."],
+            'contact' => ['Contact', "We read every message and usually reply within one business day.\n\nIf you already have a restaurant with us, include your restaurant's web address so we can find it quickly."],
             'terms' => ['Terms of Service', <<<MD
 *Draft. Last updated {$updated}. Have it reviewed by a lawyer before relying on it.*
 

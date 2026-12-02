@@ -115,6 +115,25 @@ class Tenant extends BaseTenant
             ->first()->domain ?? $this->subdomain();
     }
 
+    /** Name plus subdomain, so restaurants with the same name can be told apart in lists, selects and search. */
+    public function label(): string
+    {
+        return $this->name.' · '.$this->slug;
+    }
+
+    /** @return array<string, string> id => "Name · subdomain" for selects */
+    public static function options(): array
+    {
+        $out = [];
+        foreach (self::query()->orderBy('name')->get(['id', 'name', 'slug']) as $t) {
+            if ($t instanceof self) {
+                $out[(string) $t->getKey()] = $t->label();
+            }
+        }
+
+        return $out;
+    }
+
     public function url(string $path = '', ?string $host = null): string
     {
         $port = config('dinein.port');
