@@ -215,3 +215,8 @@ Small choices made while building, so nobody has to guess later. Newest last.
 - Subscriptions: timeline (activity, payments, trial/cancel/end dates), "Sync from gateway" (Stripe/PayPal refresh() pulls the remote state), "Open in Stripe/PayPal" (test or live dashboard from the gateway settings), currency filter. Resume was already there. Demo subscriptions (ids "demo_…") hide sync and gateway links.
 - Payments: invoice preview (signed inline PDF in a modal), download, resend invoice email, details drawer (gateway ids, failure reason, bank reference, link to the matching raw webhook), Stripe retry (charges the subscription's latest open invoice), date/status/gateway/currency filters, CSV export of the current filters (reports.export) and bulk ZIP of up to 200 PDFs. Card brand/last 4 and gateway fees are not stored by us; the drawer says so and links to the gateway.
 - Refund is disabled with the tooltip "Demo payment — no gateway record" for demo payments, and refused on the server too.
+
+## E. Webhook events (2026-12-02)
+- Platform › Billing › Webhook events lists every stored Stripe/PayPal event: gateway, type, event id, received, status, processing time (new `processing_ms`, measured by ProcessBillingWebhook), tries and error. Details show the error and the pretty-printed payload. Reprocess and Mark ignored (single and bulk) need webhooks.reprocess; reprocessing is safe because payments are idempotent per gateway reference.
+- Retention: `webhooks:prune` runs daily and deletes processed/ignored events older than `billing.webhook_retention_days` (default 90, minimum 7); failed events are kept until handled.
+- Payment gateways shows when each gateway last sent a webhook.

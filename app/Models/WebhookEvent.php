@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property array<array-key, mixed> $payload
  * @property string|null $error
  * @property int $attempts
+ * @property int|null $processing_ms
  * @property CarbonImmutable|null $processed_at
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at

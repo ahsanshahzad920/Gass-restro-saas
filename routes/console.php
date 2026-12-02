@@ -24,3 +24,4 @@ Schedule::command('permissions:expire-overrides')->everyFifteenMinutes()->onOneS
 // Heartbeat for Platform › System health and the dashboard banner (scheduler must run every minute).
 Schedule::call(fn () => Cache::put('scheduler:heartbeat', now()->toIso8601String(), now()->addDay()))->everyMinute()->name('scheduler-heartbeat');
 Schedule::command('tenants:purge --deleted')->dailyAt('02:30')->onOneServer();
+Schedule::command('webhooks:prune')->dailyAt('03:10')->onOneServer();

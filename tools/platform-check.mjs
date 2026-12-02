@@ -29,7 +29,7 @@ async function visit(email, paths) {
 
 const admin = ['/admin', '/admin/tenants', '/admin/tenants/create', '/admin/tenants/01m8q2btn499d2292fd38z9dbk', '/admin/plans', '/admin/plan-features', '/admin/subscriptions', '/admin/payments', '/admin/coupons', '/admin/gateways',
     '/admin/landing', '/admin/faqs', '/admin/testimonials', '/admin/posts', '/admin/pages', '/admin/announcements', '/admin/settings', '/admin/users', '/admin/roles', '/admin/permissions', '/admin/my-account',
-    '/admin/audit', '/admin/health', '/admin/reports'];
+    '/admin/audit', '/admin/health', '/admin/reports', '/admin/webhooks'];
 const results = {
     admin: await visit('admin@example.com', admin),
     finance: await visit('finance@example.com', ['/admin', '/admin/payments']),

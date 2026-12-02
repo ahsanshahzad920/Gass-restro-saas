@@ -10,7 +10,9 @@ use App\Enums\PaymentGateway as GatewayKey;
 use App\Filament\Platform\Concerns\HasPlatformPermission;
 use App\Models\PlatformGateway;
 use App\Models\User;
+use App\Models\WebhookEvent;
 use BackedEnum;
+use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -79,14 +81,14 @@ class PaymentGateways extends Page
         $saved = fn (string $gateway, string $field): string => (app(Gateways::class)->credentials(GatewayKey::from($gateway))[$field] ?? '') !== '' ? __('Saved. Leave empty to keep it.') : __('Not set');
 
         return $schema->statePath('data')->components([
-            Section::make('Stripe')->columns(2)->description(__('Webhook URL: :url · events: checkout.session.completed, customer.subscription.*, invoice.paid, invoice.payment_failed, charge.refunded', ['url' => route('webhooks.billing', 'stripe')]))->schema([
+            Section::make('Stripe')->columns(2)->description(self::lastHook('stripe').' · '.__('Webhook URL: :url · events: checkout.session.completed, customer.subscription.*, invoice.paid, invoice.payment_failed, charge.refunded', ['url' => route('webhooks.billing', 'stripe')]))->schema([
                 Toggle::make('stripe.is_enabled')->label(__('Offer card payments')),
                 Toggle::make('stripe.is_test_mode')->label(__('Test mode'))->helperText(__('Use sk_test_ keys in test mode.')),
                 TextInput::make('stripe.key')->label(__('Publishable key'))->maxLength(255)->visible(fn (): bool => auth()->user()?->canPlatform('gateways.view_keys') ?? false),
                 TextInput::make('stripe.secret')->label(__('Secret key'))->password()->revealable()->maxLength(255)->placeholder($saved('stripe', 'secret')),
                 TextInput::make('stripe.webhook_secret')->label(__('Webhook signing secret'))->password()->revealable()->maxLength(255)->placeholder($saved('stripe', 'webhook_secret')),
             ]),
-            Section::make('PayPal')->columns(2)->description(__('Webhook URL: :url · events: BILLING.SUBSCRIPTION.*, PAYMENT.SALE.COMPLETED, PAYMENT.SALE.REFUNDED, PAYMENT.SALE.REVERSED', ['url' => route('webhooks.billing', 'paypal')]))->schema([
+            Section::make('PayPal')->columns(2)->description(self::lastHook('paypal').' · '.__('Webhook URL: :url · events: BILLING.SUBSCRIPTION.*, PAYMENT.SALE.COMPLETED, PAYMENT.SALE.REFUNDED, PAYMENT.SALE.REVERSED', ['url' => route('webhooks.billing', 'paypal')]))->schema([
                 Toggle::make('paypal.is_enabled')->label(__('Offer PayPal')),
                 Toggle::make('paypal.is_test_mode')->label(__('Sandbox')),
                 TextInput::make('paypal.client_id')->label(__('Client ID'))->maxLength(255)->visible(fn (): bool => auth()->user()?->canPlatform('gateways.view_keys') ?? false),
@@ -94,6 +96,13 @@ class PaymentGateways extends Page
                 TextInput::make('paypal.webhook_id')->label(__('Webhook ID'))->maxLength(255)->visible(fn (): bool => auth()->user()?->canPlatform('gateways.view_keys') ?? false),
             ]),
         ]);
+    }
+
+    private static function lastHook(string $gateway): string
+    {
+        $at = WebhookEvent::query()->where('gateway', $gateway)->max('created_at');
+
+        return $at ? __('Last webhook received :t', ['t' => CarbonImmutable::parse($at)->diffForHumans()]) : __('No webhook received yet');
     }
 
     public function save(): void

@@ -34,12 +34,13 @@ final class ProcessBillingWebhook implements ShouldQueue
         }
 
         $event->forceFill(['attempts' => $event->attempts + 1])->save();
+        $started = hrtime(true);
 
         try {
             $handled = $gateways->get($event->gateway)->handleWebhook($event);
-            $event->forceFill(['status' => $handled ? WebhookStatus::Processed : WebhookStatus::Ignored, 'processed_at' => now(), 'error' => null])->save();
+            $event->forceFill(['status' => $handled ? WebhookStatus::Processed : WebhookStatus::Ignored, 'processed_at' => now(), 'error' => null, 'processing_ms' => (int) ((hrtime(true) - $started) / 1_000_000)])->save();
         } catch (Throwable $e) {
-            $event->forceFill(['status' => WebhookStatus::Failed, 'error' => mb_substr($e->getMessage(), 0, 2000)])->save();
+            $event->forceFill(['status' => WebhookStatus::Failed, 'error' => mb_substr($e->getMessage(), 0, 2000), 'processing_ms' => (int) ((hrtime(true) - $started) / 1_000_000)])->save();
 
             throw $e;
         }
