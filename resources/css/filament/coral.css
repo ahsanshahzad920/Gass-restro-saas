@@ -815,3 +815,69 @@ body.coral-page .panel {
     .fi-body .fi-ta-actions-header-cell,
     .fi-body .fi-ta-selection-cell { background-color: var(--table-head); }
 }
+
+/* ---------- Shell round 2: solid top bar, flex sidebar with pinned footer, thin scrollbar, icon rail ---------- */
+@layer components {
+    .fi-body .fi-topbar-ctn {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+    }
+
+    .fi-body .fi-topbar {
+        background: rgb(255 255 255 / 0.8);
+        backdrop-filter: blur(12px);
+        border-bottom: 1px solid var(--card-border);
+    }
+
+    .dark .fi-body .fi-topbar { background: rgb(36 28 25 / 0.85); }
+
+    .fi-body .fi-topbar .c-topbar-btn {
+        width: 40px;
+        height: 40px;
+        border-radius: 999px;
+        background: var(--card-solid);
+        border: 1px solid var(--card-border);
+        color: var(--text-icon);
+    }
+
+    .fi-body .fi-topbar-end,
+    .fi-body .fi-topbar > :last-child { gap: 0.6rem; }
+
+    .fi-body .fi-main-sidebar {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+    .fi-body .fi-sidebar-nav {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        scrollbar-width: thin;
+        scrollbar-color: #e7d6cf transparent;
+    }
+
+    .fi-body .fi-sidebar-nav::-webkit-scrollbar { width: 6px; }
+    .fi-body .fi-sidebar-nav::-webkit-scrollbar-button { display: none; height: 0; }
+    .fi-body .fi-sidebar-nav::-webkit-scrollbar-thumb { border-radius: 999px; background: #e7d6cf; }
+    .fi-body .fi-sidebar-nav::-webkit-scrollbar-track { background: transparent; }
+
+    .fi-body .fi-sidebar-footer,
+    .fi-body .fi-main-sidebar > :last-child:not(.fi-sidebar-nav) { flex: 0 0 auto; }
+
+    /* Long labels wrap to two lines instead of "Payments & Invoic…". */
+    .fi-body .fi-sidebar-item-label {
+        white-space: normal;
+        overflow: visible;
+        text-overflow: clip;
+        line-height: 1.25;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+    }
+
+    /* Icon rail (collapsed): hide the search label, centre icons. */
+    .fi-body .fi-main-sidebar:not(.fi-sidebar-open) .c-sidebar-search { justify-content: center; padding-inline: 0; }
+    .fi-body .fi-main-sidebar:not(.fi-sidebar-open) .c-sidebar-search-label { display: none; }
+}

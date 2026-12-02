@@ -34,7 +34,7 @@ for (const [name, email, url] of shots) {
         await p.setViewport({ width, height: width > 500 ? 900 : 844, deviceScaleFactor: 1 });
         if (email) await p.goto(`${base}/_browser/login?email=${encodeURIComponent(email)}&to=${encodeURIComponent(url)}`, { waitUntil: 'networkidle2', timeout: 120000 });
         await p.goto(base + url, { waitUntil: 'networkidle2', timeout: 120000 });
-        await new Promise((r) => setTimeout(r, 900));
+        await new Promise((r) => setTimeout(r, 2000));
         const overflow = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
         const file = `${dir}/${name}-${width}-${phase}.png`;
         await p.screenshot({ path: file, fullPage: true });
