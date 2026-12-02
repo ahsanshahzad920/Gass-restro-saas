@@ -47,7 +47,10 @@ class PlatformPanelProvider extends PanelProvider
 
             $verb = Str::between($event, 'eloquent.', ':');
             activity('platform')->causedBy(auth()->user())->performedOn($model)->event(Str::snake(class_basename($model)).'.'.$verb)
-                ->withProperties(Arr::except($verb === 'updated' ? $model->getChanges() : $model->getAttributes(), self::SECRET))
+                ->withProperties($verb === 'updated'
+                    ? ['changes' => collect(Arr::except($model->getChanges(), self::SECRET))->mapWithKeys(fn ($v, string $k): array => [$k => ['before' => $model->getOriginal($k), 'after' => $v]])->all()]
+                        + (array_intersect(array_keys($model->getChanges()), self::SECRET) !== [] ? ['secrets_changed' => array_values(array_intersect(array_keys($model->getChanges()), self::SECRET))] : [])
+                    : ['attributes' => Arr::except($model->getAttributes(), self::SECRET)])
                 ->log(ucfirst($verb).' '.Str::lower(Str::headline(class_basename($model))));
         });
     }

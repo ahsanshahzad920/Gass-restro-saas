@@ -7,6 +7,7 @@ namespace App\Jobs;
 use App\Billing\Gateways;
 use App\Enums\WebhookStatus;
 use App\Models\WebhookEvent;
+use App\Support\Platform\PlatformAlerts;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Throwable;
@@ -41,6 +42,10 @@ final class ProcessBillingWebhook implements ShouldQueue
             $event->forceFill(['status' => $handled ? WebhookStatus::Processed : WebhookStatus::Ignored, 'processed_at' => now(), 'error' => null, 'processing_ms' => (int) ((hrtime(true) - $started) / 1_000_000)])->save();
         } catch (Throwable $e) {
             $event->forceFill(['status' => WebhookStatus::Failed, 'error' => mb_substr($e->getMessage(), 0, 2000), 'processing_ms' => (int) ((hrtime(true) - $started) / 1_000_000)])->save();
+
+            if ($this->attempts() >= $this->tries) {
+                PlatformAlerts::send('webhook_failed', __('Webhook failed: :t', ['t' => $event->event_type]), mb_substr($e->getMessage(), 0, 200), url('admin/webhooks'), 'webhooks.view_any');
+            }
 
             throw $e;
         }

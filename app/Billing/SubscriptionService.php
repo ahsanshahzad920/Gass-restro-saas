@@ -20,6 +20,7 @@ use App\Models\User;
 use App\Notifications\BillingNotice;
 use App\Support\Modules\TenantModules;
 use App\Support\Money\Money;
+use App\Support\Platform\PlatformAlerts;
 use App\Support\Settings\PlatformSettings;
 use App\Support\Tenancy\TenantPlan;
 use Carbon\CarbonInterface;
@@ -130,6 +131,8 @@ final readonly class SubscriptionService
         });
 
         if ($before !== $subscription->status) {
+            activity('billing')->performedOn($subscription)->event('subscription.status_changed')
+                ->withProperties(['before' => $before->value, 'after' => $subscription->status->value, 'tenant' => $subscription->tenant?->slug])->log('Subscription '.$before->value.' → '.$subscription->status->value);
             if ($subscription->status === SubscriptionStatus::Active && $subscription->coupon !== null && $before === SubscriptionStatus::Incomplete) {
                 PlatformCoupon::query()->whereKey($subscription->coupon->id)->increment('redeemed_count');
             }
@@ -169,6 +172,7 @@ final readonly class SubscriptionService
             return $payment;
         });
 
+        activity('billing')->performedOn($payment)->event('payment.recorded')->withProperties(['amount_minor' => $amountMinor, 'currency' => $currency, 'reference' => $reference])->log('Payment recorded for '.$subscription->tenant?->name);
         $this->changed($subscription->tenant);
         $this->notify($subscription, 'receipt', [
             'amount' => (new Money($amountMinor, $currency))->format(),
@@ -190,6 +194,8 @@ final readonly class SubscriptionService
             'grace_ends_at' => $subscription->grace_ends_at ?? now()->addDays($days),
         ])->save());
 
+        activity('billing')->performedOn($subscription)->event('payment.failed')->withProperties(['reason' => $reason])->log('Payment failed for '.$subscription->tenant?->name);
+        PlatformAlerts::send('payment_failed', __('Payment failed: :r', ['r' => (string) $subscription->tenant?->name]), (string) $reason, url('admin/subscriptions'), 'subscriptions.view_any');
         $this->changed($subscription->tenant);
         $this->notify($subscription, 'payment_failed', [
             'amount' => (new Money($amountMinor ?? $subscription->amount_minor, $subscription->currency_code))->format(),

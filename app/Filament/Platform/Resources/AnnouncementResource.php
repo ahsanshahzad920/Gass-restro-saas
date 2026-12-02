@@ -99,6 +99,7 @@ class AnnouncementResource extends PlatformResource
                             }
                         }
                         $record->forceFill(['emailed_at' => now()])->save();
+                        activity('platform')->causedBy(auth()->user())->performedOn($record)->event('announcement.sent')->withProperties(['emails' => $n])->log('Emailed announcement "'.$record->title.'" to '.$n.' owners');
                         Notification::make()->title(__('Queued :n emails.', ['n' => $n]))->success()->send();
                     }),
                 DeleteAction::make(),

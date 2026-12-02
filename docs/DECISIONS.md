@@ -234,3 +234,9 @@ Small choices made while building, so nobody has to guess later. Newest last.
 - The central domain and the tenant subdomain base stay in .env (CENTRAL_DOMAIN); changing them at runtime would break sessions and routing, so the Domains tab shows them read-only.
 - The email header logo is stored but the Laravel mail layout still shows the platform name; publishing the mail theme is a follow-up.
 - Platform users without two-factor are already blocked (EnsureTwoFactorEnrolled sends them to the setup page); the Security tab only controls whether non-super-admins need it.
+
+## H. Audit log (2026-12-02)
+- activity_log has `ip` and `user_agent`, filled for every web request. Every create/update/delete made in the Platform panel is logged by the panel-wide listener; updates carry `changes` = field → {before, after}. Secret fields (password, two-factor, credentials) are never logged; their change is recorded as "secret changed: field". Gateway settings log "Stripe secret changed" per field, never values. PlatformSettings::set() logs before → after for every setting (secrets masked).
+- Billing core: subscription status changes, recorded payments and failed payments are logged even when they come from webhooks or the lifecycle (actor "System"). Tenant, subscription, payment, refund, invoice, webhook, announcement, user, role and permission actions log themselves.
+- Platform sign-ins (success and failure) are logged under "platform".
+- Audit log page: when, who, action, target (linked to its Platform page), changes as before → after, IP and browser (toggleable). Filters: actor, area, action, target type, restaurant, target user, role and date range. CSV export needs reports.export. `audit:prune` runs daily and keeps `security.audit_retention_days` (default 365) for the platform, billing and impersonation logs.

@@ -37,6 +37,9 @@ final class RecordAuthEvents
             $known = AuthLog::query()->where('user_id', $e->user->id)->where('event', 'login')->where('device', $device)->where('ip', request()->ip())->exists();
             $first = ! AuthLog::query()->where('user_id', $e->user->id)->where('event', 'login')->exists();
             $this->write('login', $e->user);
+            if ($e->user->platformRole() !== null) {
+                activity('platform')->causedBy($e->user)->performedOn($e->user)->event('auth.login')->log($e->user->email.' signed in');
+            }
             if (! $known && ! $first && $e->user->platformRole() !== null) {
                 $e->user->notify(new PlatformAccountNotice('new_device', ['device' => $device, 'ip' => request()->ip(), 'time' => now()->toDayDateTimeString()]));
             }
@@ -55,6 +58,7 @@ final class RecordAuthEvents
             $this->write('failed', $user, $email);
 
             if ($user !== null && $user->platformRole() !== null) {
+                activity('platform')->performedOn($user)->event('auth.failed')->log('Failed sign-in for '.$user->email);
                 $s = app(PlatformSettings::class);
                 $minutes = (int) $s->get('security.lock_minutes', '15');
                 $failures = AuthLog::query()->where('user_id', $user->id)->where('event', 'failed')->where('created_at', '>=', now()->subMinutes($minutes))->count();

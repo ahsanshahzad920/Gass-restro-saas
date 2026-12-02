@@ -6,6 +6,7 @@ namespace App\Filament\Platform\Pages;
 
 use App\Filament\Platform\Concerns\HasPlatformPermission;
 use App\Models\Activity;
+use App\Models\Tenant;
 use App\Models\User;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -18,7 +19,8 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Js;
+use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
 use UnitEnum;
 
@@ -51,18 +53,58 @@ class AuditLog extends Page implements HasTable
         return __('Audit log');
     }
 
+    /** Link to the record an entry is about, when the Platform panel has a page for it. */
+    private static function targetUrl(Activity $a): ?string
+    {
+        return match ($a->subject_type ? class_basename($a->subject_type) : null) {
+            'Tenant' => ($t = Tenant::withTrashed()->find($a->subject_id)) ? url('admin/tenants/'.$t->getRouteKey()) : null,
+            'User' => url('admin/users/'.$a->subject_id.'/edit'),
+            'Role' => url('admin/roles/'.$a->subject_id.'/edit'),
+            'Subscription' => url('admin/subscriptions'),
+            'SubscriptionPayment' => url('admin/payments'),
+            'WebhookEvent' => url('admin/webhooks'),
+            default => null,
+        };
+    }
+
+    /** before → after per field, or the stored details. */
+    private static function diff(Activity $a): HtmlString
+    {
+        $p = $a->properties?->toArray() ?? [];
+        if (isset($p['changes']) && is_array($p['changes'])) {
+            $rows = collect($p['changes'])->map(fn ($c, $k): string => '<span class="font-mono text-xs">'.e((string) $k).'</span>: <span class="text-danger-600 line-through">'.e(self::short($c['before'] ?? null)).'</span> → <span class="text-success-700">'.e(self::short($c['after'] ?? null)).'</span>');
+
+            return new HtmlString($rows->implode('<br>').(isset($p['secrets_changed']) ? '<br><em>'.e(__('secret changed: :f', ['f' => implode(', ', $p['secrets_changed'])])).'</em>' : ''));
+        }
+        if (array_key_exists('before', $p) && array_key_exists('after', $p)) {
+            return new HtmlString(e(self::short($p['before'])).' → '.e(self::short($p['after'])).(isset($p['setting']) ? ' <span class="font-mono text-xs">('.e((string) $p['setting']).')</span>' : ''));
+        }
+
+        return new HtmlString(e(Str::limit((string) json_encode($p, JSON_UNESCAPED_UNICODE), 120)));
+    }
+
+    private static function short(mixed $v): string
+    {
+        return Str::limit(is_scalar($v) || $v === null ? (string) ($v ?? '∅') : (string) json_encode($v), 60);
+    }
+
     public function table(Table $table): Table
     {
         return $table
-            ->query(Activity::query()->with('causer')->whereIn('log_name', ['platform', 'billing', 'impersonation', 'restaurants']))
+            ->query(Activity::query()->with('causer')->whereIn('log_name', ['platform', 'billing', 'impersonation', 'restaurants', 'security']))
             ->defaultSort('created_at', 'desc')
             ->columns([
                 TextColumn::make('created_at')->label(__('When'))->dateTime()->sortable(),
                 TextColumn::make('causer.name')->label(__('Who'))->placeholder(__('System')),
                 TextColumn::make('description')->label(__('What'))->searchable()->wrap(),
-                TextColumn::make('subject_type')->label(__('Record'))->formatStateUsing(fn (?string $state, Activity $record): string => $state ? class_basename($state).' #'.$record->subject_id : '—'),
-                TextColumn::make('properties')->label(__('Details'))->limit(80)->wrap()
-                    ->formatStateUsing(fn ($state): string => is_string($state) ? $state : (string) Js::encode($state))->toggleable(),
+                TextColumn::make('event')->label(__('Action'))->badge()->color('gray')->toggleable(),
+                TextColumn::make('subject_type')->label(__('Target'))
+                    ->formatStateUsing(fn (?string $state, Activity $record): string => $state ? class_basename($state).' #'.$record->subject_id : '—')
+                    ->url(fn (Activity $record): ?string => self::targetUrl($record)),
+                TextColumn::make('properties')->label(__('Changes'))->wrap()->toggleable()
+                    ->formatStateUsing(fn ($state, Activity $record): HtmlString => self::diff($record)),
+                TextColumn::make('ip')->label('IP')->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('user_agent')->label(__('Browser'))->limit(40)->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
                 SelectFilter::make('log_name')->label(__('Area'))->options(['platform' => __('Platform'), 'billing' => __('Billing'), 'impersonation' => __('Impersonation'), 'restaurants' => __('Restaurants')]),
@@ -75,6 +117,11 @@ class AuditLog extends Page implements HasTable
                 SelectFilter::make('role')->label(__('Role'))
                     ->options(fn (): array => Role::query()->where('tenant_id', User::PLATFORM_TEAM)->pluck('name', 'id')->all())
                     ->query(fn (Builder $query, array $data) => $data['value'] ? $query->where('subject_type', (new Role)->getMorphClass())->where('subject_id', $data['value']) : $query),
+                SelectFilter::make('subject_type')->label(__('Target type'))
+                    ->options(fn (): array => Activity::query()->whereNotNull('subject_type')->distinct()->pluck('subject_type')->mapWithKeys(fn (string $t): array => [$t => class_basename($t)])->all()),
+                SelectFilter::make('tenant_id')->label(__('Restaurant'))->searchable()
+                    ->options(fn (): array => Tenant::query()->orderBy('name')->pluck('name', 'id')->all())
+                    ->query(fn (Builder $query, array $data) => $data['value'] ? $query->where(fn (Builder $q) => $q->where('tenant_id', $data['value'])->orWhere(fn (Builder $s) => $s->where('subject_type', (new Tenant)->getMorphClass())->where('subject_id', $data['value']))) : $query),
                 SelectFilter::make('event')->label(__('Action'))->searchable()
                     ->options(fn (): array => Activity::query()->whereNotNull('event')->distinct()->orderBy('event')->limit(300)->pluck('event', 'event')->all()),
                 Filter::make('dates')->schema([

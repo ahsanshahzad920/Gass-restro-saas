@@ -20,6 +20,10 @@ class Activity extends BaseActivity
     protected static function booted(): void
     {
         static::creating(function (self $activity): void {
+            if (! app()->runningInConsole()) {
+                $activity->setAttribute('ip', request()->ip());
+                $activity->setAttribute('user_agent', mb_substr((string) request()->userAgent(), 0, 255) ?: null);
+            }
             $activity->tenant_id ??= tenant()?->getTenantKey();
             $activity->impersonator_id ??= app(Impersonation::class)->adminId();
         });

@@ -25,3 +25,4 @@ Schedule::command('permissions:expire-overrides')->everyFifteenMinutes()->onOneS
 Schedule::call(fn () => Cache::put('scheduler:heartbeat', now()->toIso8601String(), now()->addDay()))->everyMinute()->name('scheduler-heartbeat');
 Schedule::command('tenants:purge --deleted')->dailyAt('02:30')->onOneServer();
 Schedule::command('webhooks:prune')->dailyAt('03:10')->onOneServer();
+Schedule::command('audit:prune')->dailyAt('03:20')->onOneServer();

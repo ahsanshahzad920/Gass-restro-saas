@@ -123,7 +123,11 @@ class PaymentGateways extends Page
                     $creds[$field] = $value === '' ? null : $value;
                 }
             }
+            $changed = array_keys(array_diff_assoc(array_map('strval', array_filter($creds, fn ($v) => $v !== null)), array_map('strval', array_filter($row->credentials ?? [], fn ($v) => $v !== null))));
             $row->forceFill(['is_enabled' => (bool) $state[$gateway]['is_enabled'], 'is_test_mode' => (bool) $state[$gateway]['is_test_mode'], 'credentials' => $creds])->save();
+            foreach ($changed as $field) {
+                activity('platform')->causedBy(auth()->user())->event('gateway.credential_changed')->withProperties(['gateway' => $gateway, 'field' => $field])->log(ucfirst($gateway).' '.str_replace('_', ' ', $field).' changed');
+            }
         }
         activity('platform')->causedBy(auth()->user())->event('gateways.updated')->log('Updated payment gateway settings');
 
