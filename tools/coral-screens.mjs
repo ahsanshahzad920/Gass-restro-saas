@@ -19,6 +19,8 @@ const shots = [
     ['form-settings', 'admin@example.com', '/admin/settings'],
     ['restaurant-view', 'admin@example.com', '/admin/tenants/01m8sgnew5q0je15akmfx41rrx'],
     ['login', null, '/login'],
+    ['restaurant-orders', 'saffron@example.com', '/manage/saffron-house/orders'],
+    ['error-403', 'saffron@example.com', '/admin/tools/backups'],
 ];
 
 const b = await puppeteer.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: 'new', protocolTimeout: 300000, args: ['--host-resolver-rules=MAP *.localhost 127.0.0.1, MAP dinein.localhost 127.0.0.1'] });

@@ -939,3 +939,21 @@ body.coral-page .panel {
         }
     }
 }
+
+/* Filament's own hover rule for coloured buttons switches to a light shade with dark text; primary must get darker. */
+.fi-body .fi-btn.fi-color-primary:not(.fi-outlined):not(.fi-link):is(:hover, :focus-visible) {
+    background-color: var(--coral-800) !important;
+    color: #fff !important;
+}
+.fi-body .fi-btn.fi-color-primary:not(.fi-outlined):not(.fi-link):active {
+    background-color: var(--coral-900) !important;
+}
+.fi-body .fi-btn.fi-color-primary:not(.fi-outlined):not(.fi-link):is(:hover, :focus-visible, :active) :is(.fi-icon, .fi-btn-label, span) {
+    color: #fff !important;
+}
+.fi-body .fi-sidebar-item:not(.fi-active) > .fi-sidebar-item-btn:hover {
+    background-color: var(--card-tint) !important;
+}
+.dark .fi-body .fi-sidebar-item:not(.fi-active) > .fi-sidebar-item-btn:hover {
+    background-color: #2e2420 !important;
+}

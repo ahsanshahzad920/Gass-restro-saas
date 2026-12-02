@@ -24,7 +24,7 @@
         .code{margin:.9rem 0 0;font-size:13px;font-weight:600;letter-spacing:.06em;color:#746b66}
         h1{margin:.25rem 0 0;font-size:22px;font-weight:700;color:#1f1a17}
         .actions{display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem;margin-top:1.5rem}
-        .btn{display:inline-flex;align-items:center;min-height:40px;padding:0 1rem;border-radius:10px;font:600 14px/1 inherit;text-decoration:none;cursor:pointer;border:0}
+        .btn{display:inline-flex;align-items:center;min-height:40px;padding:0 1rem;border-radius:10px;font-family:inherit;font-size:14px;font-weight:600;line-height:1;text-decoration:none;cursor:pointer;border:0}
         .btn-primary{background:#b23f21;color:#fff}.btn-primary:hover{background:#8e331c}
         .btn-secondary{background:#fff;color:#4a4340;box-shadow:inset 0 0 0 1px #eadbd4}.btn-secondary:hover{background:#fdf1ec}
         .btn:focus-visible{outline:3px solid rgba(232,96,60,.5);outline-offset:2px}
