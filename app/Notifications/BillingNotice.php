@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Notifications;
 
 use App\Models\Tenant;
+use App\Support\Mail\EmailTemplates;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -52,7 +53,22 @@ class BillingNotice extends Notification implements ShouldQueue
             default => [(string) ($d['title'] ?? config('app.name')), [(string) ($d['body'] ?? '')], __('Open dashboard'), $this->tenant !== null ? route('filament.restaurant.pages.hub', $this->tenant->slug) : url('/')],
         };
 
-        $mail = (new MailMessage)->subject($subject);
+        $key = match ($this->event) {
+            'trial_ending' => ($d['days'] ?? '3') === '1' ? 'trial_ending_1d' : 'trial_ending_3d',
+            'welcome', 'receipt', 'payment_failed', 'canceled', 'plan_changed' => $this->event,
+            default => null,
+        };
+        $headers = function ($m) use ($key): void {
+            $m->getHeaders()->addTextHeader('X-Template', $key ?? 'billing.'.$this->event);
+            if ($this->tenant !== null) {
+                $m->getHeaders()->addTextHeader('X-Tenant', (string) $this->tenant->id);
+            }
+        };
+        if ($key !== null && ($custom = EmailTemplates::mail($key, [...$d, 'name' => (string) ($notifiable->name ?? ''), 'url' => $url])) !== null) {
+            return $custom->withSymfonyMessage($headers);
+        }
+
+        $mail = (new MailMessage)->subject($subject)->withSymfonyMessage($headers);
         foreach (array_filter($lines) as $line) {
             $mail->line($line);
         }

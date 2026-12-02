@@ -27,6 +27,7 @@ use App\Listeners\Growth\RewardCompletedOrders;
 use App\Listeners\Inventory\DeductStockOnCompletion;
 use App\Listeners\Pos\QueuePrintJobs;
 use App\Listeners\RecordAuthEvents;
+use App\Listeners\RecordSentEmail;
 use App\Models\PersonalAccessToken;
 use App\Models\Reservation;
 use App\Models\Subscription;
@@ -48,6 +49,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Events\MigrationsEnded;
 use Illuminate\Http\Middleware\TrustProxies;
+use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Notifications\Channels\DatabaseChannel;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Date;
@@ -81,6 +83,7 @@ class AppServiceProvider extends ServiceProvider
         // Website themes: each folder under resources/themes becomes a view namespace theme-{key}.
         $this->app->make(ThemeRegistry::class)->all();
         Event::subscribe(RecordAuthEvents::class);
+        Event::listen(MessageSent::class, RecordSentEmail::class);
         Reservation::observe(ReservationObserver::class);
         PlanLimits::register();
         Event::listen([OrderCompleted::class, OrderRefunded::class], DeductStockOnCompletion::class);

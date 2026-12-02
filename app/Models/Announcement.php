@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * A platform message to restaurants: a banner in the back office, optionally also emailed to owners.
@@ -17,6 +18,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $body
  * @property string $tone
  * @property list<int|string>|null $plan_ids
+ * @property list<string>|null $statuses
+ * @property list<string>|null $countries
  * @property bool $send_email
  * @property CarbonImmutable|null $emailed_at
  * @property CarbonImmutable|null $starts_at
@@ -27,13 +30,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class Announcement extends Model
 {
-    protected $fillable = ['title', 'body', 'tone', 'plan_ids', 'send_email', 'starts_at', 'ends_at', 'is_active'];
+    protected $fillable = ['title', 'body', 'tone', 'plan_ids', 'statuses', 'countries', 'send_email', 'starts_at', 'ends_at', 'is_active'];
 
     /** @return array<string, string> */
     protected function casts(): array
     {
         return [
             'plan_ids' => 'array',
+            'statuses' => 'array',
+            'countries' => 'array',
             'send_email' => 'boolean',
             'emailed_at' => 'datetime',
             'starts_at' => 'datetime',
@@ -66,10 +71,20 @@ class Announcement extends Model
             ->where(fn (Builder $q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()));
     }
 
-    public function reaches(?Plan $plan): bool
+    /** Whether a restaurant (on this plan) is in the audience: plan, restaurant status and country, each empty = all. */
+    public function reaches(?Plan $plan, ?Tenant $tenant = null): bool
     {
         $plans = array_map('intval', $this->plan_ids ?? []);
+        $okPlan = $plans === [] || ($plan !== null && in_array($plan->id, $plans, true));
+        $okStatus = ($this->statuses ?? []) === [] || ($tenant !== null && in_array($tenant->status->value, $this->statuses, true));
+        $okCountry = ($this->countries ?? []) === [] || ($tenant !== null && in_array((string) $tenant->country_code, $this->countries, true));
 
-        return $plans === [] || ($plan !== null && in_array($plan->id, $plans, true));
+        return $okPlan && $okStatus && $okCountry;
+    }
+
+    /** @return HasMany<AnnouncementRead, $this> */
+    public function reads(): HasMany
+    {
+        return $this->hasMany(AnnouncementRead::class);
     }
 }

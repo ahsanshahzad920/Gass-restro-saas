@@ -14,6 +14,7 @@ use App\Models\PlanPrice;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Rules\AvailableSubdomain;
+use App\Support\Platform\OwnerInvite;
 use Carbon\CarbonImmutable;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Radio;
@@ -26,7 +27,6 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 
 /** Create a restaurant for a customer: owner account (invited by email), web address, country and how it starts. */
@@ -106,7 +106,7 @@ class CreateTenantPage extends CreateRecord
         $tenant->forceFill(['status' => TenantStatus::Active])->save();
 
         if ($created) {
-            rescue(fn () => Password::broker()->sendResetLink(['email' => $email]), report: true);
+            OwnerInvite::send($email, $tenant->name);
         }
         activity('platform')->causedBy(auth()->user())->performedOn($tenant)->event('tenant.created')->withProperties(['start' => $data['start'], 'price' => $price->id])->log('Created restaurant '.$tenant->name.' by hand');
 

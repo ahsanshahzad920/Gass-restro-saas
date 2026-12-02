@@ -21,6 +21,7 @@ use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\Money\Money;
+use App\Support\Platform\OwnerInvite;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
@@ -32,7 +33,6 @@ use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Utilities\Get;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -258,7 +258,7 @@ final class TenantActions
         });
 
         if ($new) {
-            rescue(fn () => Password::broker()->sendResetLink(['email' => $user->email]), report: true);
+            OwnerInvite::send($user->email, $tenant->name);
         }
     }
 

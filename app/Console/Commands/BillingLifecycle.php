@@ -41,6 +41,13 @@ final class BillingLifecycle extends Command
         }
         $count('Trial reminders', $n);
 
+        // 1b. Trial ends within a day: one more reminder.
+        foreach ($q()->where('status', SubscriptionStatus::Trialing)->whereBetween('trial_ends_at', [now(), now()->addDay()])->get() as $s) {
+            if (Cache::add('trial-1d:'.$s->id, true, now()->addDays(3))) {
+                $service->notify($s, 'trial_ending', ['days' => '1']);
+            }
+        }
+
         // 2. Trials that ended without payment.
         $n = 0;
         foreach ($q()->where('status', SubscriptionStatus::Trialing)->where('gateway', GatewayKey::Offline)->where('trial_ends_at', '<=', now())->get() as $s) {

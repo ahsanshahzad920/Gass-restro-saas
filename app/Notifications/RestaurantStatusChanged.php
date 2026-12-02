@@ -6,6 +6,7 @@ namespace App\Notifications;
 
 use App\Enums\TenantStatus;
 use App\Models\Tenant;
+use App\Support\Mail\EmailTemplates;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -33,6 +34,10 @@ class RestaurantStatusChanged extends Notification implements ShouldQueue
             TenantStatus::Suspended => [__(':restaurant is suspended', $name), __('Your website and dashboard are paused. Contact us if you think this is a mistake.')],
             default => [__('Update about :restaurant', $name), __('The status of your restaurant changed to: :status', ['status' => $this->status->label()])],
         };
+
+        if ($this->status === TenantStatus::Suspended && ($custom = EmailTemplates::mail('suspended', ['restaurant' => $this->tenant->name, 'reason' => (string) $this->reason])) !== null) {
+            return $custom;
+        }
 
         $mail = (new MailMessage)->subject($subject)->line($line);
 

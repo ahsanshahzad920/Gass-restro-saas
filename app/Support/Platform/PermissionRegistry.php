@@ -26,7 +26,7 @@ final class PermissionRegistry
         'coupons' => 'Coupons',
         'gateways' => 'Gateways', 'webhooks' => 'Gateways',
         'landing' => 'Website', 'faqs' => 'Website', 'testimonials' => 'Website', 'posts' => 'Website', 'pages' => 'Website', 'legal_pages' => 'Website',
-        'announcements' => 'Communication', 'emails' => 'Communication',
+        'announcements' => 'Communication', 'emails' => 'Communication', 'email_templates' => 'Communication', 'sent_emails' => 'Communication', 'contact_requests' => 'Communication',
         'settings' => 'Settings',
         'users' => 'Users & Access', 'roles' => 'Users & Access', 'permissions' => 'Users & Access', 'audit_log' => 'Users & Access',
         'reports' => 'Reports',

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Notifications;
 
+use App\Support\Mail\EmailTemplates;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -28,7 +29,15 @@ class PlatformAccountNotice extends Notification implements ShouldQueue
         $app = (string) config('app.name');
         $d = array_map(fn ($v): string => (string) $v, $this->data);
 
+        $template = ['invite' => 'platform_invite', 'owner_invite' => 'owner_invite'][$this->event] ?? null;
+        if ($template !== null && ($custom = EmailTemplates::mail($template, [...$d, 'name' => (string) ($notifiable->name ?? '')])) !== null) {
+            return $custom;
+        }
+
         return match ($this->event) {
+            'owner_invite' => (new MailMessage)->subject(__('Your restaurant :restaurant is ready on :app', ['restaurant' => $d['restaurant'] ?? '', 'app' => $app]))
+                ->line(__('Hi :name, we created :restaurant for you. Set your password to sign in.', ['name' => (string) ($notifiable->name ?? ''), 'restaurant' => $d['restaurant'] ?? '']))
+                ->action(__('Set password'), $d['url'] ?? url('/')),
             'invite' => (new MailMessage)->subject(__('You are invited to the :app platform', ['app' => $app]))
                 ->line(__(':by invited you to the :app platform team as :roles.', ['by' => $d['by'] ?? $app, 'app' => $app, 'roles' => $d['roles'] ?? '']))
                 ->line(__('Set your password, then set up two-factor authentication. The link works for :hours hours.', ['hours' => $d['hours'] ?? 72]))

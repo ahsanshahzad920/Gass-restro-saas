@@ -12,7 +12,7 @@ return [
         'dashboard' => 'Dashboard', 'widgets' => 'Dashboard widgets', 'tenants' => 'Restaurants', 'plans' => 'Plans', 'plan_features' => 'Plan features',
         'subscriptions' => 'Subscriptions', 'payments' => 'Payments', 'invoices' => 'Invoices', 'coupons' => 'Coupons', 'gateways' => 'Payment gateways',
         'webhooks' => 'Webhooks', 'landing' => 'Landing page', 'faqs' => 'FAQ', 'testimonials' => 'Testimonials', 'posts' => 'Blog', 'pages' => 'Pages',
-        'legal_pages' => 'Legal pages', 'announcements' => 'Announcements', 'emails' => 'Emails', 'settings' => 'Platform settings',
+        'legal_pages' => 'Legal pages', 'email_templates' => 'Email templates', 'sent_emails' => 'Sent emails', 'contact_requests' => 'Contact & demo requests', 'announcements' => 'Announcements', 'emails' => 'Emails', 'settings' => 'Platform settings',
         'users' => 'Users', 'roles' => 'Roles', 'permissions' => 'Permissions', 'audit_log' => 'Audit log', 'reports' => 'Reports', 'system_health' => 'System health',
     ],
     'custom' => [

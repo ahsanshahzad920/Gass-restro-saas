@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Platform\Resources;
 
+use App\Enums\TenantStatus;
 use App\Filament\Platform\PlatformResource;
 use App\Models\Announcement;
 use App\Models\Plan;
@@ -60,6 +61,10 @@ class AnnouncementResource extends PlatformResource
             Radio::make('tone')->label(__('Style'))->options(['info' => __('Information'), 'warning' => __('Warning'), 'success' => __('Good news')])->default('info')->inline(),
             Select::make('plan_ids')->label(__('Restaurants on'))->multiple()->placeholder(__('Every plan'))
                 ->options(fn (): array => Plan::query()->orderBy('sort')->pluck('name', 'id')->all()),
+            Select::make('statuses')->label(__('Restaurant status'))->multiple()->placeholder(__('Any status'))
+                ->options(collect(TenantStatus::cases())->mapWithKeys(fn (TenantStatus $s): array => [$s->value => $s->label()])->all()),
+            Select::make('countries')->label(__('Countries'))->multiple()->placeholder(__('Every country'))
+                ->options(fn (): array => Tenant::query()->whereNotNull('country_code')->distinct()->orderBy('country_code')->pluck('country_code', 'country_code')->all()),
             DateTimePicker::make('starts_at')->label(__('Show from')),
             DateTimePicker::make('ends_at')->label(__('Show until'))->after('starts_at'),
             Toggle::make('is_active')->label(__('Active'))->default(true),
@@ -77,6 +82,7 @@ class AnnouncementResource extends PlatformResource
                 TextColumn::make('ends_at')->label(__('Until'))->dateTime()->placeholder('—'),
                 IconColumn::make('is_active')->label(__('Active'))->boolean(),
                 TextColumn::make('emailed_at')->label(__('Emailed'))->since()->placeholder('—'),
+                TextColumn::make('reads_count')->label(__('Read by'))->counts('reads')->numeric(),
             ])
             ->recordActions([
                 EditAction::make()->mutateDataUsing(fn (array $data): array => $data),
@@ -87,7 +93,7 @@ class AnnouncementResource extends PlatformResource
                     ->action(function (Announcement $record): void {
                         $n = 0;
                         foreach (Tenant::query()->with(['owner', 'liveSubscription.plan'])->has('liveSubscription')->lazy(200) as $tenant) {
-                            if ($tenant->owner !== null && $record->reaches($tenant->liveSubscription?->plan)) {
+                            if ($tenant->owner !== null && $record->reaches($tenant->liveSubscription?->plan, $tenant)) {
                                 $tenant->owner->notify(new BillingNotice('announcement', $tenant, ['title' => $record->title, 'body' => $record->body]));
                                 $n++;
                             }
