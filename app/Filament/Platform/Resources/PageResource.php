@@ -18,7 +18,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use UnitEnum;
 
-/** Plain pages on the central site, e.g. /p/terms and /p/privacy, linked from the landing footer. */
+/** Plain pages on the central site, e.g. /terms and /privacy (others at /p/{slug}), linked from the landing footer. */
 class PageResource extends PlatformResource
 {
     protected static ?string $model = Page::class;

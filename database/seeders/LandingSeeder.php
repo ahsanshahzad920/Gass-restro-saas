@@ -83,7 +83,7 @@ class LandingSeeder extends Seeder
 
         $footer = LandingSection::query()->where('key', 'footer')->first();
         if ($footer !== null && empty($footer->content['items'])) {
-            $footer->forceFill(['content' => $footer->content + ['items' => [['title' => 'About', 'text' => '/p/about'], ['title' => 'Contact', 'text' => '/p/contact'], ['title' => 'Blog', 'text' => '/blog']]]])->save();
+            $footer->forceFill(['content' => $footer->content + ['items' => [['title' => 'About', 'text' => '/about'], ['title' => 'Contact', 'text' => '/contact'], ['title' => 'Blog', 'text' => '/blog']]]])->save();
         }
 
         $updated = now()->format('j F Y');

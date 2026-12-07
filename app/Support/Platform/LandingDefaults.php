@@ -71,7 +71,7 @@ final class LandingDefaults
                 'subtitle' => 'Start your free trial today. No card needed.',
                 'cta_label' => 'Create your restaurant', 'cta_url' => '/signup',
             ],
-            'footer' => ['subtitle' => 'Online ordering, POS and websites for independent restaurants.'],
+            'footer' => ['subtitle' => 'Online ordering, POS and websites for independent restaurants.', 'items' => [['title' => 'About', 'text' => '/about'], ['title' => 'Contact', 'text' => '/contact'], ['title' => 'Blog', 'text' => '/blog']]],
         ];
     }
 }

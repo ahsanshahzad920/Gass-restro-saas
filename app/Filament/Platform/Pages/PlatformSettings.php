@@ -6,6 +6,7 @@ namespace App\Filament\Platform\Pages;
 
 use App\Filament\Platform\Concerns\HasPlatformPermission;
 use App\Filament\Support\Autofill;
+use App\Http\Controllers\LandingController;
 use App\Http\Middleware\PlatformSecurity;
 use App\Models\Page as CmsPage;
 use App\Support\Settings\PlatformSettings as Settings;
@@ -140,7 +141,7 @@ class PlatformSettings extends Page
 
     public function form(Schema $schema): Schema
     {
-        $pages = fn (): array => CmsPage::query()->orderBy('slug')->get()->mapWithKeys(fn (CmsPage $p): array => [$p->slug => $p->title.' (/p/'.$p->slug.')'])->all();
+        $pages = fn (): array => CmsPage::query()->orderBy('slug')->get()->mapWithKeys(fn (CmsPage $p): array => [$p->slug => $p->title.' ('.parse_url(LandingController::pageUrl($p->slug), PHP_URL_PATH).')'])->all();
         $logo = fn (string $name, string $label) => FileUpload::make($name)->label($label)->image()->disk('public')->directory('branding')->visibility('public')->maxSize(2048);
         $saved = fn (string $key): string => app(Settings::class)->get($key) ? __('Saved. Leave empty to keep it.') : __('Not set');
 

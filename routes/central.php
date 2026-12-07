@@ -15,6 +15,7 @@ use App\Http\Controllers\BrowserTestLoginController;
 use App\Http\Controllers\BrowserTimezoneController;
 use App\Http\Controllers\ContactRequestController;
 use App\Http\Controllers\DeliveryWebhookController;
+use App\Http\Controllers\PlatformSeoController;
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\Panel\DashboardController;
@@ -46,8 +47,8 @@ Route::get('blog/{slug}', [LandingController::class, 'post'])->middleware(Mainte
 Route::view('signup', 'landing.signup')->middleware(MaintenanceWindows::class.':landing')->name('signup');
 Route::post('contact', [ContactRequestController::class, 'store'])->middleware('throttle:5,60')->name('contact.store');
 Route::post('announcements/{announcement}/read', [ContactRequestController::class, 'read'])->middleware(['auth:web', 'throttle:60,1'])->whereNumber('announcement')->name('announcements.read');
-Route::get('log-in', [LoginController::class, 'finder'])->name('login.finder');
-Route::post('log-in', [LoginController::class, 'find'])->middleware('throttle:20,1')->name('login.find');
+// One sign-in page: /login (it routes each person by role afterwards). The old finder link redirects.
+Route::permanentRedirect('log-in', '/login')->name('login.finder');
 Route::get('admin/login', [LoginController::class, 'platform'])->name('platform.login');
 
 // Platform team: accept an invite (signed + one-time token), and log in as another platform user.
@@ -60,6 +61,9 @@ Route::middleware(['auth:web', 'throttle:20,1'])->group(function (): void {
     Route::post('platform/impersonate/stop', [PlatformAccountController::class, 'stopImpersonating'])->name('platform.impersonate.stop');
     Route::post('account/browser-timezone', BrowserTimezoneController::class)->name('account.browser-timezone');
 });
+Route::get('sitemap.xml', [PlatformSeoController::class, 'sitemap'])->name('platform.sitemap');
+Route::get('robots.txt', [PlatformSeoController::class, 'robots'])->name('platform.robots');
+Route::get('llms.txt', [PlatformSeoController::class, 'llms'])->name('platform.llms');
 // Platform pages: the legal and company pages live at the top level (/privacy); any other page at /p/{slug}.
 Route::get('{slug}', [LandingController::class, 'page'])->whereIn('slug', LandingController::TOP_LEVEL_PAGES)->middleware(MaintenanceWindows::class.':landing')->name('page');
 Route::get('p/{slug}', [LandingController::class, 'otherPage'])->where('slug', '[a-z0-9-]+')->name('page.other');

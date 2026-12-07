@@ -9,7 +9,10 @@
     $pageTitle = $title ? $title.' | '.$app : ($settings->get('landing.seo_title') ?: $app.' · '.__('Restaurant ordering, POS and websites'));
     $desc = $description ?: $settings->get('landing.seo_description');
     $socials = array_filter(['Instagram' => $settings->get('landing.social_instagram'), 'Facebook' => $settings->get('landing.social_facebook'), 'LinkedIn' => $settings->get('landing.social_linkedin')]);
-    $footer ??= \App\Models\LandingSection::query()->where('key', 'footer')->where('is_visible', true)->first();
+    // No footer row yet (fresh or restored database): the default copy. A footer an admin hid stays hidden.
+    $footer ??= ($row = \App\Models\LandingSection::query()->where('key', 'footer')->first()) !== null
+        ? ($row->is_visible ? $row : null)
+        : new \App\Models\LandingSection(['key' => 'footer', 'content' => \App\Support\Platform\LandingDefaults::sections()['footer'], 'is_visible' => true]);
     $f = $footer?->content ?? [];
     if ($pages->isEmpty()) {
         $pages = \App\Models\Page::query()->where('status', \App\Enums\PublishStatus::Published)->get(['id', 'slug', 'title']);
@@ -18,7 +21,11 @@
     $currencies = \App\Models\PlanPrice::query()->where('is_active', true)->distinct()->orderBy('currency_code')->pluck('currency_code')->all() ?: ['USD'];
     $defaultCurrency = in_array('USD', $currencies, true) ? 'USD' : $currencies[0];
     $page = fn (string $slug): ?string => $pages->firstWhere('slug', $slug) ? \App\Http\Controllers\LandingController::pageUrl($slug) : null;
-    $company = collect($f['items'] ?? [])->map(fn ($l) => ['label' => $l['title'], 'url' => $l['text'] ?? '#'])->all();
+    // Stored links: /p/{slug} becomes the page's clean URL, and #section links always point at the home page.
+    // Section links: plain #anchors on the home page, /#anchors everywhere else.
+    $sectionBase = request()->routeIs('home') ? '' : rtrim(route('home'), '/').'/';
+    $link = fn (string $u): string => preg_match('#^/p/([a-z0-9-]+)$#', $u, $m) ? \App\Http\Controllers\LandingController::pageUrl($m[1]) : (str_starts_with($u, '#') ? $sectionBase.$u : (str_starts_with($u, '/') ? url($u) : $u));
+    $company = collect($f['items'] ?? [])->map(fn ($l) => ['label' => $l['title'], 'url' => $link($l['text'] ?? '#')])->all();
     $legal = array_filter([__('Terms of Service') => $page('terms'), __('Privacy Policy') => $page('privacy'), __('Refund & Cancellation Policy') => $page('refunds')]);
 @endphp
 <!DOCTYPE html>
@@ -70,16 +77,16 @@
                 {{ $app }}
             </a>
             <nav class="hidden items-center gap-7 font-semibold text-ink-soft md:flex" aria-label="{{ __('Main') }}">
-                <a href="{{ route('home') }}#features" class="hover:text-ink">{{ __('Features') }}</a>
-                <a href="{{ route('home') }}#templates" class="hover:text-ink">{{ __('Templates') }}</a>
-                <a href="{{ route('home') }}#pricing" class="hover:text-ink">{{ __('Pricing') }}</a>
-                <a href="{{ route('home') }}#faq" class="hover:text-ink">{{ __('FAQ') }}</a>
+                <a href="{{ $sectionBase }}#features" class="hover:text-ink">{{ __('Features') }}</a>
+                <a href="{{ $sectionBase }}#templates" class="hover:text-ink">{{ __('Templates') }}</a>
+                <a href="{{ $sectionBase }}#pricing" class="hover:text-ink">{{ __('Pricing') }}</a>
+                <a href="{{ $sectionBase }}#faq" class="hover:text-ink">{{ __('FAQ') }}</a>
             </nav>
             <div class="flex items-center gap-1 sm:gap-2">
                 @auth
                     <a href="{{ route('dashboard') }}" class="px-3 py-2 font-semibold">{{ __('Dashboard') }}</a>
                 @else
-                    <a href="{{ route('login.finder') }}" class="px-3 py-2 font-semibold">{{ __('Log in') }}</a>
+                    <a href="{{ route('login') }}" class="px-3 py-2 font-semibold">{{ __('Log in') }}</a>
                 @endauth
                 <a href="{{ route('signup') }}" class="lp-btn lp-btn-primary !min-h-10 !px-4 text-sm">{{ __('Start free') }}</a>
                 <button type="button" class="grid size-10 place-items-center rounded-full border border-line md:hidden" @click="open = !open" :aria-expanded="open.toString()" aria-controls="lp-menu" aria-label="{{ __('Menu') }}">
@@ -89,10 +96,10 @@
         </div>
         <nav id="lp-menu" x-show="open" x-cloak x-transition.opacity class="border-t border-line bg-paper md:hidden" aria-label="{{ __('Main') }}">
             <div class="lp-container grid gap-1 py-3 font-semibold" @click="open = false">
-                <a href="{{ route('home') }}#features" class="rounded-lg px-2 py-3">{{ __('Features') }}</a>
-                <a href="{{ route('home') }}#templates" class="rounded-lg px-2 py-3">{{ __('Templates') }}</a>
-                <a href="{{ route('home') }}#pricing" class="rounded-lg px-2 py-3">{{ __('Pricing') }}</a>
-                <a href="{{ route('home') }}#faq" class="rounded-lg px-2 py-3">{{ __('FAQ') }}</a>
+                <a href="{{ $sectionBase }}#features" class="rounded-lg px-2 py-3">{{ __('Features') }}</a>
+                <a href="{{ $sectionBase }}#templates" class="rounded-lg px-2 py-3">{{ __('Templates') }}</a>
+                <a href="{{ $sectionBase }}#pricing" class="rounded-lg px-2 py-3">{{ __('Pricing') }}</a>
+                <a href="{{ $sectionBase }}#faq" class="rounded-lg px-2 py-3">{{ __('FAQ') }}</a>
             </div>
         </nav>
     </header>
@@ -108,9 +115,9 @@
             <nav aria-labelledby="ft-product">
                 <p id="ft-product" class="font-semibold text-white">{{ __('Product') }}</p>
                 <ul class="mt-3 grid gap-2 text-sm">
-                    <li><a href="{{ route('home') }}#features" class="hover:text-white">{{ __('Features') }}</a></li>
-                    <li><a href="{{ route('home') }}#templates" class="hover:text-white">{{ __('Templates') }}</a></li>
-                    <li><a href="{{ route('home') }}#pricing" class="hover:text-white">{{ __('Pricing') }}</a></li>
+                    <li><a href="{{ $sectionBase }}#features" class="hover:text-white">{{ __('Features') }}</a></li>
+                    <li><a href="{{ $sectionBase }}#templates" class="hover:text-white">{{ __('Templates') }}</a></li>
+                    <li><a href="{{ $sectionBase }}#pricing" class="hover:text-white">{{ __('Pricing') }}</a></li>
                     <li><a href="{{ route('signup') }}" class="hover:text-white">{{ __('Start free trial') }}</a></li>
                 </ul>
             </nav>
