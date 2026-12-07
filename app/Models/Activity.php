@@ -29,7 +29,9 @@ class Activity extends BaseActivity
             $activity->tenant_id ??= tenant()?->getTenantKey();
             // Platform actions run in central context: take the restaurant from the subject (subscription, payment, invoice, tenant).
             if ($activity->tenant_id === null && $activity->relationLoaded('subject') && ($subject = $activity->getRelation('subject')) instanceof Model) {
-                $activity->tenant_id = $subject instanceof Tenant ? $subject->getKey() : ($subject->getAttributes()['tenant_id'] ?? null);
+                $owner = $subject->getAttributes()['tenant_id'] ?? null;
+                // Platform roles carry tenant_id 0 (the platform permission team), which is not a restaurant.
+                $activity->tenant_id = $subject instanceof Tenant ? $subject->getKey() : ($owner === null || (int) $owner === User::PLATFORM_TEAM ? null : $owner);
             }
             $activity->impersonator_id ??= app(Impersonation::class)->adminId();
         });
