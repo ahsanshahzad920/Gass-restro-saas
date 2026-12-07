@@ -12,7 +12,7 @@
         @hasSection('content')
             @yield('content')
         @else
-            <div class="ws-container ws-section">{{ $slot ?? '' }}</div>
+            <div class="ws-container ws-slot">{{ $slot ?? '' }}</div>
         @endif
     </main>
     @include('website.partials.site-footer')

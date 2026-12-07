@@ -15,9 +15,9 @@ enum OrderType: string
     {
         return match ($this) {
             self::Delivery => __('Delivery'),
-            self::Pickup => __('Takeaway'),
+            self::Pickup => __('Pickup'),
             self::DineIn => __('Dine in'),
-            self::Collection => __('Pick-up'),
+            self::Collection => __('Collection'),
         };
     }
 }

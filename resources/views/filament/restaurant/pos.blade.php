@@ -180,7 +180,7 @@
                     </div>
                 @else
                     <div class="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="{{ __('Order type') }}">
-                        @foreach (['dine_in' => ['armchair', __('Dine in')], 'pickup' => ['shopping-bag', __('Takeaway')], 'delivery' => ['bike', __('Delivery')], 'collection' => ['clock', __('Pick-up')]] as $value => [$icon, $label])
+                        @foreach (['dine_in' => ['armchair', __('Dine in')], 'pickup' => ['shopping-bag', __('Pickup')], 'delivery' => ['bike', __('Delivery')], 'collection' => ['clock', __('Collection')]] as $value => [$icon, $label])
                             <label @class([$tile, 'cursor-pointer grid-flow-col gap-2', $on => $orderType === $value, $off => $orderType !== $value])>
                                 <input type="radio" class="sr-only" wire:model.live="orderType" value="{{ $value }}"><x-ui.icon :name="$icon" class="size-4" />{{ $label }}
                             </label>

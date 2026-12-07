@@ -52,6 +52,10 @@
 .ws-section {
     padding-block: clamp(3rem, 7vw, 6rem);
 }
+/* Pages inside the site layout (menu, checkout, order tracker, sign-in, account): small top gap under the sticky header. */
+.ws-slot {
+    padding-block: 1.25rem clamp(2.5rem, 5vw, 4rem);
+}
 .ws-eyebrow {
     color: var(--ws-accent);
     font-weight: 600;
