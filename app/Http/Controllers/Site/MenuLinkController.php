@@ -17,7 +17,8 @@ final class MenuLinkController
     {
         $item = MenuItem::query()->where('slug', $slug)->where('is_active', true)->firstOrFail();
 
-        return redirect()->route('tenant.site.menu', ['add' => $item->id]);
+        // Temporary until the item page exists: never indexed, never in the sitemap.
+        return redirect()->route('tenant.site.menu', ['add' => $item->id])->header('X-Robots-Tag', 'noindex');
     }
 
     /** /order?cat=5&table=… → /menu/{category}?table=… (permanent). */

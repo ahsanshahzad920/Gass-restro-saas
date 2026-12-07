@@ -14,9 +14,10 @@ use Illuminate\Http\Response;
 /** Per-restaurant sitemap.xml and robots.txt. A website that is off is not indexed. */
 final class WebsiteSeoController
 {
-    public function sitemap(Website $website): Response
+    public function sitemap(): Response
     {
-        abort_unless($website->enabled(), 404);
+        // Served whenever the Website module is on (an unpublished site is still kept out of search by robots.txt).
+        abort_unless(RestaurantResource::moduleOn('website'), 404);
 
         $urls = [route('tenant.home'), route('tenant.site.menu'), route('tenant.site.about'), route('tenant.site.contact'), route('tenant.site.gallery'), route('tenant.site.faq'), route('tenant.site.team'), route('tenant.site.blog')];
         if (RestaurantResource::moduleOn('reservations')) {
@@ -45,9 +46,13 @@ final class WebsiteSeoController
 
     public function robots(Website $website): Response
     {
+        // Unpublished site: nothing indexed until the owner publishes it. Private pages are never indexed.
         $body = $website->enabled()
-            ? "User-agent: *\nDisallow: /account\nDisallow: /site/\nDisallow: /t/\nSitemap: ".route('tenant.site.sitemap')."\n"
+            ? "User-agent: *\nDisallow: /account\nDisallow: /cart\nDisallow: /checkout\nDisallow: /login\nDisallow: /register\nDisallow: /item/\nDisallow: /site/\nDisallow: /t/\n"
             : "User-agent: *\nDisallow: /\n";
+        if (RestaurantResource::moduleOn('website')) {
+            $body .= 'Sitemap: '.route('tenant.site.sitemap')."\n";
+        }
 
         return response($body, 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
     }
