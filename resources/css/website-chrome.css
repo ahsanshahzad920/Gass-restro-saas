@@ -93,3 +93,10 @@
 /* Brand fill for pills, badges and add buttons: the theme's own button colour and its readable text colour. */
 .ws { --brand: var(--ws-primary); --on-brand: #ffffff; --brand-hover: color-mix(in oklab, var(--ws-primary) 86%, #000000); }
 .ws-fastfood { --on-brand: #0e0e0e; --brand-hover: color-mix(in oklab, var(--ws-primary) 88%, #ffffff); }
+
+/* Restaurant map (reservations, contact): coordinates-based embed with an "Open in Maps" bar. */
+.ws-map { position: relative; display: grid; grid-template-rows: 1fr auto; min-block-size: 20rem; overflow: hidden; border: 1px solid var(--color-line); background: var(--color-card); }
+.ws-map-frame { inline-size: 100%; block-size: 100%; min-block-size: 16rem; border: 0; }
+.ws-map-bar { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .6rem .9rem; font-size: .9rem; }
+.ws-map-bar span { display: inline-flex; align-items: center; gap: .35rem; }
+.ws-map-open { flex: none; display: inline-flex; align-items: center; min-block-size: 2.75rem; padding-inline: 1rem; border-radius: 999px; background: var(--brand); color: var(--on-brand); font-weight: 700; }

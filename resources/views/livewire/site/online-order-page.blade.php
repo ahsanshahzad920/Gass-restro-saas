@@ -148,6 +148,7 @@
                                         <span>{{ $line['quantity'] }}</span>
                                         <button type="button" wire:click="changeQuantity({{ $i }}, 1)" @disabled($line['quantity'] >= 20) aria-label="{{ __('More :item', ['item' => $line['name']]) }}"><x-ui.icon name="plus" class="size-4" /></button>
                                     </div>
+                                    <button type="button" class="cd-edit" wire:click="editLine({{ $i }})" x-on:click="cartOpen = false" aria-label="{{ __('Edit :item', ['item' => $line['name']]) }}">{{ __('Edit') }}</button>
                                     <button type="button" class="cd-remove" wire:click="remove({{ $i }})" aria-label="{{ __('Remove :item', ['item' => $line['name']]) }}"><x-ui.icon name="trash-2" class="size-4" /></button>
                                 </div>
                             </div>
@@ -227,7 +228,7 @@
                         <button type="button" wire:click="$set('editingQty', {{ min(20, $editingQty + 1) }})" @disabled($editingQty >= 20) aria-label="{{ __('One more') }}"><x-ui.icon name="plus" class="size-4" /></button>
                     </div>
                     <button type="submit" class="btn btn-primary ms-add" wire:loading.attr="disabled" wire:target="confirmItem">
-                        {{ __('Add :n to order', ['n' => $editingQty]) }} · <x-money :minor="$this->editingTotal()" :format="$format" />
+                        {{ $editingLine !== null ? __('Update · :n', ['n' => $editingQty]) : __('Add :n to order', ['n' => $editingQty]) }} · <x-money :minor="$this->editingTotal()" :format="$format" />
                     </button>
                 </div>
             </form>

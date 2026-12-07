@@ -133,6 +133,9 @@ class OnlineOrderPage extends Component
     /** The item just added: drives the "Goes well with" suggestions. */
     public ?int $justAdded = null;
 
+    /** The cart line being edited in the sheet (null: a new add). */
+    public ?int $editingLine = null;
+
     public function diningTable(): ?DiningTable
     {
         return $this->table === null ? null : DiningTable::query()->with('branch')->where('qr_token', $this->table)->where('is_active', true)->first();
@@ -195,6 +198,22 @@ class OnlineOrderPage extends Component
         $this->editingAddons = [];
         $this->editingQty = 1;
         $this->editingNote = '';
+        $this->editingLine = null;
+    }
+
+    /** The cart line's "Edit": the sheet opens with that line's size, options, note and quantity; saving replaces the line. */
+    public function editLine(int $index): void
+    {
+        $line = $this->cart[$index] ?? null;
+        if ($line === null) {
+            return;
+        }
+        $this->open((int) $line['item']);
+        $this->editingVariation = $line['variation'];
+        $this->editingAddons = array_map(fn () => true, (array) $line['addons']);
+        $this->editingQty = (int) $line['quantity'];
+        $this->editingNote = (string) ($line['note'] ?? '');
+        $this->editingLine = $index;
     }
 
     /** The card's "−" for a dish without options: one fewer of its plain line. */
@@ -271,6 +290,11 @@ class OnlineOrderPage extends Component
         }
 
         $this->validate(['editingNote' => ['nullable', 'string', 'max:140'], 'editingQty' => ['integer', 'min:1', 'max:20']]);
+        if ($this->editingLine !== null && isset($this->cart[$this->editingLine])) {
+            // Editing a cart line: the old line goes, the new choice merges like any add.
+            $this->remove($this->editingLine);
+        }
+        $this->editingLine = null;
         $this->push($item, $this->editingVariation, $addons, $this->editingQty, trim($this->editingNote));
         $this->editingItem = null;
         $this->justAdded = $item->id;

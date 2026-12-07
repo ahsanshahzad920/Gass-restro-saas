@@ -12,6 +12,7 @@ use App\Support\Tenancy\HostResolver;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -255,6 +256,39 @@ final class Website
     public function tipsOn(?TenantSite $site = null): bool
     {
         return $this->flag('tips', strtoupper((string) tenant()?->country_code) === 'US', $site);
+    }
+
+    /**
+     * Home page text: the owner's own (Website → Appearance), else a neutral default built from the
+     * restaurant's name and cuisine. Never a theme's demo text (no "desi" copy on an African restaurant).
+     */
+    public function copy(string $key, ?TenantSite $site = null): string
+    {
+        $own = $this->setting($key, $site);
+        if ($own !== null && $own !== '') {
+            return $own;
+        }
+        $site ??= $this->site();
+        $name = (string) tenant()?->getAttribute('name');
+        $cuisine = $this->setting('cuisine', $site);
+        $tagline = trim((string) $site->tagline);
+        $about = trim(strip_tags((string) $site->about));
+
+        return (string) match ($key) {
+            'hero_headline' => $cuisine ? __(':cuisine food, made fresh at :name', ['cuisine' => $cuisine, 'name' => $name]) : __('Fresh food, made with care at :name', ['name' => $name]),
+            'hero_subtext' => $tagline !== '' ? $tagline : ($cuisine
+                ? __('Order your :cuisine favourites for pickup, or book a table.', ['cuisine' => mb_strtolower($cuisine)])
+                : __('Order your favourites for pickup, or book a table.')),
+            'about_title' => __('The story of :name', ['name' => $name]),
+            'about_text' => $about !== '' ? Str::limit($about, 320) : ($cuisine
+                ? __(':name cooks :cuisine dishes fresh every day, with good ingredients and a warm welcome.', ['name' => $name, 'cuisine' => mb_strtolower($cuisine)])
+                : __(':name cooks fresh every day, with good ingredients and a warm welcome.', ['name' => $name])),
+            'about_card_1' => __('Order online'),
+            'about_card_2' => __('Fresh ingredients'),
+            'about_card_3' => __('Book a table'),
+            'featured_heading' => __('Our most-loved dishes'),
+            default => '',
+        };
     }
 
     public function setting(string $key, ?TenantSite $site = null): ?string

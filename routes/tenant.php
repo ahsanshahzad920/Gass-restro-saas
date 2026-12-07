@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Site\AssistantController;
 use App\Http\Controllers\Site\CartController;
+use App\Http\Controllers\Site\CustomerAccountController;
 use App\Http\Controllers\Site\CustomerAuthController;
 use App\Http\Controllers\Site\MenuLinkController;
 use App\Http\Controllers\Site\TableMenuController;
@@ -83,6 +84,14 @@ Route::get('email/verify/{customer}/{hash}', [CustomerAuthController::class, 've
 
 Route::middleware('auth:customer')->group(function (): void {
     Route::get('account', [CustomerAuthController::class, 'account'])->name('account');
+    Route::middleware('throttle:30,1')->prefix('account')->name('account.')->group(function (): void {
+        Route::post('orders/{reference}/reorder', [CustomerAccountController::class, 'reorder'])->where('reference', '[0-9A-Za-z-]{6,24}')->name('reorder');
+        Route::post('reservations/{id}/cancel', [CustomerAccountController::class, 'cancelReservation'])->whereNumber('id')->name('reservations.cancel');
+        Route::post('reservations/{id}/change', [CustomerAccountController::class, 'changeReservation'])->whereNumber('id')->name('reservations.change');
+        Route::post('profile', [CustomerAccountController::class, 'profile'])->name('profile');
+        Route::post('addresses', [CustomerAccountController::class, 'saveAddress'])->name('addresses.store');
+        Route::post('addresses/{id}/delete', [CustomerAccountController::class, 'deleteAddress'])->whereNumber('id')->name('addresses.delete');
+    });
     Route::post('email/verification-notification', [CustomerAuthController::class, 'resendVerification'])->middleware('throttle:otp')->name('verification.send');
     Route::post('logout', [CustomerAuthController::class, 'logout'])->name('logout');
 });

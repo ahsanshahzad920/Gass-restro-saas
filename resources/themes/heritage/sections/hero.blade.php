@@ -14,8 +14,8 @@
 <section class="hx-hero" aria-labelledby="hero-title">
     <div class="hx-container hx-hero-grid">
         <div class="hx-hero-copy">
-            <h1 id="hero-title" class="hx-h1">{{ $website->setting('hero_headline', $site) ?? __('Tradition Meets Taste — Desi Dining Elevated') }}</h1>
-            <p class="hx-hero-text">{{ $website->setting('hero_subtext', $site) ?? ($site->tagline ?: __('Slow-cooked curries, smoky grills and fresh naan, made the way our family always has.')) }}</p>
+            <h1 id="hero-title" class="hx-h1">{{ $website->copy('hero_headline', $site) }}</h1>
+            <p class="hx-hero-text">{{ $website->copy('hero_subtext', $site) }}</p>
             <div class="mt-8 flex flex-wrap gap-3">
                 <a href="{{ route('tenant.site.menu') }}" class="hx-btn">{{ __('Order Now') }}</a>
                 @if (\App\Filament\Restaurant\RestaurantResource::moduleOn('reservations'))<a href="{{ route('tenant.site.reservations') }}" class="hx-btn hx-btn-outline">{{ __('Book a Table') }}</a>@endif

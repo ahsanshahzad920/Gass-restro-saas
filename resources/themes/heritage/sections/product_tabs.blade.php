@@ -8,7 +8,7 @@
 @if ($items->isNotEmpty())
     <section class="hx-section hx-soft-bg ws-reveal" aria-labelledby="product_tabs-title" id="featured" x-data="{ cat: 'all', diet: '' }">
         <div class="hx-container">
-            @include('theme-heritage::partials.title', ['id' => 'product_tabs-title', 'kicker' => __('Most loved'), 'text' => $website->heading('product_tabs', __('Our Featured Desi Food'), 'heading', $site)])
+            @include('theme-heritage::partials.title', ['id' => 'product_tabs-title', 'kicker' => __('Most loved'), 'text' => $website->heading('product_tabs', __('Our featured dishes'), 'heading', $site)])
             <div class="hx-mobile-mode">@include('theme-heritage::partials.mode', ['style' => 'pills'])</div>
             <div class="hx-filterbar">
                 <div class="hx-pills" role="group" aria-label="{{ __('Filter by category') }}">
