@@ -72,3 +72,5 @@ it('opens the item sheet from ?add= on arrival', function (): void {
     Menu::query()->create(['name' => ['en' => 'All day'], 'is_active' => true])->categories()->sync([$category->id]);
     $item = MenuItem::query()->create(['menu_category_id' => $category->id, 'name' => ['en' => 'Jollof rice'], 'price_minor' => 1000, 'is_active' => true]);
 
+    Livewire::withQueryParams(['add' => $item->id])->test(OnlineOrderPage::class)->assertSet('cart.0.item', $item->id);
+});

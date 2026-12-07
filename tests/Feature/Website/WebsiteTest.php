@@ -14,6 +14,7 @@ use App\Models\SiteSubscriber;
 use App\Models\Tenant;
 use App\Models\TenantPage;
 use App\Models\TenantSite;
+use App\Support\Modules\TenantModules;
 use App\Support\Settings\TenantSettings;
 use App\Support\Website\ThemeRegistry;
 use App\Support\Website\Website;
@@ -60,12 +61,20 @@ it('ignores preview_theme for guests and honours a signed staff preview link', f
     $this->get($link)->assertOk()->assertSee('ws-theme-fastfood', false)->assertSee('noindex', false);
 });
 
-it('sends visitors to the online menu while the website is off', function (): void {
+it('serves an unpublished website (kept out of search engines) and sends visitors to /order when the module is off', function (): void {
     $tenant = withAllModules(restaurant());
 
-    $this->get(site($tenant))->assertRedirect();
-    $this->get(site($tenant, 'about'))->assertRedirect();
+    $this->get(site($tenant))->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+    $this->get(site($tenant, 'reservations'))->assertOk()->assertSee('name="party_size"', false);
     $this->get(site($tenant, 'robots.txt'))->assertOk()->assertSee('Disallow: /');
+
+    app(TenantModules::class)->toggle($tenant, 'website', false);
+    $this->get(site($tenant))->assertRedirect(site($tenant, 'order'));
+    $this->get(site($tenant, 'about'))->assertRedirect(site($tenant, 'order'));
+    $this->get(site($tenant, 'reservations'))->assertOk();
+
+    app(TenantModules::class)->toggle($tenant, 'reservations', false);
+    $this->get(site($tenant, 'reservations'))->assertNotFound();
 });
 
 it('takes a reservation and a newsletter signup from the website', function (): void {
