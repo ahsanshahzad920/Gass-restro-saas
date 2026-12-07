@@ -5,6 +5,8 @@ declare(strict_types=1);
 use App\Enums\OrderStatus;
 use App\Enums\OrderType;
 use App\Enums\PaymentGateway;
+use App\Enums\TenantRole;
+use App\Filament\Restaurant\Pages\DeliverySettings;
 use App\Livewire\Site\CheckoutPage;
 use App\Models\Branch;
 use App\Models\Integration;
@@ -123,4 +125,20 @@ it('books the courier after payment, follows Uber webhooks, and cancels', functi
         expect($order->refresh()->delivery_status)->toBe('canceled');
     });
     Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), 'deliveries/del_1/cancel'));
+});
+
+it('shows Uber Direct keys to the owner only; a manager sees and saves just the delivery rules', function (): void {
+    fakeUber();
+    $tenant = withAllModules(restaurant());
+    deliveryReady($tenant);
+
+    inPanel($tenant, staffOf($tenant, TenantRole::Manager->value));
+    Livewire::test(DeliverySettings::class)
+        ->assertOk()->assertDontSee(__('Client secret'))->assertDontSee('cust_1')->assertSee(__('Who pays the delivery fee'))
+        ->set('data.fee_payer', 'restaurant')->call('save');
+    $config = app(UberDirect::class)->integration()->config;
+    expect($config['fee_payer'])->toBe('restaurant')->and($config['client_secret'])->toBe('sec')->and($config['status'])->toBe('connected');
+
+    inPanel($tenant);
+    Livewire::test(DeliverySettings::class)->assertSee(__('Client secret'));
 });

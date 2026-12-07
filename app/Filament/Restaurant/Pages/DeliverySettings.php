@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Filament\Restaurant\Pages;
 
+use App\Enums\TenantRole;
 use App\Filament\Restaurant\Concerns\Money;
 use App\Filament\Support\Autofill;
 use App\Models\Branch;
 use App\Models\Integration;
+use App\Models\User;
 use App\Support\Delivery\UberDirect;
 use App\Support\Payments\PaymentException;
 use BackedEnum;
@@ -59,6 +61,14 @@ class DeliverySettings extends Page
         return auth()->user()?->can('integrations.manage') ?? false;
     }
 
+    /** Keys are for the owner (and super-admins) only; managers see the delivery rules. */
+    public static function canEditKeys(): bool
+    {
+        $user = auth()->user();
+
+        return $user instanceof User && ($user->hasRole(TenantRole::Owner->value) || $user->isSuperAdmin());
+    }
+
     /** @return array<int, string> */
     public function branchOptions(): array
     {
@@ -87,7 +97,7 @@ class DeliverySettings extends Page
         $c = (array) $this->integration()->config;
         $this->form->fill([
             'is_enabled' => $this->integration()->is_enabled, 'test_mode' => ($c['test_mode'] ?? '1') === '1',
-            'customer_id' => $c['customer_id'] ?? null, 'client_id' => $c['client_id'] ?? null, 'client_secret' => null, 'signing_key' => null,
+            'customer_id' => static::canEditKeys() ? ($c['customer_id'] ?? null) : null, 'client_id' => static::canEditKeys() ? ($c['client_id'] ?? null) : null, 'client_secret' => null, 'signing_key' => null,
             'min_order_minor' => $c['min_order_minor'] ?? null, 'fee_payer' => $c['fee_payer'] ?? 'customer', 'free_over_minor' => $c['free_over_minor'] ?? null,
             'dispatch' => $c['dispatch'] ?? 'ready',
         ]);
@@ -104,14 +114,14 @@ class DeliverySettings extends Page
         $reason = ($branch = Branch::query()->find($this->branch)) !== null ? app(UberDirect::class)->unavailableReason($branch) : null;
 
         return $schema->statePath('data')->components([
-            Section::make(__('Uber Direct account'))->description($status.($reason && ($c['status'] ?? null) === 'connected' ? ' · '.$reason : ''))->columns(2)->schema([
+            Section::make(__('Uber Direct account'))->description($status.($reason && ($c['status'] ?? null) === 'connected' ? ' · '.$reason : '').(static::canEditKeys() ? '' : ' · '.__('Only the owner can see and change the keys.')))->columns(2)->schema([
                 Toggle::make('is_enabled')->label(__('Offer delivery on the website')),
-                Toggle::make('test_mode')->label(__('Test mode (robo courier, nothing is really delivered)')),
-                TextInput::make('customer_id')->label(__('Customer ID'))->autocomplete('off')->extraInputAttributes(Autofill::IGNORE, merge: true),
-                TextInput::make('client_id')->label(__('Client ID'))->autocomplete('off')->extraInputAttributes(Autofill::IGNORE, merge: true),
-                TextInput::make('client_secret')->label(__('Client secret'))->password()->revealable()->autocomplete('new-password')->helperText($hint('client_secret'))->extraInputAttributes(Autofill::IGNORE, merge: true),
-                TextInput::make('signing_key')->label(__('Webhook signing key'))->password()->revealable()->autocomplete('new-password')->helperText($hint('signing_key'))->extraInputAttributes(Autofill::IGNORE, merge: true),
-                TextInput::make('webhook_url')->label(__('Webhook URL (paste in Uber Direct → Developer → Webhooks)'))->disabled()->dehydrated(false)->columnSpanFull()
+                Toggle::make('test_mode')->visible(static::canEditKeys())->label(__('Test mode (robo courier, nothing is really delivered)')),
+                TextInput::make('customer_id')->visible(static::canEditKeys())->label(__('Customer ID'))->autocomplete('off')->extraInputAttributes(Autofill::IGNORE, merge: true),
+                TextInput::make('client_id')->visible(static::canEditKeys())->label(__('Client ID'))->autocomplete('off')->extraInputAttributes(Autofill::IGNORE, merge: true),
+                TextInput::make('client_secret')->visible(static::canEditKeys())->label(__('Client secret'))->password()->revealable()->autocomplete('new-password')->helperText($hint('client_secret'))->extraInputAttributes(Autofill::IGNORE, merge: true),
+                TextInput::make('signing_key')->visible(static::canEditKeys())->label(__('Webhook signing key'))->password()->revealable()->autocomplete('new-password')->helperText($hint('signing_key'))->extraInputAttributes(Autofill::IGNORE, merge: true),
+                TextInput::make('webhook_url')->visible(static::canEditKeys())->label(__('Webhook URL (paste in Uber Direct → Developer → Webhooks)'))->disabled()->dehydrated(false)->columnSpanFull()
                     ->formatStateUsing(fn (): string => $i->exists ? rtrim((string) config('app.url'), '/').'/webhooks/uber-direct/'.$i->ulid : __('Shown after the first save')),
             ]),
             Section::make(__('Delivery rules'))->columns(2)->schema([
@@ -135,24 +145,29 @@ class DeliverySettings extends Page
         $state = $this->form->getState();
         $i = $this->integration();
         $c = (array) $i->config;
-        foreach (['customer_id', 'client_id'] as $k) {
+        $keys = static::canEditKeys();
+        foreach ($keys ? ['customer_id', 'client_id'] : [] as $k) {
             $c[$k] = trim((string) ($state[$k] ?? ''));
         }
-        foreach (['client_secret', 'signing_key'] as $k) {
+        foreach ($keys ? ['client_secret', 'signing_key'] : [] as $k) {
             if (filled($state[$k] ?? null)) {
                 $c[$k] = trim((string) $state[$k]);
             }
         }
-        $c['test_mode'] = ! empty($state['test_mode']) ? '1' : '0';
+        if ($keys) {
+            $c['test_mode'] = ! empty($state['test_mode']) ? '1' : '0';
+        }
         foreach (['min_order_minor', 'free_over_minor'] as $k) {
             $c[$k] = filled($state[$k] ?? null) ? (string) (int) $state[$k] : null;
         }
         $c['fee_payer'] = (string) ($state['fee_payer'] ?? 'customer');
         $c['dispatch'] = (string) ($state['dispatch'] ?? 'ready');
 
-        $c['status'] = 'not_set';
-        $c['error'] = null;
-        if (filled($c['customer_id']) && filled($c['client_id']) && filled($c['client_secret'] ?? null)) {
+        if ($keys) {
+            $c['status'] = 'not_set';
+            $c['error'] = null;
+        }
+        if ($keys && filled($c['customer_id']) && filled($c['client_id']) && filled($c['client_secret'] ?? null)) {
             try {
                 $i->forceFill(['config' => $c]);
                 app(UberDirect::class)->client($i)->test();
@@ -168,7 +183,7 @@ class DeliverySettings extends Page
 
         $this->load();
         $this->dispatch('form-saved');
-        if ($c['status'] === 'invalid') {
+        if (($c['status'] ?? null) === 'invalid' && $keys) {
             throw ValidationException::withMessages(['data.client_secret' => __('Invalid keys: :reason', ['reason' => $c['error']])]);
         }
         Notification::make()->success()->title(__('Saved'))->send();
