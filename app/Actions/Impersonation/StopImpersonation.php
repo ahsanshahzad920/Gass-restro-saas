@@ -35,8 +35,9 @@ final readonly class StopImpersonation
             return;
         }
 
-        Auth::guard('web')->login($admin);
+        // State first, so the admin's return is never recorded as part of the impersonation.
         $this->impersonation->clear($request->session());
+        Auth::guard('web')->login($admin);
         $request->session()->forget(['password_hash_web', 'auth.password_confirmed_at']);
     }
 }
