@@ -171,4 +171,28 @@ final class SiteCart
     {
         $this->put([]);
     }
+
+    /**
+     * Each line's chosen size and options in small text, e.g. "Large · Extra cheese".
+     *
+     * @param  list<array<string, mixed>>  $lines
+     * @return array<int, string>
+     */
+    public function details(array $lines): array
+    {
+        $items = MenuItem::query()->with(['variations', 'addonGroups.addons'])->whereIn('id', array_column($lines, 'item'))->get()->keyBy('id');
+
+        return array_map(function (array $l) use ($items): string {
+            $item = $items->get($l['item']);
+            if ($item === null) {
+                return '';
+            }
+            $parts = $l['variation'] ? [(string) $item->variations->firstWhere('id', $l['variation'])?->name] : [];
+            foreach ($item->addonGroups->flatMap->addons->whereIn('id', array_keys((array) $l['addons'])) as $addon) {
+                $parts[] = (string) $addon->name;
+            }
+
+            return implode(' · ', array_filter($parts));
+        }, $lines);
+    }
 }

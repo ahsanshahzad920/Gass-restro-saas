@@ -1,6 +1,7 @@
 @import './website-shop.css' layer(components);
 @import './website-menu.css' layer(components);
 @import './website-chrome.css' layer(components);
+@import './website-checkout.css' layer(components);
 /* Shared website styles. Every theme imports this, then sets its own look with the --ws-* variables
    (printed per restaurant) and its own rules. Logical properties keep RTL working everywhere. */
 

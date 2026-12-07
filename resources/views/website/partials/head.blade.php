@@ -19,7 +19,7 @@
     <meta property="og:image" content="{{ $ogImage ?? $site->getFirstMediaUrl('logo') }}">
 @endif
 <meta name="twitter:card" content="summary_large_image">
-@if ($website->previewing())
+@if ($website->previewing() || request()->routeIs('tenant.site.checkout', 'tenant.site.order'))
     <meta name="robots" content="noindex">
 @endif
 <link rel="icon" href="{{ $favicon ?: asset('brand/icon.svg') }}">

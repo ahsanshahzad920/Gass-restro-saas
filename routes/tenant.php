@@ -11,7 +11,9 @@ use App\Http\Controllers\Site\WebsiteController;
 use App\Http\Controllers\Site\WebsiteFormController;
 use App\Http\Controllers\Site\WebsiteSeoController;
 use App\Http\Middleware\ServeWebsite;
+use App\Livewire\Site\CheckoutPage;
 use App\Livewire\Site\OnlineOrderPage;
+use App\Livewire\Site\OrderStatusPage;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
 
@@ -57,9 +59,11 @@ Route::get('t/{token}', TableMenuController::class)->middleware('throttle:60,1')
 Route::get('menu', OnlineOrderPage::class)->name('site.menu');
 Route::get('menu/{slug}', OnlineOrderPage::class)->where('slug', '[a-z0-9-]+')->name('online-menu');
 Route::get('item/{slug}', [MenuLinkController::class, 'item'])->where('slug', '[a-z0-9-]+')->name('site.item');
-// Cart and checkout are the side panel of the menu page.
+// The cart is the drawer on the menu page; checkout is its own page.
 Route::get('cart', fn () => redirect(route('tenant.site.menu').'#cart'))->name('site.cart');
-Route::get('checkout', fn () => redirect(route('tenant.site.menu').'#checkout'))->name('site.checkout');
+Route::get('checkout', CheckoutPage::class)->name('site.checkout');
+// After checkout: the live order tracker (the random reference is the key).
+Route::get('order/{reference}', OrderStatusPage::class)->where('reference', '[0-9A-Za-z-]{6,24}')->middleware('throttle:60,1')->name('site.order');
 // Old link: /order (with ?table, ?add, ?cat) is now /menu.
 Route::get('order', [MenuLinkController::class, 'order'])->name('order');
 

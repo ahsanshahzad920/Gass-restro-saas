@@ -65,13 +65,6 @@
         </div>
     </section>
 
-    @if ($order = $this->placedOrder())
-        <x-ui.alert tone="primary" :title="__('Thank you! Your order number is :n', ['n' => $order->daily_number])">
-            {{ __('The kitchen has it. Total :total.', ['total' => $format->format($order->total_minor)]) }}
-        </x-ui.alert>
-        <script>try{localStorage.setItem('ws-usual','1')}catch(e){}</script>
-        <div class="ws-confetti" aria-hidden="true">@for ($i = 0; $i < 24; $i++)<i style="--i: {{ $i }}"></i>@endfor</div>
-    @endif
 
     {{-- Category chips: links keep /menu/{category}. --}}
     @if ($visible->count() > 1)
@@ -120,7 +113,7 @@
     {{-- Floating cart button → cart drawer. --}}
     @if ($count > 0)
         <button type="button" class="mp-cartbar" x-on:click="cartOpen = true">
-            <span class="mp-cartbar-count">{{ $count }}</span><span>{{ __('View cart') }}</span><x-money :minor="$this->total() + $this->tip()" :format="$format" />
+            <span class="mp-cartbar-count">{{ $count }}</span><span>{{ __('View cart') }}</span><x-money :minor="$this->total()" :format="$format" />
         </button>
     @endif
 
@@ -139,54 +132,39 @@
                 </ul>
             </div>
         @endif
-            <form wire:submit="place" class="panel grid gap-3 p-4">
-                <h2 class="text-lg font-bold">{{ __('Your order') }}</h2>
-                <ul class="grid gap-3">
+            <div class="cd-body">
+                <h2 class="cd-title">{{ __('Your order') }}@if ($count > 0) <span class="co-count">{{ trans_choice(':n item|:n items', $count, ['n' => $count]) }}</span>@endif</h2>
+                <ul class="co-lines">
+                    @php $details = app(\App\Support\Website\SiteCart::class)->details($cart) @endphp
                     @forelse ($cart as $i => $line)
-                        <li class="mp-line" wire:key="line-{{ $i }}">
+                        <li class="co-line" wire:key="line-{{ $i }}">
                             <div class="min-w-0">
-                                <p class="font-semibold">{{ $line['quantity'] }} × {{ $line['name'] }}</p>
-                                @if (($line['note'] ?? '') !== '')<p class="text-sm text-ink-soft">“{{ $line['note'] }}”</p>@endif
-                            </div>
-                            <div class="mp-line-side">
-                                <x-money :minor="$line['unit'] * $line['quantity']" :format="$format" class="font-semibold" />
-                                <div class="mc-stepper is-small" role="group" aria-label="{{ __('Quantity of :item', ['item' => $line['name']]) }}">
-                                    <button type="button" wire:click="changeQuantity({{ $i }}, -1)" aria-label="{{ __('Fewer :item', ['item' => $line['name']]) }}"><x-ui.icon :name="$line['quantity'] > 1 ? 'minus' : 'x'" class="size-4" /></button>
-                                    <span>{{ $line['quantity'] }}</span>
-                                    <button type="button" wire:click="changeQuantity({{ $i }}, 1)" aria-label="{{ __('More :item', ['item' => $line['name']]) }}"><x-ui.icon name="plus" class="size-4" /></button>
+                                <p class="co-line-name">{{ $line['name'] }}</p>
+                                @if (($details[$i] ?? '') !== '')<p class="co-line-sub">{{ $details[$i] }}</p>@endif
+                                @if (($line['note'] ?? '') !== '')<p class="co-line-sub">“{{ $line['note'] }}”</p>@endif
+                                <div class="cd-line-tools">
+                                    <div class="mc-stepper is-small" role="group" aria-label="{{ __('Quantity of :item', ['item' => $line['name']]) }}">
+                                        <button type="button" wire:click="changeQuantity({{ $i }}, -1)" @disabled($line['quantity'] <= 1) aria-label="{{ __('Fewer :item', ['item' => $line['name']]) }}"><x-ui.icon name="minus" class="size-4" /></button>
+                                        <span>{{ $line['quantity'] }}</span>
+                                        <button type="button" wire:click="changeQuantity({{ $i }}, 1)" @disabled($line['quantity'] >= 20) aria-label="{{ __('More :item', ['item' => $line['name']]) }}"><x-ui.icon name="plus" class="size-4" /></button>
+                                    </div>
+                                    <button type="button" class="cd-remove" wire:click="remove({{ $i }})" aria-label="{{ __('Remove :item', ['item' => $line['name']]) }}"><x-ui.icon name="trash-2" class="size-4" /></button>
                                 </div>
                             </div>
+                            <x-money :minor="$line['unit'] * $line['quantity']" :format="$format" class="co-line-price" />
                         </li>
                     @empty
                         <li class="mp-cart-empty"><x-ui.icon name="shopping-bag" class="size-7" />{{ __('Your order is empty. Add a dish to get started.') }}</li>
                     @endforelse
                 </ul>
-                @if ($website->tipsOn() && $cart !== [])
-                    <fieldset class="grid gap-2"><legend class="font-medium">{{ __('Add a tip for the team') }}</legend>
-                        <div class="flex flex-wrap gap-2">@foreach ([0, 10, 15, 20] as $pct)<label class="btn min-h-10 {{ $tipPercent === $pct ? 'btn-primary' : 'btn-quiet' }}"><input type="radio" class="sr-only" wire:model.live="tipPercent" value="{{ $pct }}">{{ $pct === 0 ? __('No tip') : $pct.'%' }}</label>@endforeach</div>
-                        @if ($this->tip() > 0)<p class="flex justify-between text-sm"><span>{{ __('Tip') }}</span><x-money :minor="$this->tip()" :format="$format" /></p>@endif
-                    </fieldset>
-                @endif
-                <p class="flex justify-between font-bold"><span>{{ __('Total') }}@if ($note = \App\Support\Website\Website::priceNote()) <small class="font-normal text-ink-soft">({{ $note }})</small>@endif</span><x-money :minor="$this->total() + $this->tip()" :format="$format" /></p>
                 @if ($cart !== [])
-                    <label id="checkout" class="grid scroll-mt-24 gap-1"><span class="font-medium">{{ __('Your name') }}</span><input type="text" wire:model="name" class="input" maxlength="80" autocomplete="name"></label>
-                    @error('name')<p role="alert" class="text-sm text-danger">{{ $message }}</p>@enderror
-                    @unless ($diningTable)
-                        <label class="grid gap-1"><span class="font-medium">{{ __('Phone') }}</span><input type="tel" inputmode="tel" wire:model="phone" class="input" maxlength="32" autocomplete="tel"></label>
-                    @endunless
-                    @if (tenant() && app(\App\Support\Modules\TenantModules::class)->enabled(tenant(), 'growth'))
-                        <label class="grid gap-1"><span class="font-medium">{{ __('Voucher or gift code') }}</span><input type="text" wire:model="code" class="input" maxlength="40"></label>
-                    @endif
-                    <label class="grid gap-1"><span class="font-medium">{{ __('Notes for the kitchen') }}</span><textarea wire:model="notes" class="input" rows="2" maxlength="200"></textarea></label>
+                    <dl class="co-totals">
+                        <div class="is-total"><dt>{{ __('Subtotal') }}@if ($note = \App\Support\Website\Website::priceNote()) <small>({{ $note }})</small>@endif</dt><dd><x-money :minor="$this->total()" :format="$format" /></dd></div>
+                    </dl>
+                    <p class="co-fine">{{ __('Promo codes and pickup time are on the next step.') }}</p>
+                    <a href="{{ route('tenant.site.checkout', array_filter(['table' => $table])) }}" class="co-place">{{ __('Checkout') }} · <x-money :minor="$this->total()" :format="$format" /></a>
                 @endif
-                @error('code')<p role="alert" class="text-sm text-danger">{{ $message }}</p>@enderror
-                @error('lines')<p role="alert" class="text-sm text-danger">{{ $message }}</p>@enderror
-                @error('cart')<p role="alert" class="text-sm text-danger">{{ $message }}</p>@enderror
-                <button type="submit" class="btn btn-primary min-h-12" @disabled($cart === []) wire:loading.attr="disabled" wire:target="place">
-                    <span wire:loading.remove wire:target="place">{{ __('Place order') }} · <x-money :minor="$this->total() + $this->tip()" :format="$format" /></span>
-                    <span wire:loading wire:target="place">{{ __('Placing your order…') }}</span>
-                </button>
-            </form>
+            </div>
     </aside>
 
     {{-- Toast after adding, with Undo. --}}

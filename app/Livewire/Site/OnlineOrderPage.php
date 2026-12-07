@@ -4,35 +4,21 @@ declare(strict_types=1);
 
 namespace App\Livewire\Site;
 
-use App\Actions\Orders\PlaceOrder;
-use App\Enums\DiningTableStatus;
-use App\Enums\OrderChannel;
-use App\Enums\OrderType;
 use App\Enums\PreferenceSource;
 use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\CustomerPreference;
 use App\Models\DiningTable;
-use App\Models\Membership;
 use App\Models\Menu;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\OnlineMenu;
 use App\Models\Order;
-use App\Models\Tenant;
-use App\Models\User;
-use App\Support\Growth\GiftCards;
-use App\Support\Growth\Pricing;
-use App\Support\Modules\TenantModules;
-use App\Support\Notifications\NotificationHub;
 use App\Support\Website\SiteCart;
 use App\Support\Website\Website;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Cookie;
-use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
@@ -117,14 +103,6 @@ class OnlineOrderPage extends Component
         app(SiteCart::class)->put($this->cart);
     }
 
-    /** US checkout: optional tip as a percentage of the order. */
-    public int $tipPercent = 0;
-
-    public function tip(): int
-    {
-        return app(Website::class)->tipsOn() ? intdiv($this->total() * max(0, min(30, $this->tipPercent)), 100) : 0;
-    }
-
     public function onlineMenu(): ?OnlineMenu
     {
         $menus = OnlineMenu::query()->where('is_active', true);
@@ -154,16 +132,6 @@ class OnlineOrderPage extends Component
 
     /** The item just added: drives the "Goes well with" suggestions. */
     public ?int $justAdded = null;
-
-    public string $name = '';
-
-    public string $phone = '';
-
-    public string $notes = '';
-
-    public string $code = '';
-
-    public ?string $placed = null;
 
     public function diningTable(): ?DiningTable
     {
@@ -358,88 +326,11 @@ class OnlineOrderPage extends Component
         return array_sum(array_map(fn ($l) => $l['unit'] * $l['quantity'], $this->cart));
     }
 
-    /**
-     * Hook for vouchers and discounts (Customers & Growth).
-     *
-     * @return list<array<string, mixed>>
-     */
-    public function discounts(): array
-    {
-        if (! $this->growthOn() || $this->cart === []) {
-            return [];
-        }
-
-        // A gift card code pays for the order after it is placed; any other code is a voucher.
-        $code = trim($this->code);
-        $voucher = $code !== '' && ! app(Pricing::class)->isGiftCard($code) ? $code : null;
-
-        return app(Pricing::class)->discounts($this->branch(), $this->diningTable() ? OrderType::DineIn : OrderType::Pickup, $this->basket(), $this->customer(), $voucher);
-    }
-
-    private function growthOn(): bool
-    {
-        $tenant = tenant();
-
-        return $tenant instanceof Tenant && app(TenantModules::class)->enabled($tenant, 'growth');
-    }
-
-    /** @return list<array{menu_item_id: int, quantity: int, unit: int}> */
-    private function basket(): array
-    {
-        return array_map(fn ($l) => ['menu_item_id' => $l['item'], 'quantity' => $l['quantity'], 'unit' => $l['unit']], $this->cart);
-    }
-
     public function customer(): ?Customer
     {
         $customer = auth('customer')->user();
 
         return $customer instanceof Customer ? $customer : null;
-    }
-
-    public function place(): void
-    {
-        $table = $this->diningTable();
-        $this->validate(['name' => [$table ? 'nullable' : 'required', 'string', 'max:80'], 'phone' => ['nullable', 'string', 'max:32'], 'notes' => ['nullable', 'string', 'max:200']]);
-
-        $key = 'online-order:'.tenant()?->getTenantKey().':'.request()->ip();
-        if (RateLimiter::tooManyAttempts($key, 6)) {
-            throw ValidationException::withMessages(['cart' => __('Too many orders from this device. Please ask a member of staff.')]);
-        }
-        RateLimiter::hit($key, 600);
-
-        $order = app(PlaceOrder::class)->handle($this->branch(), $table ? OrderType::DineIn : OrderType::Pickup, $table ? OrderChannel::TableQr : OrderChannel::Website,
-            array_map(fn ($l) => ['menu_item_id' => $l['item'], 'variation_id' => $l['variation'], 'quantity' => $l['quantity'], 'addons' => $l['addons'], 'notes' => ($l['note'] ?? '') !== '' ? $l['note'] : null], $this->cart),
-            [
-                'table_id' => $table?->id, 'customer_name' => $this->name ?: null, 'customer_phone' => $this->phone ?: null, 'notes' => $this->notes ?: null,
-                'discounts' => $this->discounts(), 'tip_minor' => $this->tip(), 'idempotency_key' => 'web-'.Str::uuid()->toString(), 'customer_id' => $this->customer()?->id,
-            ]);
-
-        if ($table !== null) {
-            $table->forceFill(['status' => DiningTableStatus::Occupied])->save();
-        }
-
-        if ($this->growthOn() && trim($this->code) !== '' && app(Pricing::class)->isGiftCard($this->code)) {
-            app(GiftCards::class)->pay($this->code, $order);
-        }
-
-        $this->notifyStaff($order);
-        // "Order your usual again" on the fast-food theme: item ids and quantities only, for 90 days.
-        Cookie::queue('site_usual', (string) json_encode(array_map(fn ($l) => [$l['item'], $l['quantity']], array_slice($this->cart, 0, 10))), 60 * 24 * 90);
-        $this->placed = $order->reference;
-        $this->cart = [];
-    }
-
-    private function notifyStaff(Order $order): void
-    {
-        $users = User::query()->whereIn('id', Membership::query()->where('status', 'active')->select('user_id'))->get()
-            ->filter(fn ($u) => $u->can('orders.viewAny'));
-        app(NotificationHub::class)->send($users, 'orders.new_online', __('New order #:n', ['n' => $order->daily_number]),
-            $order->table_name ? __('Table :name ordered online.', ['name' => $order->table_name]) : __(':name ordered for pickup.', ['name' => $order->customer_name]));
-    }
-
-    public function placedOrder(): ?Order
-    {
-        return $this->placed === null ? null : Order::query()->where('reference', $this->placed)->first();
     }
 
     /**

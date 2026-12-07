@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\CouponType;
 use App\Enums\OrderStatus;
 use App\Filament\Restaurant\Pages\Kds;
+use App\Livewire\Site\CheckoutPage;
 use App\Livewire\Site\OnlineOrderPage;
 use App\Models\Addon;
 use App\Models\AddonGroup;
@@ -48,14 +49,21 @@ it('orders online: add, options sheet, quantity, voucher, place, confirmation, b
         ->assertSet('editingVariation', $large->id)
         ->set('editingAddons', [$pepper->id => true])
         ->call('confirmItem')
-        ->assertSet('cart.1.unit', 2200)
+        ->assertSet('cart.1.unit', 2200);
+
+    // Checkout is its own page now: details, voucher, place → the live tracker.
+    Livewire::test(CheckoutPage::class)
+        ->set('cart', $page->get('cart'))
+        ->call('place')->assertHasErrors(['name', 'phone'])
         ->set('code', 'TEN')
         ->set('name', 'Ada')
+        ->set('phone', '+1 555 0100')
         ->call('place')
-        ->assertHasNoErrors();
+        ->assertHasNoErrors()
+        ->assertSet('cart', []);
 
     $order = Order::query()->with('items')->latest('id')->firstOrFail();
-    $page->assertSet('placed', $order->reference)->assertSet('cart', [])->assertSee(__('Thank you! Your order number is :n', ['n' => $order->daily_number]));
+    $this->get(route('tenant.site.order', $order->reference))->assertOk()->assertSee(__('Thank you! We have your order'));
     expect($order->items)->toHaveCount(2)
         ->and($order->customer_name)->toBe('Ada')
         ->and($order->status)->toBe(OrderStatus::New)
