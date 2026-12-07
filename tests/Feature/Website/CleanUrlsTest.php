@@ -34,7 +34,8 @@ it('serves the restaurant menu at /menu and /menu/{category}, and 301s every old
 
     $this->get(site($tenant, 'menu'))->assertOk()->assertSee('Suya')->assertSee('href="'.site($tenant, 'menu/grill').'"', false);
     $this->get(site($tenant, 'menu/grill'))->assertOk()->assertSee('Suya');
-    $this->get(site($tenant, 'menu/drinks'))->assertOk()->assertDontSee('Suya');
+    // The whole menu, scrolled to Drinks by the category bar.
+    $this->get(site($tenant, 'menu/drinks'))->assertOk()->assertSee('Suya')->assertSee('menuSpy(&quot;c-', false);
     $this->get(site($tenant, 'menu/nothing-here'))->assertNotFound();
 
     $this->get(site($tenant, 'order'))->assertStatus(301)->assertRedirect(site($tenant, 'menu'));

@@ -66,11 +66,12 @@ it('orders online: add, options sheet, quantity, voucher, place, confirmation, b
     expect(Livewire::test(Kds::class)->instance()->orders()->pluck('id')->all())->toContain($order->id);
 });
 
-it('opens the item sheet from ?add= on arrival', function (): void {
+it('opens the item sheet from ?add= (and /item/{slug}) on arrival', function (): void {
     tenancy()->initialize(withAllModules(restaurant()));
     $category = MenuCategory::query()->create(['name' => ['en' => 'Grill'], 'is_active' => true]);
     Menu::query()->create(['name' => ['en' => 'All day'], 'is_active' => true])->categories()->sync([$category->id]);
     $item = MenuItem::query()->create(['menu_category_id' => $category->id, 'name' => ['en' => 'Jollof rice'], 'price_minor' => 1000, 'is_active' => true]);
 
-    Livewire::withQueryParams(['add' => $item->id])->test(OnlineOrderPage::class)->assertSet('cart.0.item', $item->id);
+    // ?add= (and /item/{slug}) opens the dish's sheet.
+    Livewire::withQueryParams(['add' => $item->id])->test(OnlineOrderPage::class)->assertSet('editingItem', $item->id);
 });

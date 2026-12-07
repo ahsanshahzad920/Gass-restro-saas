@@ -287,7 +287,7 @@ final class Website
         }
 
         try {
-            return $tenant->run(function () use ($request, $status): ?Response {
+            return $tenant->run(function () use ($request, $status): Response {
                 $website = app(self::class);
                 $site = $website->site();
                 app()->setLocale(is_string($l = $request->hasSession() ? $request->session()->get('site.locale') : null) ? $l : app()->getLocale());

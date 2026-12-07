@@ -69,7 +69,7 @@ final class PlatformSeoController
     {
         $out = [];
         foreach (Tenant::query()->where('status', TenantStatus::Active)->where('is_demo', false)->get() as $tenant) {
-            if ($tenant->run(fn (): bool => (bool) TenantSite::query()->value('is_published'))) {
+            if ($tenant instanceof Tenant && $tenant->run(fn (): bool => (bool) TenantSite::query()->value('is_published'))) {
                 $out[] = $tenant;
             }
         }

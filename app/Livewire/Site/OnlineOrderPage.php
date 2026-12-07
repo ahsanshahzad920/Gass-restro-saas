@@ -90,7 +90,8 @@ class OnlineOrderPage extends Component
             $id = $this->addItemId;
             $this->addItemId = null;
             if (MenuItem::query()->whereKey($id)->whereIn('menu_category_id', $this->categories()->pluck('id'))->exists()) {
-                $this->add($id);
+                // ?add= and /item/{slug}: open the dish's sheet (photo, options, note, quantity).
+                $this->open($id);
             }
         }
     }
@@ -121,7 +122,7 @@ class OnlineOrderPage extends Component
         throw new HttpResponseException(redirect($url, 301));
     }
 
-    /** @var list<array{item: int, name: string, variation: ?int, addons: array<int, int>, quantity: int, unit: int}> */
+    /** @var list<array{item: int, name: string, variation: ?int, addons: array<int, int>, quantity: int, unit: int, note?: string}> */
     public array $cart = [];
 
     public ?int $editingItem = null;
@@ -130,6 +131,14 @@ class OnlineOrderPage extends Component
 
     /** @var array<int, bool> */
     public array $editingAddons = [];
+
+    /** Item sheet: how many, and a note for the kitchen ("no onions"). */
+    public int $editingQty = 1;
+
+    public string $editingNote = '';
+
+    /** The item just added: drives the "Goes well with" suggestions. */
+    public ?int $justAdded = null;
 
     public string $name = '';
 
@@ -165,9 +174,9 @@ class OnlineOrderPage extends Component
     {
         $branch = $this->branch();
 
-        return MenuItem::query()->with(['addonGroups.addons', 'variations', 'branches'])
+        // The whole menu is on one page; /menu/{category} scrolls to that category (scroll-spy chips).
+        return MenuItem::query()->with(['addonGroups.addons', 'variations', 'branches', 'dietaryTags', 'allergens', 'media'])
             ->whereIn('menu_category_id', $this->categories()->pluck('id'))->where('is_active', true)
-            ->when($this->cat !== null, fn ($query) => $query->where('menu_category_id', $this->cat))
             ->when(trim($this->q) !== '', fn ($query) => $query->where('search_name', 'like', '%'.mb_strtolower(trim($this->q)).'%'))
             ->orderBy('sort')->get()
             ->filter(fn (MenuItem $i) => $i->branches->isEmpty() || $i->branches->contains('id', $branch->id))
@@ -178,15 +187,85 @@ class OnlineOrderPage extends Component
     {
         $item = MenuItem::query()->with(['addonGroups', 'variations'])->whereIn('menu_category_id', $this->categories()->pluck('id'))->findOrFail($itemId);
 
+        abort_if((bool) $item->sold_out_until?->isFuture(), 422, __('This item is not available right now.'));
+
         if ($item->addonGroups->isNotEmpty() || $item->variations->where('is_active', true)->isNotEmpty()) {
-            $this->editingItem = $item->id;
-            $this->editingVariation = $item->variations->firstWhere('is_default', true)?->id;
-            $this->editingAddons = [];
+            $this->open($item->id);
 
             return;
         }
 
         $this->push($item, null, []);
+        $this->justAdded = $item->id;
+        $this->dispatch('cart-added', name: $item->name);
+    }
+
+    /** Opens the item sheet (photo, options, note, quantity) for any dish. */
+    public function open(int $itemId): void
+    {
+        $item = MenuItem::query()->with('variations')->whereIn('menu_category_id', $this->categories()->pluck('id'))->findOrFail($itemId);
+        $this->editingItem = $item->id;
+        $active = $item->variations->where('is_active', true);
+        $this->editingVariation = ($active->firstWhere('is_default', true) ?? $active->first())?->id;
+        $this->editingAddons = [];
+        $this->editingQty = 1;
+        $this->editingNote = '';
+    }
+
+    /** The card's "−" for a dish without options: one fewer of its plain line. */
+    public function decrement(int $itemId): void
+    {
+        foreach (array_reverse(array_keys($this->cart), true) as $i) {
+            $l = $this->cart[$i];
+            if ($l['item'] === $itemId && $l['variation'] === null && $l['addons'] === [] && ($l['note'] ?? '') === '') {
+                $this->changeQuantity($i, -1);
+
+                return;
+            }
+        }
+    }
+
+    /** @return array<int, int> item id => quantity of its plain lines (the card stepper) */
+    public function plainQuantities(): array
+    {
+        $out = [];
+        foreach ($this->cart as $l) {
+            if ($l['variation'] === null && $l['addons'] === [] && ($l['note'] ?? '') === '') {
+                $out[$l['item']] = ($out[$l['item']] ?? 0) + $l['quantity'];
+            }
+        }
+
+        return $out;
+    }
+
+    /** Live price on the sheet's button: (size or base price + chosen add-ons) × quantity. */
+    public function editingTotal(): int
+    {
+        $item = $this->editing();
+        if ($item === null) {
+            return 0;
+        }
+        $unit = $this->editingVariation ? (int) $item->variations->firstWhere('id', $this->editingVariation)?->price_minor : $item->price_minor;
+        $unit += (int) $item->addonGroups->flatMap->addons->whereIn('id', array_keys(array_filter($this->editingAddons)))->sum('price_minor');
+
+        return $unit * max(1, min(20, $this->editingQty));
+    }
+
+    /**
+     * "Goes well with": up to 3 dishes from other categories, featured first, not already in the cart.
+     *
+     * @return Collection<int, MenuItem>
+     */
+    public function upsell(): Collection
+    {
+        $added = $this->justAdded === null ? null : MenuItem::query()->find($this->justAdded);
+        if ($added === null) {
+            return collect();
+        }
+        $inCart = array_column($this->cart, 'item');
+
+        return $this->items()->flatten()->reject(fn (MenuItem $i): bool => $i->menu_category_id === $added->menu_category_id || in_array($i->id, $inCart, true) || (bool) $i->sold_out_until?->isFuture())
+            ->sortByDesc('is_featured')->take(3)->values();
     }
 
     public function editing(): ?MenuItem
@@ -206,16 +285,34 @@ class OnlineOrderPage extends Component
             }
         }
 
-        $this->push($item, $this->editingVariation, $addons);
+        $this->validate(['editingNote' => ['nullable', 'string', 'max:140'], 'editingQty' => ['integer', 'min:1', 'max:20']]);
+        $this->push($item, $this->editingVariation, $addons, $this->editingQty, trim($this->editingNote));
         $this->editingItem = null;
+        $this->justAdded = $item->id;
+        $this->dispatch('cart-added', name: $item->name);
     }
 
-    /** @param array<int, int> $addons */
-    private function push(MenuItem $item, ?int $variation, array $addons): void
+    /**
+     * Same dish, same choices and note: the line goes up in quantity instead of a second "1 ×" row.
+     *
+     * @param  array<int, int>  $addons
+     */
+    private function push(MenuItem $item, ?int $variation, array $addons, int $quantity = 1, string $note = ''): void
     {
+        ksort($addons);
+        foreach ($this->cart as $i => $line) {
+            $lineAddons = $line['addons'];
+            ksort($lineAddons);
+            if ($line['item'] === $item->id && $line['variation'] === $variation && $lineAddons === $addons && ($line['note'] ?? '') === $note) {
+                $this->cart[$i]['quantity'] = min(20, $line['quantity'] + $quantity);
+
+                return;
+            }
+        }
+
         $unit = $variation ? (int) $item->variations->firstWhere('id', $variation)?->price_minor : $item->price_minor;
         $unit += (int) $item->addonGroups->flatMap->addons->whereIn('id', array_keys($addons))->sum('price_minor');
-        $this->cart[] = ['item' => $item->id, 'name' => $item->name, 'variation' => $variation, 'addons' => $addons, 'quantity' => 1, 'unit' => $unit];
+        $this->cart[] = ['item' => $item->id, 'name' => $item->name, 'variation' => $variation, 'addons' => $addons, 'quantity' => max(1, min(20, $quantity)), 'unit' => $unit, 'note' => $note];
     }
 
     /** Cart quantity +/- (1 to 20); going below 1 removes the line. */
@@ -294,7 +391,7 @@ class OnlineOrderPage extends Component
         RateLimiter::hit($key, 600);
 
         $order = app(PlaceOrder::class)->handle($this->branch(), $table ? OrderType::DineIn : OrderType::Pickup, $table ? OrderChannel::TableQr : OrderChannel::Website,
-            array_map(fn ($l) => ['menu_item_id' => $l['item'], 'variation_id' => $l['variation'], 'quantity' => $l['quantity'], 'addons' => $l['addons']], $this->cart),
+            array_map(fn ($l) => ['menu_item_id' => $l['item'], 'variation_id' => $l['variation'], 'quantity' => $l['quantity'], 'addons' => $l['addons'], 'notes' => ($l['note'] ?? '') !== '' ? $l['note'] : null], $this->cart),
             [
                 'table_id' => $table?->id, 'customer_name' => $this->name ?: null, 'customer_phone' => $this->phone ?: null, 'notes' => $this->notes ?: null,
                 'discounts' => $this->discounts(), 'tip_minor' => $this->tip(), 'idempotency_key' => 'web-'.Str::uuid()->toString(), 'customer_id' => $this->customer()?->id,

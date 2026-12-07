@@ -126,3 +126,41 @@ document.addEventListener('alpine:init', () => {
         },
     });
 });
+
+// Menu page: chips highlight the category in view (scroll-spy); a click smooth-scrolls there and keeps the
+// /menu/{category} address. The search icon opens instant search. x-data="menuSpy('c-12')".
+window.menuSpy = (initial = null) => ({
+    active: initial,
+    searchOpen: false,
+    observer: null,
+    init() {
+        const sections = [...document.querySelectorAll('[data-cat-section]')];
+        this.observer = new IntersectionObserver((entries) => {
+            const seen = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+            if (seen) this.setActive(seen.target.id);
+        }, { rootMargin: '-140px 0px -60% 0px' });
+        sections.forEach((s) => this.observer.observe(s));
+        if (initial) requestAnimationFrame(() => document.getElementById(initial)?.scrollIntoView({ block: 'start' }));
+        else if (sections[0]) this.active = sections[0].id;
+    },
+    setActive(id) {
+        this.active = id;
+        const chip = this.$refs.chips?.querySelector(`[data-target="${id}"]`);
+        chip?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: reduced() ? 'auto' : 'smooth' });
+    },
+    go(id, href) {
+        document.getElementById(id)?.scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' });
+        this.active = id;
+        if (href && !href.includes('#')) history.replaceState(history.state, '', href);
+    },
+    openSearch() {
+        this.searchOpen = true;
+        this.$nextTick(() => this.$refs.search?.focus());
+    },
+    closeSearch() {
+        this.searchOpen = false;
+    },
+    destroy() {
+        this.observer?.disconnect();
+    },
+});

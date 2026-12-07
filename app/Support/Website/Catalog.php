@@ -179,15 +179,15 @@ final class Catalog
     private ?array $bestsellers = null;
 
     /**
-     * The 3 most-ordered dishes; when nothing has been ordered yet, the featured ones.
+     * The 3 most-ordered dishes (at least 5 orders each); none on a new restaurant.
      *
      * @return list<int>
      */
     public function bestsellers(): array
     {
-        return $this->bestsellers ??= ($top = OrderItem::query()->whereNotNull('menu_item_id')->selectRaw('menu_item_id, count(*) as n')
-            ->groupBy('menu_item_id')->orderByDesc('n')->limit(3)->pluck('menu_item_id')->map(intval(...))->all()) !== []
-            ? $top : $this->items()->where('is_featured', true)->take(3)->pluck('id')->map(intval(...))->values()->all();
+        // Only real sales count (at least 5 orders); featured dishes get their own "Popular" badge instead.
+        return $this->bestsellers ??= OrderItem::query()->whereNotNull('menu_item_id')->selectRaw('menu_item_id, count(*) as n')
+            ->groupBy('menu_item_id')->havingRaw('count(*) >= 5')->orderByDesc('n')->limit(3)->pluck('menu_item_id')->map(intval(...))->all();
     }
 
     /** The one badge a card shows: "-20%", "Bestseller", "New" or nothing. */
@@ -200,7 +200,8 @@ final class Catalog
             return __('Bestseller');
         }
 
-        return $item->created_at?->gt(now()->subDays(30)) ? __('New') : null;
+        // Never "New" on every dish of a freshly set-up menu.
+        return ItemBadges::isNew($item) ? __('New') : null;
     }
 
     /**
