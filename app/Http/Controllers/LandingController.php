@@ -20,6 +20,7 @@ use App\Support\Platform\LandingDefaults;
 use App\Support\Settings\PlatformSettings;
 use App\Support\Website\ThemeRegistry;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Collection;
 
 /**
@@ -60,6 +61,20 @@ final class LandingController extends Controller
         $post = Post::query()->where('slug', $slug)->where('status', PublishStatus::Published)->where('published_at', '<=', now())->firstOrFail();
 
         return view('landing.post', ['post' => $post, 'settings' => $settings, 'pages' => $this->footerPages(), 'sections' => $this->sections()]);
+    }
+
+    /** Platform pages served at the top level (/privacy); /p/{slug} for these redirects there. */
+    public const array TOP_LEVEL_PAGES = ['privacy', 'terms', 'refunds', 'about', 'contact'];
+
+    /** The public link of a platform page. */
+    public static function pageUrl(string $slug): string
+    {
+        return in_array($slug, self::TOP_LEVEL_PAGES, true) ? route('page', $slug) : route('page.other', $slug);
+    }
+
+    public function otherPage(string $slug, PlatformSettings $settings): View|RedirectResponse
+    {
+        return in_array($slug, self::TOP_LEVEL_PAGES, true) ? redirect()->route('page', $slug, 301) : $this->page($slug, $settings);
     }
 
     public function page(string $slug, PlatformSettings $settings): View

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\Site\AssistantController;
 use App\Http\Controllers\Site\CartController;
 use App\Http\Controllers\Site\CustomerAuthController;
+use App\Http\Controllers\Site\MenuLinkController;
 use App\Http\Controllers\Site\TableMenuController;
 use App\Http\Controllers\Site\WebsiteController;
 use App\Http\Controllers\Site\WebsiteFormController;
@@ -17,7 +18,6 @@ use Illuminate\Support\Facades\Route;
 // The restaurant's public website (themes). Off: these pages lead to the default online menu.
 Route::middleware(ServeWebsite::class)->group(function (): void {
     Route::get('/', [WebsiteController::class, 'home'])->name('home');
-    Route::get('menu', [WebsiteController::class, 'menu'])->name('site.menu');
     Route::get('about', [WebsiteController::class, 'about'])->name('site.about');
     Route::get('contact', [WebsiteController::class, 'contact'])->name('site.contact');
     Route::get('reservations', [WebsiteController::class, 'reservations'])->name('site.reservations');
@@ -53,8 +53,15 @@ Route::prefix('site/assistant')->name('site.assistant.')->middleware('module:ass
 });
 
 Route::get('t/{token}', TableMenuController::class)->middleware('throttle:60,1')->name('table');
-Route::get('order', OnlineOrderPage::class)->name('order');
-Route::get('menu/{slug}', OnlineOrderPage::class)->name('online-menu');
+// The menu is the online order page: /menu, /menu/{category} (or an online menu such as late-night).
+Route::get('menu', OnlineOrderPage::class)->name('site.menu');
+Route::get('menu/{slug}', OnlineOrderPage::class)->where('slug', '[a-z0-9-]+')->name('online-menu');
+Route::get('item/{slug}', [MenuLinkController::class, 'item'])->where('slug', '[a-z0-9-]+')->name('site.item');
+// Cart and checkout are the side panel of the menu page.
+Route::get('cart', fn () => redirect(route('tenant.site.menu').'#cart'))->name('site.cart');
+Route::get('checkout', fn () => redirect(route('tenant.site.menu').'#checkout'))->name('site.checkout');
+// Old link: /order (with ?table, ?add, ?cat) is now /menu.
+Route::get('order', [MenuLinkController::class, 'order'])->name('order');
 
 Route::middleware('guest:customer')->group(function (): void {
     Route::get('login', [CustomerAuthController::class, 'showLogin'])->name('login');

@@ -10,6 +10,7 @@ use App\Billing\Gateways;
 use App\Billing\SubscriptionService;
 use App\Enums\BillingInterval;
 use App\Enums\PaymentGateway as GatewayKey;
+use App\Http\Controllers\LandingController;
 use App\Models\Page;
 use App\Models\Plan;
 use App\Models\PlanPrice;
@@ -139,7 +140,7 @@ final class Signup extends Component
         foreach (['legal.terms_page' => __('Terms of Service'), 'legal.privacy_page' => __('Privacy Policy'), 'legal.refund_page' => __('Refund & Cancellation Policy')] as $key => $label) {
             $slug = $s->get($key, ['legal.terms_page' => 'terms', 'legal.privacy_page' => 'privacy', 'legal.refund_page' => 'refunds'][$key]);
             if ($slug && Page::query()->where('slug', $slug)->where('status', 'published')->exists()) {
-                $out[$label] = route('page', $slug);
+                $out[$label] = LandingController::pageUrl($slug);
             }
         }
 

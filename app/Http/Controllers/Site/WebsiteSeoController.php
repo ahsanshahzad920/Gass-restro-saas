@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Site;
 
 use App\Filament\Restaurant\RestaurantResource;
+use App\Models\MenuCategory;
 use App\Models\SitePost;
 use App\Models\TenantPage;
 use App\Support\Website\Website;
@@ -23,6 +24,10 @@ final class WebsiteSeoController
         }
         $entries = array_map(fn (string $url): array => ['loc' => $url, 'lastmod' => null], $urls);
 
+        // Menu categories: /menu/{category}.
+        foreach (MenuCategory::query()->where('is_active', true)->whereNotNull('slug')->orderBy('sort')->get(['slug', 'updated_at']) as $category) {
+            $entries[] = ['loc' => route('tenant.online-menu', $category->slug), 'lastmod' => $category->updated_at?->toAtomString()];
+        }
         foreach (SitePost::query()->published()->get(['slug', 'updated_at']) as $post) {
             $entries[] = ['loc' => route('tenant.site.post', $post->slug), 'lastmod' => $post->updated_at?->toAtomString()];
         }

@@ -60,7 +60,13 @@ Route::middleware(['auth:web', 'throttle:20,1'])->group(function (): void {
     Route::post('platform/impersonate/stop', [PlatformAccountController::class, 'stopImpersonating'])->name('platform.impersonate.stop');
     Route::post('account/browser-timezone', BrowserTimezoneController::class)->name('account.browser-timezone');
 });
-Route::get('p/{slug}', [LandingController::class, 'page'])->where('slug', '[a-z0-9-]+')->name('page');
+// Platform pages: the legal and company pages live at the top level (/privacy); any other page at /p/{slug}.
+Route::get('{slug}', [LandingController::class, 'page'])->whereIn('slug', LandingController::TOP_LEVEL_PAGES)->middleware(MaintenanceWindows::class.':landing')->name('page');
+Route::get('p/{slug}', [LandingController::class, 'otherPage'])->where('slug', '[a-z0-9-]+')->name('page.other');
+// Landing sections have no pages of their own: these open the section on the home page.
+foreach (['features', 'templates', 'pricing'] as $section) {
+    Route::permanentRedirect($section, '/#'.$section);
+}
 
 Route::middleware('styleguide')->group(function (): void {
     Route::post('styleguide/echo', [StyleguideController::class, 'echo'])->name('styleguide.echo');
@@ -125,12 +131,12 @@ Route::middleware(['auth:web', 'auth.session', 'account.active'])->group(functio
     });
 
     // Not behind "verified" or "two-factor" while impersonating: those belong to the owner.
-    Route::prefix('dashboard/{restaurant}')->name('panel.')->middleware(['restaurant.verified', 'two-factor', 'restaurant'])->group(function (): void {
-        Route::get('/', [DashboardController::class, 'home'])->name('home');
+    Route::prefix('manage/{restaurant}')->name('panel.')->middleware(['restaurant.verified', 'two-factor', 'restaurant'])->group(function (): void {
+        // The status page (suspended, waiting for review, no plan yet); it opens the back office when there is nothing to sort out.
+        Route::get('welcome', [DashboardController::class, 'home'])->name('home');
         Route::post('resubmit', [DashboardController::class, 'resubmit'])->name('resubmit');
 
         Route::middleware('can:staff.manage')->group(function (): void {
-            Route::get('staff', [StaffController::class, 'index'])->name('staff');
             Route::post('staff/invitations', [StaffController::class, 'invite'])->middleware('throttle:invite-send')->name('staff.invite');
             Route::delete('staff/invitations/{invitation}', [StaffController::class, 'revoke'])->name('staff.revoke');
             Route::put('staff/{membership}', [StaffController::class, 'toggle'])->name('staff.toggle');
@@ -164,3 +170,7 @@ Route::post('webhooks/billing/{gateway}', BillingWebhookController::class)
     ->withoutMiddleware([ValidateCsrfToken::class])->middleware('throttle:240,1')->whereIn('gateway', ['stripe', 'paypal'])->name('webhooks.billing');
 Route::get('billing/invoices/{invoice}', InvoiceController::class)->middleware(['signed', 'throttle:60,1'])->name('billing.invoice');
 Route::get('billing/return/{subscription}', CheckoutReturnController::class)->middleware(['auth:web', 'throttle:30,1'])->name('billing.return');
+
+// Old back-office links (one prefix now: /manage/{restaurant}). GET only; forms post to the new paths.
+Route::get('dashboard/{restaurant}/{path?}', fn (string $restaurant, ?string $path = null) => redirect('/manage/'.$restaurant.'/'.($path ?? 'welcome'), 301))
+    ->where(['restaurant' => '[a-z0-9-]+', 'path' => '.*'])->name('panel.legacy');

@@ -11,9 +11,14 @@
             <input type="search" wire:model.live.debounce.300ms="q" placeholder="{{ __('Search the menu') }}" class="input ps-10"></label>
         @if ($categories->count() > 1)
         <div class="flex flex-wrap gap-2" role="group" aria-label="{{ __('Categories') }}">
-            <button type="button" wire:click="$set('cat', null)" @class(['btn min-h-10', 'btn-primary' => $cat === null, 'btn-quiet' => $cat !== null]) aria-pressed="{{ $cat === null ? 'true' : 'false' }}">{{ __('All') }}</button>
+            @php($keep = array_filter(['table' => $table, 'menu' => $menuKey]))
+            <a href="{{ route('tenant.site.menu', $keep) }}" wire:navigate @class(['btn min-h-10', 'btn-primary' => $cat === null, 'btn-quiet' => $cat !== null]) @if ($cat === null) aria-current="page" @endif>{{ __('All') }}</a>
             @foreach ($categories as $category)
-                <button type="button" wire:click="$set('cat', {{ $category->id }})" @class(['btn min-h-10', 'btn-primary' => $cat === $category->id, 'btn-quiet' => $cat !== $category->id]) aria-pressed="{{ $cat === $category->id ? 'true' : 'false' }}">{{ $category->name }}</button>
+                @if ($category->slug)
+                    <a href="{{ route('tenant.online-menu', ['slug' => $category->slug, ...$keep]) }}" wire:navigate @class(['btn min-h-10', 'btn-primary' => $cat === $category->id, 'btn-quiet' => $cat !== $category->id]) @if ($cat === $category->id) aria-current="page" @endif>{{ $category->name }}</a>
+                @else
+                    <button type="button" wire:click="$set('cat', {{ $category->id }})" @class(['btn min-h-10', 'btn-primary' => $cat === $category->id, 'btn-quiet' => $cat !== $category->id])>{{ $category->name }}</button>
+                @endif
             @endforeach
         </div>
         @endif

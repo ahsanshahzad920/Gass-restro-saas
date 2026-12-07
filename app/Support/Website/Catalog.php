@@ -8,7 +8,6 @@ use App\Filament\Restaurant\Concerns\Money;
 use App\Models\Branch;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
-use App\Models\OnlineMenu;
 use App\Models\OrderItem;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
@@ -24,8 +23,6 @@ final class Catalog
 
     /** @var Collection<int, MenuItem>|null */
     private ?Collection $items = null;
-
-    private ?string $menuSlug = null;
 
     /** @return Collection<int, MenuCategory> */
     public function categories(): Collection
@@ -81,9 +78,8 @@ final class Catalog
     /** Opens the existing online order page with this item's options (or adds it straight away). */
     public function addUrl(MenuItem $item): string
     {
-        $menu = $this->menuSlug ??= (string) OnlineMenu::query()->where('is_default', true)->where('is_active', true)->value('slug');
-
-        return $menu !== '' ? route('tenant.online-menu', ['slug' => $menu, 'add' => $item->id]) : route('tenant.order', ['add' => $item->id]);
+        // /menu shows the default online menu by itself.
+        return route('tenant.site.menu', ['add' => $item->id]);
     }
 
     /**

@@ -38,7 +38,7 @@ final readonly class ServeWebsite
         $on = fn (string $module): bool => $tenant instanceof Tenant && app(TenantModules::class)->enabled($tenant, $module);
         if (! $on('website') && ! $previewing) {
             if (! $request->routeIs('tenant.site.reservations')) {
-                return redirect()->route('tenant.order');
+                return redirect()->route('tenant.site.menu');
             }
             abort_unless($on('reservations'), 404);
         }

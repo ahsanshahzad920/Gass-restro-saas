@@ -6,7 +6,6 @@ namespace App\Http\Controllers\Site;
 
 use App\Filament\Restaurant\RestaurantResource;
 use App\Models\GalleryImage;
-use App\Models\OnlineMenu;
 use App\Models\SiteBlock;
 use App\Models\SitePost;
 use App\Models\SitePostCategory;
@@ -14,7 +13,6 @@ use App\Models\TenantPage;
 use App\Support\Website\Seo;
 use App\Support\Website\Website;
 use Illuminate\Contracts\View\View;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 /** Public website pages, rendered by the active theme. Every query is tenant scoped. */
@@ -28,16 +26,6 @@ final class WebsiteController
         $theme = $this->website->theme($site);
 
         return view('website.home', ['sections' => $this->website->sections($theme, $site), 'jsonLd' => $seo->restaurant()]);
-    }
-
-    /** The full menu is the existing online order page (search, categories, cart, checkout). */
-    public function menu(): RedirectResponse
-    {
-        $slug = OnlineMenu::query()->where('is_default', true)->where('is_active', true)->value('slug');
-
-        $query = array_filter(request()->only(['cat', 'q', 'add']));
-
-        return redirect($slug !== null ? route('tenant.online-menu', ['slug' => $slug, ...$query]) : route('tenant.order', $query));
     }
 
     public function about(): View

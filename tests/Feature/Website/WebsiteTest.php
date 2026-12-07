@@ -61,7 +61,7 @@ it('ignores preview_theme for guests and honours a signed staff preview link', f
     $this->get($link)->assertOk()->assertSee('ws-theme-fastfood', false)->assertSee('noindex', false);
 });
 
-it('serves an unpublished website (kept out of search engines) and sends visitors to /order when the module is off', function (): void {
+it('serves an unpublished website (kept out of search engines) and sends visitors to /menu when the module is off', function (): void {
     $tenant = withAllModules(restaurant());
 
     $this->get(site($tenant))->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
@@ -69,8 +69,8 @@ it('serves an unpublished website (kept out of search engines) and sends visitor
     $this->get(site($tenant, 'robots.txt'))->assertOk()->assertSee('Disallow: /');
 
     app(TenantModules::class)->toggle($tenant, 'website', false);
-    $this->get(site($tenant))->assertRedirect(site($tenant, 'order'));
-    $this->get(site($tenant, 'about'))->assertRedirect(site($tenant, 'order'));
+    $this->get(site($tenant))->assertRedirect(site($tenant, 'menu'));
+    $this->get(site($tenant, 'about'))->assertRedirect(site($tenant, 'menu'));
     $this->get(site($tenant, 'reservations'))->assertOk();
 
     app(TenantModules::class)->toggle($tenant, 'reservations', false);

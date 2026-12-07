@@ -17,7 +17,7 @@
     $email = $settings->get('platform.support_email');
     $currencies = \App\Models\PlanPrice::query()->where('is_active', true)->distinct()->orderBy('currency_code')->pluck('currency_code')->all() ?: ['USD'];
     $defaultCurrency = in_array('USD', $currencies, true) ? 'USD' : $currencies[0];
-    $page = fn (string $slug): ?string => $pages->firstWhere('slug', $slug) ? route('page', $slug) : null;
+    $page = fn (string $slug): ?string => $pages->firstWhere('slug', $slug) ? \App\Http\Controllers\LandingController::pageUrl($slug) : null;
     $company = collect($f['items'] ?? [])->map(fn ($l) => ['label' => $l['title'], 'url' => $l['text'] ?? '#'])->all();
     $legal = array_filter([__('Terms of Service') => $page('terms'), __('Privacy Policy') => $page('privacy'), __('Refund & Cancellation Policy') => $page('refunds')]);
 @endphp

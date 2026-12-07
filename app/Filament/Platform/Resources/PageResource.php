@@ -6,6 +6,7 @@ namespace App\Filament\Platform\Resources;
 
 use App\Enums\PublishStatus;
 use App\Filament\Platform\PlatformResource;
+use App\Http\Controllers\LandingController;
 use App\Models\Page;
 use BackedEnum;
 use Filament\Actions\EditAction;
@@ -60,7 +61,7 @@ class PageResource extends PlatformResource
     {
         return $table->columns([
             TextColumn::make('title')->label(__('Title'))->searchable(),
-            TextColumn::make('slug')->label(__('Link'))->formatStateUsing(fn (string $state): string => '/p/'.$state),
+            TextColumn::make('slug')->label(__('Link'))->formatStateUsing(fn (string $state): string => (string) parse_url(LandingController::pageUrl($state), PHP_URL_PATH)),
             TextColumn::make('status')->label(__('Status'))->badge()->formatStateUsing(fn (Page $record): string => __(ucfirst($record->status->value))),
         ])->recordActions([EditAction::make()]);
     }

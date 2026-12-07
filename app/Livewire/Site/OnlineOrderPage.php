@@ -26,6 +26,7 @@ use App\Support\Notifications\NotificationHub;
 use App\Support\Website\SiteCart;
 use App\Support\Website\Website;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\RateLimiter;
@@ -49,25 +50,41 @@ class OnlineOrderPage extends Component
     #[Url(except: '')]
     public string $q = '';
 
-    #[Url]
+    /** Category filter, from the path: /menu/{category-slug}. */
     public ?int $cat = null;
 
     /** "Add to cart" from the website: opens this item's options (or adds it) on arrival. */
     #[Url(as: 'add')]
     public ?int $addItemId = null;
 
-    /** Set when the page is opened at /menu/{slug}: only that online menu is shown. */
-    public ?string $slug = null;
+    /** A non-default online menu (?menu=late-night); without it the default online menu is shown. */
+    #[Url(as: 'menu')]
+    public ?string $menuKey = null;
 
     public function mount(?string $slug = null): void
     {
         // The cart lives in the session, shared with the website (one-tap add, build your own, concierge).
         $this->cart = app(SiteCart::class)->lines();
+        $keep = array_filter(request()->only(['table', 'add', 'q', 'menu']), fn ($v): bool => is_string($v) && $v !== '');
+
+        // Old link: ?cat=5 → /menu/{category}.
+        if ($slug === null && request()->integer('cat') > 0) {
+            $category = MenuCategory::query()->whereKey(request()->integer('cat'))->value('slug');
+            $this->permanentRedirect($category !== null ? route('tenant.online-menu', ['slug' => $category, ...$keep]) : route('tenant.site.menu', $keep));
+        }
 
         if ($slug !== null) {
-            abort_unless(OnlineMenu::query()->where('slug', $slug)->where('is_active', true)->exists(), 404);
-            $this->slug = $slug;
+            $category = MenuCategory::query()->where('slug', $slug)->where('is_active', true)->first();
+            if ($category !== null) {
+                $this->cat = $category->id;
+            } else {
+                // Old link: /menu/{online-menu} → /menu (default) or /menu?menu={slug}.
+                $menu = OnlineMenu::query()->where('slug', $slug)->where('is_active', true)->firstOrFail();
+                $this->permanentRedirect(route('tenant.site.menu', [...$keep, 'menu' => $menu->is_default ? null : $menu->slug]));
+            }
         }
+
+        abort_if($this->menuKey !== null && ! OnlineMenu::query()->where('slug', $this->menuKey)->where('is_active', true)->exists(), 404);
 
         if ($this->addItemId !== null) {
             $id = $this->addItemId;
@@ -94,7 +111,14 @@ class OnlineOrderPage extends Component
 
     public function onlineMenu(): ?OnlineMenu
     {
-        return $this->slug === null ? null : OnlineMenu::query()->where('slug', $this->slug)->where('is_active', true)->first();
+        $menus = OnlineMenu::query()->where('is_active', true);
+
+        return $this->menuKey === null ? $menus->where('is_default', true)->first() : $menus->where('slug', $this->menuKey)->first();
+    }
+
+    private function permanentRedirect(string $url): never
+    {
+        throw new HttpResponseException(redirect($url, 301));
     }
 
     /** @var list<array{item: int, name: string, variation: ?int, addons: array<int, int>, quantity: int, unit: int}> */
