@@ -81,3 +81,12 @@ it('serves llms.txt and puts Restaurant JSON-LD on every page, the full Menu on 
     $this->get(site($tenant, 'about'))->assertOk()->assertSee('"LocalBusiness"', false)->assertDontSee('"hasMenuSection"', false);
     $this->get(site($tenant, 'menu'))->assertOk()->assertSee('"hasMenuSection"', false);
 });
+
+it('lets search engines crawl the restaurant site except private pages, with the sitemap line', function (): void {
+    $tenant = withAllModules(restaurant());
+
+    $this->get(site($tenant, 'robots.txt'))->assertOk()
+        ->assertDontSee("Disallow: /\n", false)
+        ->assertSee("Disallow: /account\nDisallow: /checkout\nDisallow: /order/\nDisallow: /login\nDisallow: /register\nDisallow: /cart\n", false)
+        ->assertSee('Sitemap: ', false);
+});

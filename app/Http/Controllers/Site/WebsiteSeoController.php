@@ -48,12 +48,18 @@ final class WebsiteSeoController
         return response($xml.'</urlset>', 200, ['Content-Type' => 'application/xml; charset=UTF-8']);
     }
 
-    public function robots(Website $website): Response
+    public function robots(): Response
     {
-        // Unpublished site: nothing indexed until the owner publishes it. Private pages are never indexed.
-        $body = $website->enabled()
-            ? "User-agent: *\nDisallow: /account\nDisallow: /cart\nDisallow: /checkout\nDisallow: /login\nDisallow: /register\nDisallow: /item/\nDisallow: /site/\nDisallow: /t/\n"
-            : "User-agent: *\nDisallow: /\n";
+        // Everything is crawlable except private pages. (An unpublished site still sends X-Robots-Tag: noindex on its pages.)
+        $body = "User-agent: *
+Allow: /
+Disallow: /account
+Disallow: /checkout
+Disallow: /order/
+Disallow: /login
+Disallow: /register
+Disallow: /cart
+";
         if (RestaurantResource::moduleOn('website')) {
             $body .= 'Sitemap: '.route('tenant.site.sitemap')."\n";
         }
