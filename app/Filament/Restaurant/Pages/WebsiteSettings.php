@@ -76,7 +76,7 @@ class WebsiteSettings extends Page
 
         return $schema->statePath('data')->components([
             Section::make(__('Website'))->schema([
-                Toggle::make('is_published')->label(__('Website is on'))->helperText(__('Off: your address shows the online menu instead.')),
+                Toggle::make('is_published')->label(__('Published (listed by search engines)'))->helperText(__('Off: the website still opens for visitors, but search engines are asked not to list it.')),
             ]),
             Section::make(__('About your restaurant'))->schema([
                 Translatable::fields('tagline', 'Tagline', required: false),

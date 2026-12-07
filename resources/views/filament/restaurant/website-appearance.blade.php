@@ -8,7 +8,9 @@
                 @if ($site->is_published)
                     {{ __('Your website is on:') }} <a href="{{ tenant()->url() }}" target="_blank" rel="noopener" class="font-semibold underline">{{ tenant()->url() }}</a>
                 @else
-                    {{ __('Your website is off; visitors see the online menu. Turn it on in Website settings.') }}
+                    {{-- Unpublished: visitors still see the site, but search engines are kept away until it is published. --}}
+                    {{ __('Your website is live but hidden from search engines:') }} <a href="{{ tenant()->url() }}" target="_blank" rel="noopener" class="font-semibold underline">{{ tenant()->url() }}</a>.
+                    {{ __('Publish it in Website settings to let Google list it.') }}
                 @endif
             </p>
         </div>

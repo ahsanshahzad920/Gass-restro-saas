@@ -3,7 +3,10 @@
     $tenant = filament()->getTenant();
     $sub = $tenant instanceof \App\Models\Tenant ? app(\App\Billing\SubscriptionService::class)->current($tenant) : null;
     $topPlanId = \App\Models\Plan::query()->where('is_active', true)->where('type', '!=', 'complimentary')->orderByDesc('sort')->value('id');
-    $onTop = $sub !== null && $sub->plan_id === $topPlanId;
+    // Nothing to unlock: the top plan, or any plan (e.g. "Demo (all modules)") that already grants every module.
+    $plan = $tenant instanceof \App\Models\Tenant ? app(\App\Support\Tenancy\TenantPlan::class)->current($tenant) : null;
+    $everything = $plan !== null && collect(app(\App\Support\Modules\ModuleRegistry::class)->all())->every(fn ($m) => $m->feature === null || \App\Support\Tenancy\TenantPlan::grants($plan, $m->feature));
+    $onTop = $everything || ($sub !== null && $sub->plan_id === $topPlanId);
     $photo = $onTop ? null : rescue(fn () => \App\Models\MenuItem::query()->whereHas('media', fn ($q) => $q->where('collection_name', 'photo'))->latest('id')->first()?->getFirstMediaUrl('photo'), null, false);
     $billing = rescue(fn () => \App\Filament\Restaurant\Pages\Billing::getUrl(), null, false);
     $canBilling = auth()->user()?->can('billing.manage') ?? false;
