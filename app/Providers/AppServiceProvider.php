@@ -42,6 +42,7 @@ use App\Support\Assistant\Tools\ToolRegistry;
 use App\Support\Branches\CurrentBranch;
 use App\Support\Dns\DnsResolver;
 use App\Support\Dns\NativeDnsResolver;
+use App\Support\Modules\ModulePermissions;
 use App\Support\Modules\ModuleRegistry;
 use App\Support\Modules\TenantModules;
 use App\Support\Platform\PermissionRegistry;
@@ -61,6 +62,7 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Laravel\Sanctum\Sanctum;
@@ -92,6 +94,13 @@ class AppServiceProvider extends ServiceProvider
         $this->app->make(ThemeRegistry::class)->all();
         Event::subscribe(RecordAuthEvents::class);
         Event::listen(MessageSent::class, RecordSentEmail::class);
+        // New modules bring new permissions: create the missing ones and their default role grants after
+        // every migrate, so an upgraded or restored database never denies a page its role should open.
+        Event::listen(MigrationsEnded::class, function (): void {
+            if (Schema::hasTable('permissions') && Schema::hasTable('roles')) {
+                app(ModulePermissions::class)->addMissing();
+            }
+        });
         Reservation::observe(ReservationObserver::class);
         PlanLimits::register();
         PlatformRuntime::apply();

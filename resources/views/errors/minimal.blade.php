@@ -36,7 +36,9 @@
     <span class="icon" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">{!! $icon !!}</svg></span>
     <p class="code">{{ __('Error') }} {{ $code }}</p>
     <h1>@yield('message')</h1>
+    @hasSection('detail')<p>@yield('detail')</p>@endif
     <div class="actions">
+        @yield('action')
         @if ($impersonating)
             <form method="POST" action="{{ route('platform.impersonate.stop') }}">@csrf<button type="submit" class="btn btn-primary">{{ __('Return to admin') }}</button></form>
         @elseif ($code !== '503')

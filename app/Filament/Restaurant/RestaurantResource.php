@@ -31,7 +31,13 @@ abstract class RestaurantResource extends Resource
     {
         $tenant = tenant();
 
-        return $module === null || ($tenant instanceof Tenant && app(TenantModules::class)->enabled($tenant, $module));
+        $on = $module === null || ($tenant instanceof Tenant && app(TenantModules::class)->enabled($tenant, $module));
+        if (! $on) {
+            // Lets a 403 explain "not in your plan" with an upgrade link instead of a bare error.
+            request()->attributes->set('module_off', $module);
+        }
+
+        return $on;
     }
 
     public static function canViewAny(): bool
