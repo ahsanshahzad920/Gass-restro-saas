@@ -19,7 +19,7 @@ beforeEach(function (): void {
 
 function invite(string $email = 'new@example.com', string $role = 'waiter'): string
 {
-    test()->actingAs(test()->tenant->owner)->post(central('dashboard/saffron-table/staff/invitations'), compact('email', 'role'))->assertSessionHasNoErrors();
+    test()->actingAs(test()->tenant->owner)->post(central('manage/saffron-table/staff/invitations'), compact('email', 'role'))->assertSessionHasNoErrors();
     auth()->guard('web')->logoutCurrentDevice();
     $url = '';
     Notification::assertSentTo(new AnonymousNotifiable, StaffInvited::class, function ($n) use (&$url): bool {
@@ -37,9 +37,9 @@ it('takes someone new from link to dashboard with the right role', function () u
     $url = invite();
     $browser = browser();
     $browser->get($url)->assertOk()->assertSee('new@example.com');
-    $browser->post($url, $accept)->assertRedirect(central('dashboard/saffron-table'));
-    $browser->get(central('dashboard/saffron-table'))->assertOk();
-    $browser->get(central('dashboard/saffron-table/staff'))->assertForbidden();
+    $browser->post($url, $accept)->assertRedirect(central('manage/saffron-table/welcome'));
+    $browser->get(central('manage/saffron-table/welcome'))->assertOk();
+    $browser->get(central('manage/saffron-table/staff'))->assertForbidden();
 
     $user = User::query()->where('email', 'new@example.com')->sole();
     expect($user->hasVerifiedEmail())->toBeTrue();
@@ -79,7 +79,7 @@ it('makes existing users sign in, and never changes their password', function ()
     $browser->get($url)->assertRedirect(central('login'));
     $browser->post($url, $accept)->assertForbidden();
     $browser->post(central('login'), ['email' => 'new@example.com', 'password' => 'password'])->assertRedirectContains('/invitations/');
-    $browser->post($url)->assertRedirect(central('dashboard/saffron-table'));
+    $browser->post($url)->assertRedirect(central('manage/saffron-table/welcome'));
 
     expect($user->fresh()->password)->toBe($hash);
 });
@@ -99,11 +99,11 @@ it('does not let anyone grant ownership, platform rights or more than they have'
     $manager = staffOf($this->tenant, 'manager');
 
     foreach (['owner', 'super-admin', 'made-up'] as $role) {
-        $this->actingAs($this->tenant->owner)->post(central('dashboard/saffron-table/staff/invitations'), ['email' => 'x@example.com', 'role' => $role])->assertSessionHasErrors('role');
+        $this->actingAs($this->tenant->owner)->post(central('manage/saffron-table/staff/invitations'), ['email' => 'x@example.com', 'role' => $role])->assertSessionHasErrors('role');
     }
 
-    $this->actingAs($manager)->post(central('dashboard/saffron-table/staff/invitations'), ['email' => 'x@example.com', 'role' => 'kitchen'])->assertSessionHasNoErrors();
-    $this->actingAs(staffOf($this->tenant, 'waiter'))->post(central('dashboard/saffron-table/staff/invitations'), ['email' => 'y@example.com', 'role' => 'waiter'])->assertForbidden();
+    $this->actingAs($manager)->post(central('manage/saffron-table/staff/invitations'), ['email' => 'x@example.com', 'role' => 'kitchen'])->assertSessionHasNoErrors();
+    $this->actingAs(staffOf($this->tenant, 'waiter'))->post(central('manage/saffron-table/staff/invitations'), ['email' => 'y@example.com', 'role' => 'waiter'])->assertForbidden();
 });
 
 it('locks out removed staff at once and protects the owner', function (): void {
@@ -111,13 +111,13 @@ it('locks out removed staff at once and protects the owner', function (): void {
     $manager = staffOf($this->tenant, 'manager');
     $of = fn (User $user) => Membership::withoutTenancy()->where('user_id', $user->id)->sole();
 
-    $this->actingAs($waiter)->get(central('dashboard/saffron-table'))->assertOk();
-    $this->actingAs($manager)->put(central('dashboard/saffron-table/staff/'.$of($waiter)->id))->assertSessionHasNoErrors();
+    $this->actingAs($waiter)->get(central('manage/saffron-table/welcome'))->assertOk();
+    $this->actingAs($manager)->put(central('manage/saffron-table/staff/'.$of($waiter)->id))->assertSessionHasNoErrors();
     expect($of($waiter)->status)->toBe(MembershipStatus::Disabled);
-    $this->actingAs($waiter)->get(central('dashboard/saffron-table'))->assertNotFound();
+    $this->actingAs($waiter)->get(central('manage/saffron-table/welcome'))->assertNotFound();
 
-    $this->actingAs($manager)->put(central('dashboard/saffron-table/staff/'.$of($this->tenant->owner)->id))->assertForbidden();
-    $this->actingAs($manager)->put(central('dashboard/saffron-table/staff/'.$of($manager)->id))->assertForbidden();
+    $this->actingAs($manager)->put(central('manage/saffron-table/staff/'.$of($this->tenant->owner)->id))->assertForbidden();
+    $this->actingAs($manager)->put(central('manage/saffron-table/staff/'.$of($manager)->id))->assertForbidden();
 });
 
 it('sends platform users without a restaurant to an empty list', function (): void {

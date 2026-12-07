@@ -139,6 +139,7 @@ it('serves a sitemap and robots.txt, and caches pages until the content changes'
 
     $this->get(site($tenant))->assertHeader('X-Website-Cache', 'miss');
     $this->get(site($tenant))->assertHeader('X-Website-Cache', 'hit');
-    $tenant->run(fn () => SiteBlock::query()->where('type', 'hero')->first()?->update(['title' => ['en' => 'New headline']]));
+    // The headline is a site setting (Website > Sections); saving it starts a new cache generation.
+    $tenant->run(fn () => TenantSite::query()->first()?->update(['settings' => ['hero_headline' => 'New headline']]));
     $this->get(site($tenant))->assertHeader('X-Website-Cache', 'miss')->assertSee('New headline');
 });

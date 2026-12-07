@@ -43,7 +43,7 @@ it('opens the back office with a banner, and returns in one click', function ():
 it('records the start, the end and everything between', function (): void {
     $browser = adminBrowser($this->admin);
     startImpersonating($browser, $this->tenant);
-    $browser->post(central('dashboard/saffron-table/staff/invitations'), ['email' => 'new@example.com', 'role' => 'waiter'])->assertSessionHasNoErrors();
+    $browser->post(central('manage/saffron-table/staff/invitations'), ['email' => 'new@example.com', 'role' => 'waiter'])->assertSessionHasNoErrors();
     $browser->post(central('impersonation/stop'));
 
     $log = Activity::query()->whereNotNull('impersonator_id')->orderBy('id')->get();
@@ -74,8 +74,8 @@ it('stays inside one restaurant and away from owner account pages', function ():
     $browser = adminBrowser($this->admin);
     startImpersonating($browser, $this->tenant);
 
-    $browser->get(central('dashboard/second-place'))->assertNotFound();
-    $browser->get(central('dashboard/harbour-grill'))->assertNotFound();
+    $browser->get(central('manage/second-place/welcome'))->assertNotFound();
+    $browser->get(central('manage/harbour-grill/welcome'))->assertNotFound();
 
     // Owner-only pages lead back to the back office with an explanation (no bare 403 for a GET).
     foreach (['account/security', 'user/confirm-password', 'dashboard', '/'] as $path) {
@@ -92,7 +92,7 @@ it('ends by itself after the time limit', function (): void {
     startImpersonating($browser, $this->tenant);
     $this->travel(61)->minutes();
 
-    $browser->get(central('dashboard/saffron-table'))->assertRedirect(central('admin/tenants/'.$this->tenant->getRouteKey()));
+    $browser->get(central('manage/saffron-table/welcome'))->assertRedirect(central('admin/tenants/'.$this->tenant->getRouteKey()));
 });
 
 it('ends at once when the admin loses their role', function (): void {
@@ -100,8 +100,8 @@ it('ends at once when the admin loses their role', function (): void {
     startImpersonating($browser, $this->tenant);
     $this->admin->forceFill(['deactivated_at' => now()])->save();
 
-    $browser->get(central('dashboard/saffron-table'))->assertRedirect(central('login'));
-    $browser->get(central('dashboard/saffron-table'))->assertRedirect(central('login'));
+    $browser->get(central('manage/saffron-table/welcome'))->assertRedirect(central('login'));
+    $browser->get(central('manage/saffron-table/welcome'))->assertRedirect(central('login'));
 });
 
 it('returns to the admin on sign out, leaving the owner signed in elsewhere', function (): void {

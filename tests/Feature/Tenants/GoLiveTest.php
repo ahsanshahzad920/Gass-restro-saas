@@ -87,7 +87,7 @@ it('waits for review when approval is on', function (): void {
     expect($tenant->fresh()->status)->toBe(TenantStatus::PendingReview);
     Notification::assertSentTo($this->admin, RestaurantAwaitingReview::class);
     $this->get(site($tenant))->assertStatus(503)->assertSee('opening soon');
-    $this->actingAs($tenant->owner)->get(central('dashboard/saffron-table'))->assertOk()->assertSee('looking at your restaurant');
+    $this->actingAs($tenant->owner)->get(central('manage/saffron-table/welcome'))->assertOk()->assertSee('looking at your restaurant');
 });
 
 /** Platform > Restaurants > one restaurant: the go-live review actions (the old status route was retired). */
@@ -121,8 +121,8 @@ it('rejects with a reason, and the owner can send it again', function (): void {
     reviewPage($this->admin, $tenant)->callAction('reject', ['reason' => 'Please add your address'])->assertHasNoActionErrors();
 
     Notification::assertSentTo($tenant->owner, RestaurantStatusChanged::class, fn ($n): bool => $n->reason === 'Please add your address');
-    $this->actingAs($tenant->owner)->get(central('dashboard/saffron-table'))->assertSee('Please add your address');
-    $this->actingAs($tenant->owner)->post(central('dashboard/saffron-table/resubmit'))->assertRedirect();
+    $this->actingAs($tenant->owner)->get(central('manage/saffron-table/welcome'))->assertSee('Please add your address');
+    $this->actingAs($tenant->owner)->post(central('manage/saffron-table/resubmit'))->assertRedirect();
     expect($tenant->fresh()->status)->toBe(TenantStatus::PendingReview);
 });
 
@@ -159,10 +159,10 @@ it('blocks a suspended restaurant everywhere', function (): void {
     $this->withToken($token)->getJson(site($tenant, 'api/v1/customer/me'))->assertStatus(503);
     $this->flushHeaders();
 
-    $this->actingAs($waiter, 'web')->get(central('dashboard/saffron-table'))->assertOk()->assertSee('is paused');
+    $this->actingAs($waiter, 'web')->get(central('manage/saffron-table/welcome'))->assertOk()->assertSee('is paused');
     $this->flushSession();
-    $this->actingAs($tenant->owner, 'web')->get(central('dashboard/saffron-table/staff'))->assertRedirect(central('dashboard/saffron-table'));
-    $this->actingAs($tenant->owner, 'web')->post(central('dashboard/saffron-table/domains'), ['domain' => 'menu.acme.com'])->assertForbidden();
+    $this->actingAs($tenant->owner, 'web')->get(central('manage/saffron-table/staff'))->assertRedirect(central('manage/saffron-table/welcome'));
+    $this->actingAs($tenant->owner, 'web')->post(central('manage/saffron-table/domains'), ['domain' => 'menu.acme.com'])->assertForbidden();
 
     app(ChangeTenantStatus::class)->handle($tenant, TenantStatus::Active, $this->admin);
     $customer->get(site($tenant, 'account'))->assertOk();

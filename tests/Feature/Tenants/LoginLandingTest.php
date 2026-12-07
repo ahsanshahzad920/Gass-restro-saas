@@ -14,10 +14,10 @@ it('sends each role to its own home after login', function (): void {
     $cashier = staffOf($tenant, 'cashier');
 
     $this->actingAs($tenant->owner)->get(central('dashboard'))->assertRedirect(route('panel.home', $tenant->slug));
-    $this->actingAs($tenant->owner)->get(central("dashboard/{$tenant->slug}"))->assertRedirect(central("manage/{$tenant->slug}"));
+    $this->actingAs($tenant->owner)->get(central("manage/{$tenant->slug}/welcome"))->assertRedirect(central("manage/{$tenant->slug}"));
     $this->actingAs($tenant->owner)->get(central("manage/{$tenant->slug}"))->assertRedirectContains("manage/{$tenant->slug}/getting-started"); // onboarding first, then the Hub
-    $this->actingAs($cashier)->get(central("dashboard/{$tenant->slug}"))->assertRedirect(central("manage/{$tenant->slug}/pos"));
-    $this->actingAs($kitchen)->get(central("dashboard/{$tenant->slug}"))->assertRedirect(central("manage/{$tenant->slug}/kds"));
+    $this->actingAs($cashier)->get(central("manage/{$tenant->slug}/welcome"))->assertRedirect(central("manage/{$tenant->slug}/pos"));
+    $this->actingAs($kitchen)->get(central("manage/{$tenant->slug}/welcome"))->assertRedirect(central("manage/{$tenant->slug}/kds"));
 });
 
 it('opens the back office (not the plan picker) for a restaurant on the fallback plan', function (): void {
@@ -27,5 +27,5 @@ it('opens the back office (not the plan picker) for a restaurant on the fallback
     app(TenantModules::class)->forget();
     $tenant = restaurant();
 
-    $this->actingAs($tenant->owner)->get(central("dashboard/{$tenant->slug}"))->assertRedirect(central("manage/{$tenant->slug}"));
+    $this->actingAs($tenant->owner)->get(central("manage/{$tenant->slug}/welcome"))->assertRedirect(central("manage/{$tenant->slug}"));
 });

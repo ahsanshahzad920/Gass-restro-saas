@@ -87,13 +87,13 @@ it('ends every session, remember-me cookie and API token', function (): void {
     $browser = browser();
     $browser->post(central('login'), ['email' => $this->owner->email, 'password' => 'password', 'remember' => 1]);
     $browser->post(central('two-factor-challenge'), ['code' => otp($this->owner)])->assertRedirect('/dashboard');
-    $browser->get(central('dashboard/saffron-table'))->assertOk();
+    $browser->get(central('manage/saffron-table/welcome'))->assertOk();
     $this->owner->createToken('Phone', ['platform']);
 
     app(ResetTwoFactor::class)->handle($this->owner, 'Lost phone', $this->admin);
 
-    $browser->get(central('dashboard/saffron-table'))->assertRedirect(central('login'));
-    $browser->get(central('dashboard/saffron-table'))->assertRedirect(central('login'));
+    $browser->get(central('manage/saffron-table/welcome'))->assertRedirect(central('login'));
+    $browser->get(central('manage/saffron-table/welcome'))->assertRedirect(central('login'));
     expect(PersonalAccessToken::query()->count())->toBe(0);
 });
 
@@ -102,11 +102,11 @@ it('makes them set it up again at the next sign in', function () use ($valid): v
     $browser = browser();
 
     $browser->post(central('login'), ['email' => $this->owner->email, 'password' => 'password'])->assertRedirect('/dashboard');
-    $browser->get(central('dashboard/saffron-table'))->assertRedirect(central('account/security'));
+    $browser->get(central('manage/saffron-table/welcome'))->assertRedirect(central('account/security'));
     $browser->post(central('user/confirm-password'), ['password' => 'password']);
     $browser->post(central('user/two-factor-authentication'));
     $browser->post(central('user/confirmed-two-factor-authentication'), ['code' => otp($this->owner->fresh())]);
-    $browser->get(central('dashboard/saffron-table'))->assertOk();
+    $browser->get(central('manage/saffron-table/welcome'))->assertOk();
 
     expect($this->owner->fresh()->must_enrol_two_factor)->toBeFalse();
 });
@@ -117,7 +117,7 @@ it('also makes staff enrol again when it is optional for them', function () use 
 
     $browser = browser();
     $browser->post(central('login'), ['email' => $waiter->email, 'password' => 'password']);
-    $browser->get(central('dashboard/saffron-table'))->assertRedirect(central('account/security'));
+    $browser->get(central('manage/saffron-table/welcome'))->assertRedirect(central('account/security'));
 });
 
 it('refuses an account without two-factor', function () use ($valid): void {

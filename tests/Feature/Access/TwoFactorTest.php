@@ -24,18 +24,18 @@ it('leaves it optional for staff until the owner requires it', function (): void
     $tenant = restaurant();
     $waiter = staffOf($tenant, 'waiter');
 
-    $this->actingAs($waiter)->get(central('dashboard/saffron-table'))->assertOk();
+    $this->actingAs($waiter)->get(central('manage/saffron-table/welcome'))->assertOk();
 
-    $this->actingAs($tenant->owner)->put(central('dashboard/saffron-table/staff-security'), ['require_staff_two_factor' => 1])->assertRedirect();
+    $this->actingAs($tenant->owner)->put(central('manage/saffron-table/staff-security'), ['require_staff_two_factor' => 1])->assertRedirect();
 
-    $this->actingAs($waiter)->get(central('dashboard/saffron-table'))->assertRedirect(central('account/security'));
+    $this->actingAs($waiter)->get(central('manage/saffron-table/welcome'))->assertRedirect(central('account/security'));
 });
 
 it('lets only the owner change the staff policy', function (): void {
     $tenant = restaurant();
     $manager = staffOf($tenant, 'manager');
 
-    $this->actingAs($manager)->put(central('dashboard/saffron-table/staff-security'), ['require_staff_two_factor' => 1])->assertForbidden();
+    $this->actingAs($manager)->put(central('manage/saffron-table/staff-security'), ['require_staff_two_factor' => 1])->assertForbidden();
 
     expect(Tenant::query()->find($tenant->id)->require_staff_two_factor)->toBeFalse();
 });
@@ -51,7 +51,7 @@ it('asks for a code at sign in and rejects a wrong one', function (): void {
 
     $browser->post(central('login'), ['email' => $user->email, 'password' => 'password']);
     $browser->post(central('two-factor-challenge'), ['code' => otp($user)])->assertRedirect('/dashboard');
-    $browser->get(central('dashboard/saffron-table'))->assertOk();
+    $browser->get(central('manage/saffron-table/welcome'))->assertOk();
 });
 
 it('accepts a recovery code once', function (): void {
@@ -61,7 +61,7 @@ it('accepts a recovery code once', function (): void {
         $browser = browser();
         $browser->post(central('login'), ['email' => $user->email, 'password' => 'password']);
         $browser->post(central('two-factor-challenge'), ['recovery_code' => 'recovery-one']);
-        $browser->get(central('dashboard/saffron-table'))->assertStatus($works ? 200 : 302);
+        $browser->get(central('manage/saffron-table/welcome'))->assertStatus($works ? 200 : 302);
     }
 });
 
@@ -75,7 +75,7 @@ it('enrols through the security page', function (): void {
     $browser->get(central('account/security'))->assertOk()->assertSee('svg', false);
     $browser->post(central('user/confirmed-two-factor-authentication'), ['code' => otp($user->fresh())])->assertSessionHasNoErrors();
     $browser->get(central('account/security'))->assertOk()->assertSee($user->fresh()->recoveryCodes()[0]);
-    $browser->get(central('dashboard/saffron-table'))->assertOk();
+    $browser->get(central('manage/saffron-table/welcome'))->assertOk();
 });
 
 it('cannot be turned off by people who need it', function (): void {

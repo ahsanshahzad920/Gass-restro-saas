@@ -78,21 +78,21 @@ it('ignores a customer session carried to the platform, and the reverse', functi
     $platform->post(central('login'), ['email' => $staff->email, 'password' => 'password']);
     $platform->copyCookies(config('dinein.central_domain'), $this->a->subdomain());
     $platform->get(site($this->a, 'account'))->assertRedirect(site($this->a, 'login'));
-    $platform->get(central('dashboard/saffron-table'))->assertOk();
+    $platform->get(central('manage/saffron-table/welcome'))->assertOk();
 });
 
 it('hides the dashboard of other restaurants', function (): void {
-    $this->actingAs($this->a->owner)->get(central('dashboard/harbour-grill'))->assertNotFound();
-    $this->actingAs($this->a->owner)->get(central('dashboard/harbour-grill/staff'))->assertNotFound();
-    $this->actingAs($this->a->owner)->get(central('dashboard/no-such-place'))->assertNotFound();
+    $this->actingAs($this->a->owner)->get(central('manage/harbour-grill/welcome'))->assertNotFound();
+    $this->actingAs($this->a->owner)->get(central('manage/harbour-grill/staff'))->assertNotFound();
+    $this->actingAs($this->a->owner)->get(central('manage/no-such-place/welcome'))->assertNotFound();
 });
 
 it('does not resolve records of another restaurant in dashboard routes', function (): void {
     $domain = $this->b->run(fn () => Domain::factory()->create());
     $membership = $this->b->run(fn () => Membership::query()->first());
 
-    $this->actingAs($this->a->owner)->delete(central("dashboard/saffron-table/domains/{$domain->id}"))->assertNotFound();
-    $this->actingAs($this->a->owner)->put(central("dashboard/saffron-table/staff/{$membership->id}"))->assertNotFound();
+    $this->actingAs($this->a->owner)->delete(central("manage/saffron-table/domains/{$domain->id}"))->assertNotFound();
+    $this->actingAs($this->a->owner)->put(central("manage/saffron-table/staff/{$membership->id}"))->assertNotFound();
     expect(Domain::withoutTenancy()->find($domain->id))->not->toBeNull();
 });
 
@@ -100,9 +100,9 @@ it('keeps roles from one restaurant out of another', function (): void {
     $user = staffOf($this->a, 'manager');
     staffOf($this->b, 'kitchen', $user);
 
-    $this->actingAs($user)->get(central('dashboard/saffron-table/staff'))->assertOk();
-    $this->actingAs($user)->get(central('dashboard/harbour-grill/staff'))->assertForbidden();
-    $this->actingAs($user)->get(central('dashboard/saffron-table/staff'))->assertOk();
+    $this->actingAs($user)->get(central('manage/saffron-table/staff'))->assertOk();
+    $this->actingAs($user)->get(central('manage/harbour-grill/staff'))->assertForbidden();
+    $this->actingAs($user)->get(central('manage/saffron-table/staff'))->assertOk();
 });
 
 it('cannot gain platform rights through a restaurant role', function (): void {
@@ -122,6 +122,6 @@ it('cannot gain platform rights through a restaurant role', function (): void {
 it('leaves no restaurant active after a request', function (): void {
     $this->get(site($this->a, 'order'))->assertOk();
     expect(tenant())->toBeNull();
-    $this->actingAs($this->a->owner)->get(central('dashboard/saffron-table'))->assertOk();
+    $this->actingAs($this->a->owner)->get(central('manage/saffron-table/welcome'))->assertOk();
     expect(tenant())->toBeNull();
 });

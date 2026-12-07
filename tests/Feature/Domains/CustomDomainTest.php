@@ -59,20 +59,20 @@ function publish(Domain $domain): void
 
 it('shows the records to create', function (): void {
     Queue::fake();
-    $this->actingAs($this->tenant->owner)->post(central('dashboard/saffron-table/domains'), ['domain' => 'Menu.Saffron.com.'])->assertSessionHasNoErrors();
+    $this->actingAs($this->tenant->owner)->post(central('manage/saffron-table/domains'), ['domain' => 'Menu.Saffron.com.'])->assertSessionHasNoErrors();
     $domain = Domain::withoutTenancy()->sole();
 
     expect($domain->domain)->toBe('menu.saffron.com');
-    $this->actingAs($this->tenant->owner)->get(central('dashboard/saffron-table/domains'))->assertOk()
+    $this->actingAs($this->tenant->owner)->get(central('manage/saffron-table/domains'))->assertOk()
         ->assertSee('_site-verify.menu.saffron.com')->assertSee($domain->verification_token)
         ->assertSee('CNAME')->assertSee(config('dinein.dns.cname_target'))->assertSee('203.0.113.10');
 
-    $this->actingAs($this->tenant->owner)->post(central("dashboard/saffron-table/domains/{$domain->id}/check"))->assertRedirect();
+    $this->actingAs($this->tenant->owner)->post(central("manage/saffron-table/domains/{$domain->id}/check"))->assertRedirect();
     Queue::assertPushed(CheckCustomDomain::class);
 });
 
 it('refuses hosts that cannot be custom domains', function (string $host): void {
-    $this->actingAs($this->tenant->owner)->post(central('dashboard/saffron-table/domains'), ['domain' => $host])->assertSessionHasErrors('domain');
+    $this->actingAs($this->tenant->owner)->post(central('manage/saffron-table/domains'), ['domain' => $host])->assertSessionHasErrors('domain');
 })->with(['platform.test', 'other.platform.test', 'sites.platform.test', '10.0.0.1', 'localhost', 'printer.local', 'https://menu.com', 'menu.com/path', 'nodot', 'a..com', 'menu.com:8080', '-bad.com', '*.menu.com']);
 
 it('needs both the TXT record and the pointing record', function (): void {
@@ -179,12 +179,12 @@ it('limits how many domains a restaurant adds, and keeps it to the owner', funct
         claimDomain($this->tenant, "d{$i}.com");
     }
 
-    $this->actingAs($this->tenant->owner)->post(central('dashboard/saffron-table/domains'), ['domain' => 'six.com'])->assertSessionHasErrors('domain');
-    $this->actingAs(staffOf($this->tenant, 'manager'))->get(central('dashboard/saffron-table/domains'))->assertForbidden();
+    $this->actingAs($this->tenant->owner)->post(central('manage/saffron-table/domains'), ['domain' => 'six.com'])->assertSessionHasErrors('domain');
+    $this->actingAs(staffOf($this->tenant, 'manager'))->get(central('manage/saffron-table/domains'))->assertForbidden();
 });
 
 it('only lets a verified domain become the main address', function (): void {
     $domain = claimDomain($this->tenant);
 
-    $this->actingAs($this->tenant->owner)->put(central("dashboard/saffron-table/domains/{$domain->id}/primary"))->assertStatus(422);
+    $this->actingAs($this->tenant->owner)->put(central("manage/saffron-table/domains/{$domain->id}/primary"))->assertStatus(422);
 });
