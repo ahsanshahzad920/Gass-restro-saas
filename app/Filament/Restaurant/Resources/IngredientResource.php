@@ -80,7 +80,7 @@ class IngredientResource extends RestaurantResource
                 Money::column('cost_minor', 'Cost per unit'),
             ])
             ->filters([
-                Filter::make('low')->label(__('Low stock only'))->query(fn (Builder $q) => $q->where('reorder_level', '>', 0)
+                Filter::make('low')->label(__('Low stock only'))->query(fn (Builder $query) => $query->where('reorder_level', '>', 0)
                     ->whereHas('levels', fn (Builder $l) => $l->whereColumn('stock_levels.quantity', '<=', 'ingredients.reorder_level'))),
                 TrashedFilter::make(),
             ])

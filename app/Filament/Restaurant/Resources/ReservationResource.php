@@ -156,7 +156,7 @@ class ReservationResource extends RestaurantResource
             ])
             ->filters([
                 Filter::make('day')->label(__('Day'))->schema([DatePicker::make('on')->label(__('Day'))->default(now()->toDateString())])
-                    ->query(fn (Builder $q, array $data): Builder => $q->when($data['on'] ?? null, fn (Builder $q, $d) => $q->whereDate('starts_at', $d))),
+                    ->query(fn (Builder $query, array $data): Builder => $query->when($data['on'] ?? null, fn (Builder $q, $d) => $q->whereDate('starts_at', $d))),
                 SelectFilter::make('status')->label(__('Status'))->options(static::statuses())->multiple(),
                 SelectFilter::make('branch_id')->label(__('Branch'))->relationship('branch', 'name'),
             ])

@@ -36,6 +36,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 
 class ProductResource extends RestaurantResource
@@ -90,7 +91,7 @@ class ProductResource extends RestaurantResource
                     Money::field('price_minor', 'Price')->required(),
                     Money::field('compare_at_minor', 'Was'),
                     Money::field('cost_minor', 'Cost'),
-                    Select::make('tax_id')->label(__('Tax'))->relationship('tax', 'name', fn ($q) => $q->where('is_active', true))->native()
+                    Select::make('tax_id')->label(__('Tax'))->relationship('tax', 'name', fn (Builder $query) => $query->where('is_active', true))->native()
                         ->placeholder(__('No tax')),
                     TextInput::make('prep_minutes')->label(__('Preparation minutes'))->integer()->minValue(0),
                     Toggle::make('is_active')->label(__('On sale'))->default(true),

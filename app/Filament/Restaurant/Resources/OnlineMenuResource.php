@@ -21,6 +21,7 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Unique;
@@ -58,7 +59,7 @@ class OnlineMenuResource extends RestaurantResource
         return $schema->columns(2)->components([
             TextInput::make('name')->label(__('Name'))->required()->maxLength(96)->live(onBlur: true)
                 ->afterStateUpdated(fn (Set $set, ?string $state, ?OnlineMenu $record) => $record === null ? $set('slug', Str::slug((string) $state)) : null),
-            Select::make('menu_id')->label(__('Menu'))->relationship('menu', 'name', fn ($q) => $q->where('is_online', true))->required()->native(),
+            Select::make('menu_id')->label(__('Menu'))->relationship('menu', 'name', fn (Builder $query) => $query->where('is_online', true))->required()->native(),
             TextInput::make('slug')->label(__('Web address'))->prefix('/menu/')->required()->alphaDash()->maxLength(64)
                 ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule) => $rule->where('tenant_id', tenant()?->getTenantKey())),
             Toggle::make('is_active')->label(__('Active'))->default(true),

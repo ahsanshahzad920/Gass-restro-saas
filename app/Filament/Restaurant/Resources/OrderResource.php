@@ -106,7 +106,7 @@ class OrderResource extends RestaurantResource
                 SelectFilter::make('payment_status')->label(__('Payment'))->options(collect(PaymentStatus::cases())->mapWithKeys(fn ($t) => [$t->value => __(ucfirst(str_replace('_', ' ', $t->value)))])->all()),
                 Filter::make('business_date')->label(__('Business day'))->schema([
                     DatePicker::make('from')->label(__('From')), DatePicker::make('until')->label(__('Until')),
-                ])->query(fn (Builder $q, array $data): Builder => $q
+                ])->query(fn (Builder $query, array $data): Builder => $query
                     ->when($data['from'] ?? null, fn (Builder $q, $d) => $q->where('business_date', '>=', $d))
                     ->when($data['until'] ?? null, fn (Builder $q, $d) => $q->where('business_date', '<=', $d))),
             ])

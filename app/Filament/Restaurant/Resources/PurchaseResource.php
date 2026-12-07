@@ -24,6 +24,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -68,7 +69,7 @@ class PurchaseResource extends RestaurantResource
     public static function form(Schema $schema): Schema
     {
         return $schema->columns(3)->components([
-            Select::make('supplier_id')->label(__('Supplier'))->relationship('supplier', 'name', fn ($q) => $q->where('is_active', true))->required()->native(),
+            Select::make('supplier_id')->label(__('Supplier'))->relationship('supplier', 'name', fn (Builder $query) => $query->where('is_active', true))->required()->native(),
             FloorResource::branchField(),
             TextInput::make('reference')->label(__('Supplier reference'))->maxLength(32),
             DatePicker::make('expected_on')->label(__('Expected on')),

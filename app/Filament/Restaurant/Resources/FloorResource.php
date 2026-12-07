@@ -17,6 +17,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 
 class FloorResource extends RestaurantResource
@@ -45,7 +46,7 @@ class FloorResource extends RestaurantResource
 
     public static function branchField(): Select
     {
-        return Select::make('branch_id')->label(__('Branch'))->relationship('branch', 'name', fn ($q) => $q->where('is_active', true))->required()->native()
+        return Select::make('branch_id')->label(__('Branch'))->relationship('branch', 'name', fn (Builder $query) => $query->where('is_active', true))->required()->native()
             ->default(fn () => Branch::query()->where('is_default', true)->value('id'));
     }
 

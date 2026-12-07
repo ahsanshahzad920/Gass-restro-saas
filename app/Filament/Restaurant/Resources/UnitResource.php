@@ -16,6 +16,7 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 
 class UnitResource extends RestaurantResource
@@ -48,7 +49,7 @@ class UnitResource extends RestaurantResource
             TextInput::make('name')->label(__('Name'))->required()->maxLength(32)->placeholder(__('Kilogram')),
             TextInput::make('symbol')->label(__('Symbol'))->required()->maxLength(12)->placeholder('kg'),
             Select::make('base_unit_id')->label(__('Converts to'))->native()->live()
-                ->relationship('baseUnit', 'name', fn ($q) => $q->whereNull('base_unit_id'))
+                ->relationship('baseUnit', 'name', fn (Builder $query) => $query->whereNull('base_unit_id'))
                 ->placeholder(__('Nothing, this is a base unit')),
             TextInput::make('factor')->label(fn (Get $get): string => __('How many of that unit'))->numeric()->minValue(0.000001)->default(1)
                 ->visible(fn (Get $get): bool => filled($get('base_unit_id')))->helperText(__('1 kg = 1000 g, so a kilogram has 1000 here.')),

@@ -66,7 +66,7 @@ class TableBlockResource extends RestaurantResource
     {
         return $schema->columns(2)->components([
             Select::make('dining_table_id')->label(__('Table'))->required()->searchable()->preload()
-                ->relationship('diningTable', 'name', fn ($q) => $q->with('branch'))
+                ->relationship('diningTable', 'name', fn (Builder $query) => $query->with('branch'))
                 ->getOptionLabelFromRecordUsing(fn ($record): string => $record->name.' · '.$record->branch?->name),
             TextInput::make('reason')->label(__('Reason'))->maxLength(160),
             DateTimePicker::make('starts_at')->label(__('From'))->seconds(false)->required(),
