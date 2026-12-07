@@ -47,6 +47,7 @@ use Spatie\Translatable\HasTranslations;
  * @property string|null $kitchen_station
  * @property bool $is_active
  * @property bool $is_featured
+ * @property string|null $badge
  * @property bool $is_set_meal
  * @property CarbonImmutable|null $sold_out_until
  * @property int|null $stock
@@ -84,6 +85,7 @@ class MenuItem extends Model implements HasMedia
         'kitchen_station',
         'is_active',
         'is_featured',
+        'badge',
         'is_set_meal',
         'sold_out_until',
         'stock',

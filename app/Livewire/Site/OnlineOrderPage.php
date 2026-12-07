@@ -62,7 +62,7 @@ class OnlineOrderPage extends Component
 
     public const int PER_PAGE = 12;
 
-    /** The last "Add to cart", so the toast can undo it: [line index, quantity]. */
+    /** @var array{0: int, 1: int}|null The last "Add to cart", so the toast can undo it: [line index, quantity]. */
     public ?array $lastAdd = null;
 
     /** Category filter, from the path: /menu/{category-slug}. */

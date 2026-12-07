@@ -64,6 +64,8 @@ class TenantSite extends Model implements HasMedia
             $this->addMediaCollection($one)->singleFile()->acceptsMimeTypes(['image/png', 'image/jpeg', 'image/webp']);
         }
         $this->addMediaCollection('hero')->singleFile()->acceptsMimeTypes(['image/png', 'image/jpeg', 'image/webp']);
+        // The /menu page banner (Website → Appearance → Menu page).
+        $this->addMediaCollection('menu_hero')->singleFile()->acceptsMimeTypes(['image/png', 'image/jpeg', 'image/webp']);
         $this->addMediaCollection('favicon')->singleFile()->acceptsMimeTypes(['image/png', 'image/x-icon', 'image/svg+xml', 'image/vnd.microsoft.icon']);
     }
 

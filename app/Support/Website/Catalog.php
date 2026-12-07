@@ -196,6 +196,13 @@ final class Catalog
         if ((int) $item->compare_at_minor > $item->price_minor) {
             return '-'.(int) round(100 - $item->price_minor * 100 / (int) $item->compare_at_minor).'%';
         }
+        // The owner's own choice wins (Products → Website extras → Card badge).
+        $manual = match ($item->badge) {
+            'bestseller' => __('Bestseller'), 'new' => __('New'), 'chef' => __('Chef’s pick'), default => null,
+        };
+        if ($manual !== null || $item->badge === 'none') {
+            return $manual;
+        }
         if (in_array($item->id, $this->bestsellers(), true)) {
             return __('Bestseller');
         }

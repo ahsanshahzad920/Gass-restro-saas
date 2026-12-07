@@ -102,6 +102,12 @@ class ProductResource extends RestaurantResource
                     Select::make('is_veg')->label(__('Veg or non-veg'))->options([1 => __('Vegetarian'), 0 => __('Non-vegetarian')])->placeholder(__('Not shown')),
                     TextInput::make('serves')->label(__('Serves (people)'))->integer()->minValue(1)->maxValue(50),
                     Toggle::make('is_halal')->label(__('Show a Halal badge')),
+                    // The one badge on the dish card's photo; automatic = Bestseller from real orders, New for recent dishes.
+                    Select::make('badge')->label(__('Card badge'))->options(['bestseller' => __('Bestseller'), 'new' => __('New'), 'chef' => __('Chef’s pick'), 'none' => __('No badge')])->placeholder(__('Automatic')),
+                    CheckboxList::make('dietaryTags')->label(__('Dietary'))->relationship('dietaryTags', 'name', fn ($query) => $query->orderBy('id'))
+                        ->getOptionLabelFromRecordUsing(fn ($record): string => (string) $record->name)->columns(1),
+                    CheckboxList::make('allergens')->label(__('Allergens'))->relationship('allergens', 'name', fn ($query) => $query->orderBy('id'))
+                        ->getOptionLabelFromRecordUsing(fn ($record): string => (string) $record->name)->columns(2)->columnSpan(2),
                     FileUpload::make('model_glb')->label(__('3D model (.glb, optional)'))->disk('public')->directory(fn () => 'models/'.tenant()?->getTenantKey())
                         ->acceptedFileTypes(['model/gltf-binary', 'application/octet-stream'])->maxSize(5120)->helperText(__('Shown in the dish popup with rotate and AR on phones. Max 5 MB.'))->columnSpanFull(),
                     TextInput::make('contains_note')->label(__('Contains note'))->placeholder(__('e.g. Contains nuts and dairy'))->maxLength(160)->columnSpan(2),

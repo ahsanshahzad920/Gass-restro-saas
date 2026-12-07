@@ -44,7 +44,7 @@ class WebsiteAppearance extends Page
     public array $data = [];
 
     /** Homepage texts kept in the website settings JSON (edited here, not in Website settings). */
-    public const array TEXTS = ['about_title', 'about_text', 'about_card_1', 'about_card_2', 'about_card_3', 'sale_title', 'footer_about', 'promo_bar_text'];
+    public const array TEXTS = ['about_title', 'about_text', 'about_card_1', 'about_card_2', 'about_card_3', 'sale_title', 'footer_about', 'promo_bar_text', 'menu_hero_label', 'menu_hero_line1', 'menu_hero_line2', 'menu_hero_subtitle', 'menu_layout'];
 
     public static function getNavigationLabel(): string
     {
@@ -135,6 +135,18 @@ class WebsiteAppearance extends Page
                 TextInput::make('sale_title')->label(__('Sale heading (e.g. Anniversary sale)'))->maxLength(60),
                 Textarea::make('footer_about')->label(__('Footer about text'))->rows(2)->maxLength(300)->columnSpanFull(),
             ]),
+            // The /menu page hero, for every theme. Empty fields use neutral text with the restaurant's name.
+            Section::make(__('Menu page'))->description(__('The banner at the top of your online menu. Empty fields use your restaurant’s name.'))->collapsible()->columns(2)->schema([
+                TextInput::make('menu_hero_label')->label(__('Small label (e.g. Our menu)'))->maxLength(30),
+                Select::make('menu_layout')->label(__('Dish cards'))->options(['' => __('Photo on the side (default)'), 'list' => __('Compact rows')])->selectablePlaceholder(false),
+                TextInput::make('menu_hero_line1')->label(__('Heading, first line'))->maxLength(40),
+                TextInput::make('menu_hero_line2')->label(__('Heading, second line (accent colour)'))->maxLength(40),
+                Textarea::make('menu_hero_subtitle')->label(__('Text under the heading'))->rows(2)->maxLength(200)->columnSpanFull(),
+                SpatieMediaLibraryFileUpload::make('menu_hero')->label(__('Menu banner image (a dish, square works best)'))->collection('menu_hero')->image()->maxSize(5120)->columnSpanFull(),
+            ]),
+            Section::make(__('Footer'))->collapsible()->schema([
+                Toggle::make('newsletter_enabled')->label(__('Show the newsletter sign-up in the footer'))->default(true),
+            ]),
         ]);
     }
 
@@ -149,6 +161,7 @@ class WebsiteAppearance extends Page
         foreach (self::TEXTS as $key) {
             $hero[$key] = trim((string) ($state[$key] ?? ''));
         }
+        $hero['newsletter_enabled'] = ($state['newsletter_enabled'] ?? true) ? '1' : '0';
         $site->update(['branding' => $branding, 'settings' => array_filter([...(array) ($site->settings ?? []), ...$hero], fn ($v) => $v !== '')]);
         $this->form->model($site)->saveRelationships();
         activity('website')->causedBy(auth()->user())->performedOn($site)->event('website.branding')->withProperties($branding)->log('Website branding changed');
@@ -175,6 +188,7 @@ class WebsiteAppearance extends Page
             'font_pair' => $pair === false ? 'fraunces-inter' : $pair,
             'hero_headline' => $website->setting('hero_headline', $site), 'hero_subtext' => $website->setting('hero_subtext', $site),
             'hero_media' => $website->setting('hero_media', $site) ?? '3d', 'enable_3d' => $website->flag('enable_3d', true, $site), 'enable_ai' => $website->flag('enable_ai', true, $site),
+            'newsletter_enabled' => $website->flag('newsletter_enabled', true, $site),
         ] + array_combine(self::TEXTS, array_map(fn (string $k): ?string => $website->setting($k, $site), self::TEXTS)));
     }
 }

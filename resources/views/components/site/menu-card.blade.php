@@ -9,7 +9,7 @@
     $photo = $item->photoUrl();
     $soldOut = (bool) $item->sold_out_until?->isFuture();
     $needsChoice = app(\App\Support\Website\SiteCart::class)->needsChoice($item);
-    $badge = $catalog->badge($item) ?? ($item->spice_level > 0 ? __('Spicy') : ($item->is_featured ? __('Popular') : null));
+    $badge = $item->badge === 'none' ? null : ($catalog->badge($item) ?? ($item->spice_level > 0 ? __('Spicy') : ($item->is_featured ? __('Popular') : null)));
     $reviews = (int) ($item->reviews_count ?? 0);
     $rating = (float) ($item->reviews_avg_rating ?? 0);
     $old = (int) $item->compare_at_minor > $item->price_minor ? (int) $item->compare_at_minor : null;
