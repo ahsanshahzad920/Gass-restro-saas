@@ -40,9 +40,7 @@ final class TenantModules
             return true;
         }
 
-        $features = $this->plan->current($tenant)->features ?? [];
-
-        return ($features[$module->feature] ?? false) === true;
+        return TenantPlan::grants($this->plan->current($tenant), $module->feature);
     }
 
     /** Record the owner's choice. Core modules cannot be switched off. */
@@ -73,13 +71,13 @@ final class TenantModules
             return $this->resolved[$tenant->id];
         }
 
-        $features = $this->plan->current($tenant)->features ?? [];
+        $plan = $this->plan->current($tenant);
         $choices = TenantModule::withoutTenancy()->where('tenant_id', $tenant->id)->pluck('is_enabled', 'module')->all();
         $map = [];
 
         foreach ($this->registry->all() as $key => $module) {
             $on = $module->core
-                || (($features[$module->feature] ?? false) === true && ($choices[$key] ?? true) === true);
+                || (TenantPlan::grants($plan, $module->feature) && ($choices[$key] ?? true) === true);
 
             foreach ($module->requires as $required) {
                 $on = $on && ($map[$required] ?? false);

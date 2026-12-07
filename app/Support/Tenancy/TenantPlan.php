@@ -34,7 +34,7 @@ final class TenantPlan
             return $this->cache[$tenant->id];
         }
 
-        return $this->cache[$tenant->id] = Subscription::withoutTenancy()
+        $plan = Subscription::withoutTenancy()
             ->with('plan')
             ->where('tenant_id', $tenant->id)
             ->where(fn (Builder $query) => $query
@@ -50,6 +50,31 @@ final class TenantPlan
             ->latest('id')
             ->first()
             ?->plan;
+
+        return $this->cache[$tenant->id] = $plan ?? $this->fallback($tenant);
+    }
+
+    /**
+     * A restaurant that never had a subscription (created by hand or before billing existed) runs on the
+     * configured fallback plan (DINEIN_FALLBACK_PLAN, a plan key) instead of having every module off.
+     * Expired or cancelled subscriptions do not fall back: they stay without a plan.
+     */
+    private function fallback(Tenant $tenant): ?Plan
+    {
+        $key = config('dinein.fallback_plan');
+        if (! is_string($key) || $key === '' || Subscription::withoutTenancy()->where('tenant_id', $tenant->id)->exists()) {
+            return null;
+        }
+
+        return Plan::query()->where('key', $key)->first();
+    }
+
+    /** Whether a plan grants a feature; a plan with the "*" feature grants every module (complimentary / demo). */
+    public static function grants(?Plan $plan, ?string $feature): bool
+    {
+        $features = $plan->features ?? [];
+
+        return $feature !== null && ((($features[$feature] ?? false) === true) || (($features['*'] ?? false) === true));
     }
 
     public function forget(?Tenant $tenant = null): void
@@ -63,7 +88,7 @@ final class TenantPlan
 
     public function feature(Tenant $tenant, string $feature): bool
     {
-        return ($this->current($tenant)->features[$feature] ?? false) === true;
+        return self::grants($this->current($tenant), $feature);
     }
 
     /** The cap for a metric; null means unlimited (also when there is no plan: modules are off then anyway). */

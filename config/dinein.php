@@ -44,6 +44,9 @@ return [
     // Local/dev only: turn two-factor enforcement off for every account. Ignored in production.
     'two_factor_disabled' => (bool) env('DINEIN_DISABLE_2FA', false),
 
+    // Plan key used by restaurants that never had a subscription (empty = no plan, only core modules).
+    'fallback_plan' => env('DINEIN_FALLBACK_PLAN', 'starter'),
+
     'media_default_mb' => (int) env('DINEIN_MEDIA_DEFAULT_MB', 100),
 
     'support_email' => env('SUPPORT_EMAIL', env('MAIL_FROM_ADDRESS')),

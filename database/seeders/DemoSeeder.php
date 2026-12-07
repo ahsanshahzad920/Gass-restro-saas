@@ -142,6 +142,8 @@ class DemoSeeder extends Seeder
                 $features[$module->feature] = true;
             }
         }
+        // "*" keeps the demo plan on every module, including ones added later.
+        $features['*'] = true;
 
         $plan = Plan::query()->updateOrCreate(['key' => 'demo-all'], ['type' => 'complimentary', 'name' => ['en' => 'Complimentary / Partner (all modules)'], 'limits' => [], 'features' => $features, 'is_active' => false]);
         $price = PlanPrice::query()->firstOrCreate(['plan_id' => $plan->id, 'interval' => 'monthly', 'currency_code' => 'AUD'], ['amount_minor' => 0, 'is_active' => true]);

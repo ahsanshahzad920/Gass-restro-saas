@@ -9,6 +9,7 @@ use App\Enums\PaymentGateway;
 use App\Enums\SubscriptionStatus;
 use App\Models\Concerns\BelongsToTenant;
 use App\Models\Concerns\HasPublicUlid;
+use App\Support\Tenancy\ForgetsTenantPlan;
 use Carbon\CarbonImmutable;
 use Database\Factories\SubscriptionFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -48,7 +49,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Subscription extends Model
 {
     /** @use HasFactory<SubscriptionFactory> */
-    use BelongsToTenant, HasFactory, HasPublicUlid;
+    use BelongsToTenant, ForgetsTenantPlan, HasFactory, HasPublicUlid;
 
     protected $fillable = [
         'plan_id',

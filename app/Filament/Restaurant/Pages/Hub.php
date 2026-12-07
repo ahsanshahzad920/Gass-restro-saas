@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Filament\Restaurant\Pages;
 
 use App\Filament\Restaurant\Dashboard\DashboardPage;
-use App\Filament\Restaurant\RestaurantResource;
 use App\Support\Dashboard\HubWidgets;
 use App\Support\Dashboard\RestaurantOverview;
 use BackedEnum;
@@ -58,6 +57,7 @@ class Hub extends DashboardPage
 
     public static function canAccess(): bool
     {
-        return RestaurantResource::moduleOn('reports') && (auth()->user()?->can('hub.view') ?? false);
+        // The restaurant's home: always open to staff with hub.view; each widget checks its own module.
+        return auth()->user()?->can('hub.view') ?? false;
     }
 }

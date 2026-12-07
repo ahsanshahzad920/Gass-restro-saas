@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Support\Tenancy\ForgetsTenantPlan;
 use Carbon\CarbonImmutable;
 use Database\Factories\PlanFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -34,7 +35,7 @@ use Spatie\Translatable\HasTranslations;
 class Plan extends Model
 {
     /** @use HasFactory<PlanFactory> */
-    use HasFactory, HasTranslations, SoftDeletes;
+    use ForgetsTenantPlan, HasFactory, HasTranslations, SoftDeletes;
 
     /** @var list<string> */
     public array $translatable = ['name', 'tagline', 'description'];
