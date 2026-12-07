@@ -1,4 +1,4 @@
-@props(['title' => null, 'brand' => config('app.name'), 'dashboard' => false, 'coral' => false])
+@props(['title' => null, 'fullTitle' => null, 'brand' => config('app.name'), 'dashboard' => false, 'coral' => false])
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" dir="{{ in_array(app()->getLocale(), ['ar', 'ur'], true) ? 'rtl' : 'ltr' }}">
 <head>
@@ -7,7 +7,7 @@
     <meta name="theme-color" content="{{ $coral ? '#fbede8' : '#0f3325' }}">
     <link rel="icon" href="{{ asset('brand/icon.svg') }}" type="image/svg+xml">
     <link rel="apple-touch-icon" href="{{ asset('brand/icon-180.png') }}">
-    <title>{{ $title ? $title.' | '.$brand : $brand }}</title>
+    <title>{{ $fullTitle ?: ($title ? $title.' | '.$brand : $brand) }}</title>
     {{ $head ?? '' }}
     @if ($dashboard)
         <script>document.documentElement.dataset.themed='';try{var t=localStorage.getItem('theme')}catch(e){}document.documentElement.dataset.theme=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'</script>

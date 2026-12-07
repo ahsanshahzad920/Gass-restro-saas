@@ -330,6 +330,20 @@ class OnlineOrderPage extends Component
 
     public function render(): View
     {
-        return view('livewire.site.online-order-page', ['diningTable' => $this->diningTable(), 'categories' => $this->categories(), 'items' => $this->items()]);
+        $categories = $this->categories();
+        $items = $this->items();
+        $category = $this->cat !== null ? $categories->firstWhere('id', $this->cat) : null;
+        $name = (string) tenant()?->getAttribute('name');
+        $dishes = $items->flatten()->take(4)->map(fn (MenuItem $i): string => (string) $i->name)->implode(', ');
+
+        // Each menu page has its own title, description and self-referencing canonical (no query string).
+        return view('livewire.site.online-order-page', ['diningTable' => $this->diningTable(), 'categories' => $categories, 'items' => $items])
+            ->layoutData([
+                'fullTitle' => $category !== null ? __(':category | :name menu', ['category' => $category->name, 'name' => $name]) : __('Menu | :name', ['name' => $name]),
+                'description' => $category !== null
+                    ? __(':category at :name: :dishes. Order online for pickup or at your table.', ['category' => $category->name, 'name' => $name, 'dishes' => $dishes])
+                    : __('The full menu of :name: :dishes. Order online for pickup or at your table.', ['name' => $name, 'dishes' => $dishes]),
+                'canonical' => $category?->slug ? route('tenant.online-menu', $category->slug) : route('tenant.site.menu'),
+            ]);
     }
 }

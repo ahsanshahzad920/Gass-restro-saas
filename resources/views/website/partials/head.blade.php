@@ -1,6 +1,7 @@
 @php
-    $metaTitle = trim(($pageTitle ?? null) ? $pageTitle.' | '.tenant()->name : ($website->setting('seo_title', $site) ?? tenant()->name));
-    $metaDescription = $pageDescription ?? $website->setting('seo_description', $site) ?? $site->tagline ?? '';
+    $metaTitle = ($fullTitle ?? null) ?: trim(($pageTitle ?? null) ? $pageTitle.' | '.tenant()->name : ($website->setting('seo_title', $site) ?? tenant()->name));
+    // Every page has a description: the page's own, the restaurant's SEO text, its tagline, or a sensible default.
+    $metaDescription = ($pageDescription ?? null) ?: ($website->setting('seo_description', $site) ?? ($site->tagline ?: __(':name: menu, online ordering and table booking.', ['name' => tenant()->name])));
     $favicon = $site->getFirstMediaUrl('favicon');
 @endphp
 <meta charset="utf-8">
