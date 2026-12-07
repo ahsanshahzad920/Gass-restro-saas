@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace App\Providers\Filament;
 
+use App\Enums\TenantRole;
 use App\Filament\DineInTheme;
 use App\Filament\Restaurant\Pages\Hub;
+use App\Filament\Restaurant\Pages\Kds;
 use App\Filament\Restaurant\Pages\MyNotifications;
+use App\Filament\Restaurant\Pages\Pos;
+use App\Filament\Restaurant\RestaurantResource;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsureCentralContext;
 use App\Http\Middleware\EnsurePanelUserIsVerified;
@@ -18,8 +22,10 @@ use App\Http\Middleware\ScopeSessionToHost;
 use App\Http\Middleware\SetPanelLocale;
 use App\Models\Tenant;
 use Filament\Actions\Action;
+use Filament\Facades\Filament;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Navigation\NavigationGroup;
+use Filament\Navigation\NavigationItem;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Tables\Table;
@@ -55,7 +61,14 @@ class RestaurantPanelProvider extends PanelProvider
                     'Today', 'Menu', 'Customers & Marketing', 'Inventory', 'Finance', 'Floor', 'Website', 'Team & Settings',
                 ], array_keys($groups)),
             ])
-            ->homeUrl(fn (): ?string => Hub::canAccess() ? Hub::getUrl() : null)
+            ->navigationItems([
+                // Opens the public restaurant website in a new tab when the Website module is on.
+                NavigationItem::make('viewWebsite')->label(fn (): string => __('View website'))->icon('lucide-external-link')
+                    ->group('Website')->sort(0)->openUrlInNewTab()
+                    ->url(fn (): string => ($t = Filament::getTenant()) instanceof Tenant ? $t->url() : '#')
+                    ->visible(fn (): bool => RestaurantResource::moduleOn('website')),
+            ])
+            ->homeUrl(fn (): ?string => self::home())
             ->databaseNotifications()
             ->userMenuItems([
                 Action::make('myNotifications')->label(fn (): string => __('My notifications'))->icon('lucide-bell')
@@ -71,5 +84,18 @@ class RestaurantPanelProvider extends PanelProvider
             ->authGuard('web')
             ->authMiddleware([Authenticate::class, EnsureAccountIsActive::class, EnsurePanelUserIsVerified::class], isPersistent: true)
             ->tenantMiddleware([MaintenanceWindows::class.':tenant', InitializeFilamentTenancy::class, SetPanelLocale::class, EnsureTwoFactorEnrolled::class], isPersistent: true);
+    }
+
+    /** Where each person lands in the back office: kitchen staff on the KDS, cashiers on the POS, everyone else on the Hub. */
+    public static function home(): ?string
+    {
+        $user = auth()->user();
+
+        return match (true) {
+            $user?->hasRole(TenantRole::Kitchen->value) === true && Kds::canAccess() => Kds::getUrl(),
+            $user?->hasRole(TenantRole::Cashier->value) === true && Pos::canAccess() => Pos::getUrl(),
+            Hub::canAccess() => Hub::getUrl(),
+            default => null,
+        };
     }
 }

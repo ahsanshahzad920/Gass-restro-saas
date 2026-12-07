@@ -6,10 +6,12 @@ namespace App\Http\Controllers\Panel;
 
 use App\Actions\Tenants\ChangeTenantStatus;
 use App\Enums\MembershipStatus;
+use App\Enums\TenantRole;
 use App\Enums\TenantStatus;
 use App\Http\Controllers\Controller;
-use App\Models\Subscription;
 use App\Models\Tenant;
+use App\Support\Modules\TenantModules;
+use App\Support\Tenancy\TenantPlan;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -43,12 +45,22 @@ class DashboardController extends Controller
             return view('panel.suspended');
         }
 
-        $hasPlan = Subscription::query()->whereIn('status', ['active', 'trialing'])->exists();
+        // Any plan counts, including the fallback plan of a restaurant that never subscribed.
+        $hasPlan = app(TenantPlan::class)->current($tenant) !== null;
         $ownerVerified = $tenant->owner->hasVerifiedEmail();
 
         // Nothing to sort out first: open the back office (its home is the Hub, or the first page the person may use).
         if ($tenant->status === TenantStatus::Active && $hasPlan && $ownerVerified) {
-            return redirect()->to(url('manage/'.$tenant->getAttribute('slug')));
+            // Kitchen staff land on the KDS and cashiers on the POS; everyone else on the back office home.
+            $user = auth()->user();
+            $pos = app(TenantModules::class)->enabled($tenant, 'pos');
+            $page = match (true) {
+                $pos && $user?->hasRole(TenantRole::Kitchen->value) === true && $user->can('kds.use') => '/kds',
+                $pos && $user?->hasRole(TenantRole::Cashier->value) === true && $user->can('pos.use') => '/pos',
+                default => '',
+            };
+
+            return redirect()->to(url('manage/'.$tenant->getAttribute('slug').$page));
         }
 
         return view('panel.home', ['hasPlan' => $hasPlan, 'ownerVerified' => $ownerVerified]);
