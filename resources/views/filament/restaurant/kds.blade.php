@@ -28,7 +28,7 @@
                 <header class="flex items-start justify-between gap-2">
                     <div>
                         <h2 id="ticket-{{ $order->id }}-{{ $batch }}" class="text-2xl font-extrabold">#{{ str_pad((string) $order->daily_number, 2, '0', STR_PAD_LEFT) }}@if ($batch > 1) <span class="text-base font-semibold text-accent-ink">· {{ __('Round :n', ['n' => $batch]) }}</span>@endif</h2>
-                        <p class="text-ink-soft">{{ __(ucfirst(str_replace('_', ' ', $order->type->value))) }} · {{ $order->table_name ? __('Table :name', ['name' => $order->table_name]) : $order->customer_name }}</p>
+                        <p class="text-ink-soft">{{ __(ucfirst(str_replace('_', ' ', $order->type->value))) }} · {{ $order->table_name ? __('Table :name', ['name' => $order->table_name]) : $order->customer_name }}@if ($order->delivery_status) · {{ __('Uber: :s', ['s' => __(ucfirst(str_replace('_', ' ', $order->delivery_status)))]) }}@endif</p>
                     </div>
                     <p @class(['pill', 'font-bold' => $late])><time datetime="{{ $order->placed_at->toIso8601String() }}">{{ trans_choice(':count min|:count min', $minutes, ['count' => $minutes]) }}</time>@if ($late) · {{ __('Late') }}@endif</p>
                 </header>

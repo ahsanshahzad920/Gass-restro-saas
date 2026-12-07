@@ -11,6 +11,7 @@ use App\Models\Integration;
 use App\Models\MenuItem;
 use App\Support\Delivery\Aggregators;
 use App\Support\Delivery\FakeUberEatsDriver;
+use App\Support\Delivery\UberDirect;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
@@ -83,7 +84,7 @@ class DeliveryApps extends Page implements HasTable
     public function table(Table $table): Table
     {
         return $table
-            ->query(fn () => Integration::query()->with('branch'))
+            ->query(fn () => Integration::query()->where('provider', '!=', UberDirect::PROVIDER)->with('branch'))
             ->columns([
                 TextColumn::make('provider')->label(__('App'))->formatStateUsing(fn (string $state): string => Aggregators::providers()[$state] ?? $state),
                 TextColumn::make('branch.name')->label(__('Branch')),

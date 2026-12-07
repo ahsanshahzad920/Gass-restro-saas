@@ -43,6 +43,10 @@
                 </li>
             @endforeach
         </ol>
+        @if ($order->type === \App\Enums\OrderType::Delivery && ($order->courier_name || $order->delivery_tracking_url))
+            <p class="ot-eta"><x-ui.icon name="bike" class="size-5" />{{ $order->courier_name ? __(':name is your Uber courier', ['name' => $order->courier_name]) : __('Your Uber courier is on the way') }}
+                @if ($order->delivery_tracking_url)· <a href="{{ $order->delivery_tracking_url }}" target="_blank" rel="noopener" class="underline">{{ __('Track on Uber') }}</a>@endif</p>
+        @endif
         @unless ($done)<p class="ot-live" role="status"><span class="mp-dot" aria-hidden="true"></span>{{ __('This page updates by itself.') }}</p>@endunless
     @endunless
 
@@ -71,6 +75,7 @@
             <div><dt>{{ __('Subtotal') }}</dt><dd><x-money :minor="$order->subtotal_minor" :format="$format" /></dd></div>
             @if ($order->discount_minor > 0)<div class="is-discount"><dt>{{ $order->coupon_code ?: __('Discount') }}</dt><dd>−<x-money :minor="$order->discount_minor" :format="$format" /></dd></div>@endif
             @if ($order->tax_minor > 0)<div><dt>{{ __('Tax') }}</dt><dd><x-money :minor="$order->tax_minor" :format="$format" /></dd></div>@endif
+            @if ($order->delivery_fee_minor > 0)<div><dt>{{ __('Delivery') }}</dt><dd><x-money :minor="$order->delivery_fee_minor" :format="$format" /></dd></div>@endif
             @if ($order->tip_minor > 0)<div><dt>{{ __('Tip') }}</dt><dd><x-money :minor="$order->tip_minor" :format="$format" /></dd></div>@endif
             <div class="is-total"><dt>{{ __('Total') }}@if ($order->tax_included_minor > 0) <small>({{ __('incl. :tax tax', ['tax' => $format->format($order->tax_included_minor)]) }})</small>@endif</dt><dd><x-money :minor="$order->total_minor" :format="$format" /></dd></div>
         </dl>

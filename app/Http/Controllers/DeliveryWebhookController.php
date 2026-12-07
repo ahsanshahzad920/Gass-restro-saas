@@ -20,7 +20,7 @@ final class DeliveryWebhookController
 {
     public function __invoke(Request $request, string $integration, Aggregators $aggregators): JsonResponse
     {
-        $record = Integration::withoutTenancy()->where('ulid', $integration)->where('is_enabled', true)->first();
+        $record = Integration::withoutTenancy()->where('ulid', $integration)->where('provider', '!=', 'uber_direct')->where('is_enabled', true)->first();
         $tenant = $record === null ? null : Tenant::query()->find($record->tenant_id);
 
         abort_unless($record !== null && $tenant instanceof Tenant && app(TenantModules::class)->enabled($tenant, 'delivery'), 404);

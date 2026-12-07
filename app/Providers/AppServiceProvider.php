@@ -23,6 +23,7 @@ use App\Http\Middleware\InitializePanelTenancy;
 use App\Http\Middleware\InitializeTenancyByHost;
 use App\Http\Middleware\ScopeSessionToHost;
 use App\Listeners\Delivery\PushDeliveryStatus;
+use App\Listeners\DispatchUberDirect;
 use App\Listeners\Growth\RewardCompletedOrders;
 use App\Listeners\Inventory\DeductStockOnCompletion;
 use App\Listeners\Pos\QueuePrintJobs;
@@ -110,6 +111,7 @@ class AppServiceProvider extends ServiceProvider
         Event::listen([OrderCompleted::class, OrderRefunded::class], DeductStockOnCompletion::class);
         Event::listen(OrderCompleted::class, RewardCompletedOrders::class);
         Event::listen(OrderStatusChanged::class, PushDeliveryStatus::class);
+        Event::listen(OrderStatusChanged::class, DispatchUberDirect::class);
         Event::listen([OrderPlaced::class, PaymentCaptured::class], QueuePrintJobs::class);
         Date::use(CarbonImmutable::class);
 

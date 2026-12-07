@@ -17,6 +17,7 @@ use App\Filament\Restaurant\RestaurantResource;
 use App\Models\Order;
 use App\Models\OrderPayment;
 use App\Models\Reason;
+use App\Support\Delivery\UberDirect;
 use App\Support\Payments\PaymentException;
 use App\Support\Payments\RestaurantPayments;
 use BackedEnum;
@@ -154,6 +155,16 @@ class OrderResource extends RestaurantResource
                                 return;
                             }
                             Notification::make()->success()->title(__('Refunded'))->send();
+                        }),
+                    Action::make('cancelDelivery')->label(__('Cancel Uber delivery'))->icon('lucide-bike')->color('danger')->requiresConfirmation()
+                        ->visible(fn (Order $r): bool => static::allowed('cancel') && $r->delivery_provider_id !== null && ! in_array($r->delivery_status, ['delivered', 'canceled', 'returned'], true))
+                        ->action(function (Order $r): void {
+                            try {
+                                app(UberDirect::class)->cancel($r, auth()->user());
+                                Notification::make()->success()->title(__('Uber delivery cancelled'))->send();
+                            } catch (PaymentException $e) {
+                                Notification::make()->danger()->title($e->getMessage())->send();
+                            }
                         }),
                     Action::make('cancel')->label(__('Cancel order'))->icon('lucide-x-circle')->color('danger')
                         ->visible(fn (Order $r): bool => static::allowed('cancel') && $r->status->canBecome(OrderStatus::Cancelled, $r->type))

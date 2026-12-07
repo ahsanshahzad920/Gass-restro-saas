@@ -19,9 +19,11 @@ use App\Models\OpeningHour;
 use App\Models\Order;
 use App\Models\Tenant;
 use App\Support\Branches\BusinessDay;
+use App\Support\Delivery\UberDirect;
 use App\Support\Growth\GiftCards;
 use App\Support\Growth\Pricing;
 use App\Support\Modules\TenantModules;
+use App\Support\Money\MoneyFormat;
 use App\Support\Payments\PaymentException;
 use App\Support\Payments\RestaurantPayments;
 use App\Support\Website\SiteCart;
@@ -75,6 +77,15 @@ class CheckoutPage extends Component
     public ?string $payingOrder = null;
 
     public ?string $clientSecret = null;
+
+    /** pickup or delivery (Uber Direct). */
+    public string $mode = 'pickup';
+
+    /** @var array{street: string, street2: string, city: string, state: string, postcode: string, instructions: string} */
+    public array $address = ['street' => '', 'street2' => '', 'city' => '', 'state' => '', 'postcode' => '', 'instructions' => ''];
+
+    /** @var array<string, mixed>|null Uber quote: id, fee (customer's part), uber_fee, minutes, eta, expires, for */
+    public ?array $quote = null;
 
     public function mount(): void
     {
@@ -181,12 +192,62 @@ class CheckoutPage extends Component
     /** Estimate before tax; the placed order's total (tax included) is what the tracker shows. */
     public function total(): int
     {
-        return $this->subtotal() - $this->discount() + $this->tip();
+        return $this->subtotal() - $this->discount() + $this->tip() + $this->deliveryFee();
     }
 
     private function type(): OrderType
     {
-        return $this->diningTable() !== null ? OrderType::DineIn : OrderType::Pickup;
+        return $this->diningTable() !== null ? OrderType::DineIn : ($this->mode === 'delivery' ? OrderType::Delivery : OrderType::Pickup);
+    }
+
+    /** Delivery by Uber Direct: offered only when connected, the branch has an address and online payment is set up. */
+    public function deliveryAvailable(): bool
+    {
+        return $this->diningTable() === null && app(UberDirect::class)->unavailableReason($this->branch()) === null;
+    }
+
+    public function deliveryFee(): int
+    {
+        return $this->mode === 'delivery' && $this->quote !== null ? (int) $this->quote['fee'] : 0;
+    }
+
+    public function updatedMode(): void
+    {
+        $this->mode = $this->mode === 'delivery' && $this->deliveryAvailable() ? 'delivery' : 'pickup';
+        $this->quote = null;
+        $this->when = 'asap';
+        if (! in_array($this->pay, $this->methods(), true)) {
+            $this->pay = $this->methods()[0] ?? '';
+        }
+    }
+
+    public function updatedAddress(): void
+    {
+        $this->quote = null;
+    }
+
+    /** "Check delivery price": Uber's fee (the customer's part) and ETA for this address. */
+    public function getQuote(): void
+    {
+        $this->validate([
+            'address.street' => ['required', 'string', 'max:120'], 'address.street2' => ['nullable', 'string', 'max:120'],
+            'address.city' => ['required', 'string', 'max:80'], 'address.state' => ['nullable', 'string', 'max:40'],
+            'address.postcode' => ['required', 'string', 'max:12'], 'address.instructions' => ['nullable', 'string', 'max:200'],
+        ], attributes: ['address.street' => __('street address'), 'address.city' => __('suburb or city'), 'address.postcode' => __('postcode')]);
+        $integration = app(UberDirect::class)->integration($this->branch());
+        $minimum = $integration !== null ? app(UberDirect::class)->minimumOrder($integration) : 0;
+        if ($minimum > 0 && $this->subtotal() < $minimum) {
+            throw ValidationException::withMessages(['address' => __('Delivery starts from :amount. Add a little more or choose pickup.', ['amount' => MoneyFormat::for(tenant())->format($minimum)])]);
+        }
+        $quote = app(UberDirect::class)->quote($this->branch(), $this->address + ['country' => (string) (tenant()?->getAttribute('country_code') ?: 'AU')], $this->subtotal());
+        $this->quote = $quote + ['for' => md5((string) json_encode($this->address))];
+    }
+
+    /** The quote still matches the address and has not expired (Uber quotes last a few minutes). */
+    private function quoteValid(): bool
+    {
+        return $this->quote !== null && $this->quote['for'] === md5((string) json_encode($this->address))
+            && ($this->quote['expires'] === null || CarbonImmutable::parse((string) $this->quote['expires'])->isFuture());
     }
 
     /**
@@ -231,6 +292,18 @@ class CheckoutPage extends Component
         if ($this->cart === []) {
             throw ValidationException::withMessages(['cart' => __('Your order is empty. Add a dish to get started.')]);
         }
+        if ($this->mode === 'delivery') {
+            if (! $this->deliveryAvailable()) {
+                throw ValidationException::withMessages(['address' => __('Delivery is not available right now. Please choose pickup.')]);
+            }
+            if (! $this->quoteValid()) {
+                $old = $this->quote['fee'] ?? null;
+                $this->getQuote();
+                if ($old !== null && $old !== $this->quote['fee']) {
+                    throw ValidationException::withMessages(['address' => __('The delivery price changed to :fee. Please check and place the order again.', ['fee' => MoneyFormat::for(tenant())->format((int) $this->quote['fee'])])]);
+                }
+            }
+        }
 
         $key = 'online-order:'.tenant()?->getTenantKey().':'.request()->ip();
         if (RateLimiter::tooManyAttempts($key, 6)) {
@@ -248,6 +321,8 @@ class CheckoutPage extends Component
                 'notes' => trim($this->notes) ?: null, 'discounts' => $this->discounts(), 'tip_minor' => $this->tip(), 'scheduled_for' => $scheduled,
                 'idempotency_key' => 'web-'.Str::uuid()->toString(), 'customer_id' => $this->customer()?->id,
                 'status' => $online !== null ? OrderStatus::AwaitingPayment : OrderStatus::New,
+                'delivery_fee_minor' => $this->deliveryFee(),
+                'delivery_address' => $this->mode === 'delivery' ? [...$this->address, 'country' => (string) (tenant()?->getAttribute('country_code') ?: 'AU'), 'quote_id' => $this->quote['id'] ?? null] : null,
             ]);
         if ($online !== null) {
             $order->forceFill(['payment_gateway' => $online])->save();
@@ -367,7 +442,7 @@ class CheckoutPage extends Component
     {
         $payments = app(RestaurantPayments::class);
 
-        return [...$payments->onlineMethods(), ...($payments->payAtCounter() ? ['counter'] : [])];
+        return [...$payments->onlineMethods(), ...($payments->payAtCounter() && $this->mode !== 'delivery' ? ['counter'] : [])];
     }
 
     public function render(): View

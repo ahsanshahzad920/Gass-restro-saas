@@ -15,6 +15,7 @@ use App\Models\OrderPayment;
 use App\Models\Tenant;
 use App\Models\TenantGateway;
 use App\Models\User;
+use App\Support\Delivery\UberDirect;
 use App\Support\Modules\TenantModules;
 use App\Support\Notifications\NotificationHub;
 use App\Support\Printing\Printing;
@@ -208,6 +209,7 @@ final class RestaurantPayments
                 app(Printing::class)->kitchen($order->refresh());
             }
             $this->notifyStaff($order->refresh());
+            app(UberDirect::class)->dispatchWhenPaid($order);
         }
     }
 

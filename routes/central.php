@@ -15,6 +15,7 @@ use App\Http\Controllers\BrowserTestLoginController;
 use App\Http\Controllers\BrowserTimezoneController;
 use App\Http\Controllers\ContactRequestController;
 use App\Http\Controllers\RestaurantPaymentWebhookController;
+use App\Http\Controllers\UberDirectWebhookController;
 use App\Http\Controllers\DeliveryWebhookController;
 use App\Http\Controllers\PlatformSeoController;
 use App\Http\Controllers\LandingController;
@@ -169,6 +170,10 @@ Route::get('website-themes/{theme}/preview', ThemePreviewController::class)->whe
 // Delivery apps post here. Signed per integration; no session or CSRF token.
 Route::post('webhooks/delivery/{integration}', DeliveryWebhookController::class)
     ->withoutMiddleware([ValidateCsrfToken::class])->middleware('throttle:120,1')->name('webhooks.delivery');
+
+// Website delivery: courier updates from the restaurant's own Uber Direct account.
+Route::post('webhooks/uber-direct/{ulid}', UberDirectWebhookController::class)->where('ulid', '[0-9A-Za-z]{26}')
+    ->withoutMiddleware([ValidateCsrfToken::class])->middleware('throttle:240,1')->name('webhooks.uber-direct');
 
 // Restaurant online orders: events from each restaurant's OWN Stripe / PayPal account.
 Route::post('webhooks/{gateway}/{ulid}', RestaurantPaymentWebhookController::class)->whereIn('gateway', ['stripe', 'paypal'])->where('ulid', '[0-9A-Za-z]{26}')

@@ -5,6 +5,8 @@
         <dt class="text-ink-soft">{{ __('Branch') }}</dt><dd>{{ $order->branch?->name }}</dd>
         <dt class="text-ink-soft">{{ __('Customer') }}</dt><dd>{{ $order->customer?->name ?? $order->customer_name ?? '—' }}</dd>
         @if ($order->table_name)<dt class="text-ink-soft">{{ __('Table') }}</dt><dd>{{ $order->table_name }}</dd>@endif
+        @if ($order->delivery_address)<dt class="text-ink-soft">{{ __('Deliver to') }}</dt><dd>{{ collect([$order->delivery_address['street'] ?? null, $order->delivery_address['street2'] ?? null, $order->delivery_address['city'] ?? null, $order->delivery_address['postcode'] ?? null])->filter()->implode(', ') }}</dd>@endif
+        @if ($order->delivery_provider_id || $order->delivery_error)<dt class="text-ink-soft">{{ __('Uber delivery') }}</dt><dd>{{ $order->delivery_error ? __('Not booked: :e', ['e' => $order->delivery_error]) : __(ucfirst(str_replace('_', ' ', (string) $order->delivery_status))) }}@if ($order->courier_name) · {{ $order->courier_name }}@endif @if ($order->delivery_tracking_url)· <a href="{{ $order->delivery_tracking_url }}" target="_blank" rel="noopener" class="underline">{{ __('Track') }}</a>@endif</dd>@endif
         @if ($order->notes)<dt class="text-ink-soft">{{ __('Notes') }}</dt><dd>{{ $order->notes }}</dd>@endif
     </dl>
 

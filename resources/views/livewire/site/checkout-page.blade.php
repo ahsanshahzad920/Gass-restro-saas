@@ -50,10 +50,41 @@
                         <p class="co-mode is-on"><x-ui.icon name="utensils" class="size-5" />{{ __('Dine in · table :name', ['name' => $diningTable->name]) }}</p>
                         <p class="co-hint">{{ __('We bring it to your table. Pay at the counter or ask a member of staff.') }}</p>
                     @else
+                        @php $canDeliver = $this->deliveryAvailable() @endphp
                         <div class="co-modes" role="radiogroup" aria-label="{{ __('How') }}">
-                            <span class="co-mode is-on" role="radio" aria-checked="true"><x-ui.icon name="shopping-bag" class="size-5" />{{ __('Pickup') }}</span>
-                            <span class="co-mode" role="radio" aria-checked="false" aria-disabled="true"><x-ui.icon name="bike" class="size-5" />{{ __('Delivery') }}<small>{{ __('Soon') }}</small></span>
+                            <label @class(['co-mode', 'is-on' => $mode === 'pickup'])><input type="radio" class="sr-only" wire:model.live="mode" value="pickup"><x-ui.icon name="shopping-bag" class="size-5" />{{ __('Pickup') }}</label>
+                            @if ($canDeliver)
+                                <label @class(['co-mode', 'is-on' => $mode === 'delivery'])><input type="radio" class="sr-only" wire:model.live="mode" value="delivery"><x-ui.icon name="bike" class="size-5" />{{ __('Delivery') }}<small>Uber</small></label>
+                            @else
+                                <span class="co-mode" aria-disabled="true"><x-ui.icon name="bike" class="size-5" />{{ __('Delivery') }}<small>{{ __('Not available') }}</small></span>
+                            @endif
                         </div>
+                        @if ($mode === 'delivery')
+                            {{-- Delivery address → Uber Direct quote (fee and ETA). --}}
+                            <div class="co-fields">
+                                <label class="co-field co-wide"><span class="co-label">{{ __('Street address') }} <abbr title="{{ __('required') }}">*</abbr></span>
+                                    <input type="text" wire:model.blur="address.street" class="input" maxlength="120" autocomplete="address-line1" required></label>
+                                <label class="co-field co-wide"><span class="co-label">{{ __('Unit, floor (optional)') }}</span>
+                                    <input type="text" wire:model.blur="address.street2" class="input" maxlength="120" autocomplete="address-line2"></label>
+                                <label class="co-field"><span class="co-label">{{ __('Suburb or city') }} <abbr title="{{ __('required') }}">*</abbr></span>
+                                    <input type="text" wire:model.blur="address.city" class="input" maxlength="80" autocomplete="address-level2" required></label>
+                                <label class="co-field"><span class="co-label">{{ __('State') }}</span>
+                                    <input type="text" wire:model.blur="address.state" class="input" maxlength="40" autocomplete="address-level1"></label>
+                                <label class="co-field"><span class="co-label">{{ __('Postcode') }} <abbr title="{{ __('required') }}">*</abbr></span>
+                                    <input type="text" inputmode="numeric" wire:model.blur="address.postcode" class="input" maxlength="12" autocomplete="postal-code" required></label>
+                                <label class="co-field co-wide"><span class="co-label">{{ __('Notes for the courier') }}</span>
+                                    <input type="text" wire:model.blur="address.instructions" class="input" maxlength="200" placeholder="{{ __('e.g. buzzer 12, leave at the door') }}"></label>
+                            </div>
+                            @foreach (['address.street', 'address.city', 'address.postcode', 'address'] as $field)@error($field)<p role="alert" class="co-error">{{ $message }}</p>@enderror @endforeach
+                            @if ($quote)
+                                <p class="co-mode is-on"><x-ui.icon name="bike" class="size-5" />
+                                    {{ $quote['fee'] > 0 ? __('Delivery :fee', ['fee' => $format->format((int) $quote['fee'])]) : __('Free delivery') }}@if ($quote['minutes']) · {{ __('about :n min', ['n' => $quote['minutes']]) }}@endif
+                                    <small>{{ __('by Uber') }}</small></p>
+                            @else
+                                <button type="button" class="btn btn-quiet min-h-11" wire:click="getQuote" wire:loading.attr="disabled" wire:target="getQuote">
+                                    <span wire:loading.remove wire:target="getQuote">{{ __('Check delivery price') }}</span><span wire:loading wire:target="getQuote">{{ __('Asking Uber…') }}</span></button>
+                            @endif
+                        @else
                         @if ($hours['label'] !== '')<p class="co-hint">{{ $hours['label'] }}</p>@endif
                         <fieldset class="co-when">
                             <legend class="co-label">{{ __('Pickup time') }}</legend>
@@ -66,6 +97,7 @@
                                     </select></label>
                             @endif
                         </fieldset>
+                        @endif
                         @error('when')<p role="alert" class="co-error">{{ $message }}</p>@enderror
                     @endif
                 </section>
@@ -154,6 +186,7 @@
                     @foreach ($discounts as $d)
                         <div class="is-discount"><dt>{{ $d['label'] ?? $d['code'] ?? __('Discount') }}</dt><dd>−<x-money :minor="(int) $d['amount_minor']" :format="$format" /></dd></div>
                     @endforeach
+                    @if ($this->deliveryFee() > 0 || ($mode === 'delivery' && $quote))<div><dt>{{ __('Delivery') }}</dt><dd>@if ($this->deliveryFee() > 0)<x-money :minor="$this->deliveryFee()" :format="$format" />@else{{ __('Free') }}@endif</dd></div>@endif
                     @if ($this->tip() > 0)<div><dt>{{ __('Tip') }}</dt><dd><x-money :minor="$this->tip()" :format="$format" /></dd></div>@endif
                     <div class="is-total"><dt>{{ __('Total') }}@if ($note = \App\Support\Website\Website::priceNote()) <small>({{ $note }})</small>@endif</dt><dd><x-money :minor="$this->total()" :format="$format" /></dd></div>
                 </dl>

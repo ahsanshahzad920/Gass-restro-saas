@@ -45,6 +45,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property array<array-key, mixed>|null $delivery_address
  * @property string|null $delivery_latitude
  * @property string|null $delivery_longitude
+ * @property string|null $payment_reference
+ * @property string|null $delivery_provider_id
+ * @property string|null $delivery_status
+ * @property string|null $delivery_tracking_url
+ * @property string|null $courier_name
+ * @property string|null $delivery_error
  * @property string|null $table_name
  * @property string|null $coupon_code
  * @property string $currency_code
