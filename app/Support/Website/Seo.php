@@ -8,6 +8,8 @@ use App\Filament\Restaurant\RestaurantResource;
 use App\Models\MenuItem;
 use App\Models\OpeningHour;
 use App\Support\Money\Money;
+use App\Support\Money\MoneyFormat;
+use App\Support\Seo\OgImage;
 
 /** schema.org Restaurant and Menu data for the home page. */
 final readonly class Seo
@@ -39,7 +41,9 @@ final readonly class Seo
             'logo' => $site->getFirstMediaUrl('logo') ?: null,
             'telephone' => $this->website->setting('phone', $site) ?? $branch?->phone,
             'email' => $this->website->setting('email', $site) ?? $branch?->email,
-            'address' => $branch?->address_line1 ? ['@type' => 'PostalAddress', 'streetAddress' => $branch->address_line1, 'addressLocality' => $branch->city] : null,
+            'address' => $branch?->address_line1 || $branch?->city ? array_filter(['@type' => 'PostalAddress', 'streetAddress' => trim($branch->address_line1.' '.$branch->address_line2) ?: null,
+                'addressLocality' => $branch->city, 'addressRegion' => $branch->region, 'postalCode' => $branch->postal_code, 'addressCountry' => $branch->country_code ?: $tenant?->getAttribute('country_code')]) : null,
+            'priceRange' => $this->priceRange(),
             'openingHoursSpecification' => $hours ?: null,
             'servesCuisine' => $this->catalog->categories()->take(5)->pluck('name')->all() ?: null,
             'acceptsReservations' => RestaurantResource::moduleOn('reservations') ? 'True' : 'False',
@@ -62,11 +66,33 @@ final readonly class Seo
         ]);
     }
 
-    /** The picture for link previews and JSON-LD: logo, home hero, menu banner, then a dish photo. */
-    public function image(): ?string
+    /**
+     * The picture for link previews and JSON-LD: home hero, menu-page banner, logo, a dish photo,
+     * else a generated 1200×630 card with the name on the brand colour. Never empty.
+     */
+    public function image(): string
     {
         $site = $this->website->site();
+        $own = ($site->getFirstMediaUrl('hero') ?: $site->getFirstMediaUrl('menu_hero') ?: $site->getFirstMediaUrl('logo'))
+            ?: $this->catalog->items()->first(fn (MenuItem $i) => $i->photoUrl() !== null)?->photoUrl();
+        if ($own !== null && $own !== '') {
+            return $own;
+        }
+        $theme = $this->website->theme($site);
+        $line = $this->website->setting('cuisine', $site) ? __(':cuisine · Order online and book a table', ['cuisine' => $this->website->setting('cuisine', $site)]) : __('Order online and book a table');
 
-        return ($site->getFirstMediaUrl('logo') ?: $site->getFirstMediaUrl('hero') ?: $site->getFirstMediaUrl('menu_hero')) ?: $this->catalog->items()->first(fn (MenuItem $i) => $i->photoUrl() !== null)?->photoUrl();
+        return OgImage::url((string) tenant()?->getAttribute('name'), $site->tagline ?: $line, (string) ($this->website->branding($theme, $site)['primary'] ?? '#1f2937'));
+    }
+
+    /** "$12–$38" from the menu's cheapest and dearest dish (null without a menu). */
+    public function priceRange(): ?string
+    {
+        $prices = $this->catalog->items()->pluck('price_minor')->filter(fn ($p) => $p > 0);
+        if ($prices->isEmpty()) {
+            return null;
+        }
+        $format = MoneyFormat::for(tenant());
+
+        return $format->format((int) $prices->min()).'–'.$format->format((int) $prices->max());
     }
 }

@@ -7,7 +7,8 @@
     $ga = $settings->get('integrations.ga_id');
     $pixel = $settings->get('integrations.meta_pixel');
     $pageTitle = $title ? $title.' | '.$app : ($settings->get('landing.seo_title') ?: $app.' · '.__('Restaurant ordering, POS and websites'));
-    $desc = $description ?: $settings->get('landing.seo_description');
+    $desc = $description ?: ($settings->get('landing.seo_description') ?: __(':app: online ordering, POS, kitchen screen, reservations and a website for your restaurant, in one place.', ['app' => $app]));
+    $ogImage = $settings->get('landing.og_image') ?: \App\Support\Seo\OgImage::url($app, __('Restaurant ordering, POS and websites'), '#161a33');
     $socials = array_filter(['Instagram' => $settings->get('landing.social_instagram'), 'Facebook' => $settings->get('landing.social_facebook'), 'LinkedIn' => $settings->get('landing.social_linkedin')]);
     // No footer row yet (fresh or restored database): the default copy. A footer an admin hid stays hidden.
     $footer ??= ($row = \App\Models\LandingSection::query()->where('key', 'footer')->first()) !== null
@@ -41,6 +42,8 @@
     <meta property="og:title" content="{{ $pageTitle }}">
     @if ($desc)<meta property="og:description" content="{{ $desc }}">@endif
     <meta property="og:url" content="{{ url()->current() }}">
+    <meta property="og:image" content="{{ $ogImage }}">
+    <meta name="twitter:image" content="{{ $ogImage }}">
     <meta name="twitter:card" content="summary_large_image">
     <link rel="icon" href="{{ $favicon ? \Illuminate\Support\Facades\Storage::disk('public')->url($favicon) : asset('brand/icon.svg') }}">
     @if ($primary)<style>:root { --color-tomato-700: {{ $primary }}; --color-tomato: {{ $primary }}; }</style>@endif

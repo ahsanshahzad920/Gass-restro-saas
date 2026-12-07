@@ -90,3 +90,24 @@ it('lets search engines crawl the restaurant site except private pages, with the
         ->assertSee("Disallow: /account\nDisallow: /checkout\nDisallow: /order/\nDisallow: /login\nDisallow: /register\nDisallow: /cart\n", false)
         ->assertSee('Sitemap: ', false);
 });
+
+it('gives every page a preview image and its own description, and fills JSON-LD from the branch', function (): void {
+    $tenant = withAllModules(restaurant());
+    $tenant->run(function (): void {
+        Branch::query()->where('is_default', true)->update(['address_line1' => '1 Smith St', 'city' => 'Fitzroy', 'region' => 'VIC', 'postal_code' => '3065',
+            'phone' => '+61 3 9000 0000', 'latitude' => -37.8, 'longitude' => 144.98]);
+        \App\Models\OpeningHour::query()->create(['branch_id' => Branch::query()->value('id'), 'weekday' => 1, 'opens_at' => '11:00', 'closes_at' => '22:00']);
+    });
+
+    $descriptions = [];
+    foreach (['about', 'contact', 'blog', 'reservations'] as $page) {
+        $html = $this->get(site($tenant, $page))->assertOk()->assertSee('property="og:image"', false)->getContent();
+        preg_match('/name="description" content="([^"]*)"/', (string) $html, $m);
+        $descriptions[] = $m[1] ?? '';
+    }
+    expect(array_unique($descriptions))->toHaveCount(4);
+
+    $this->get(site($tenant, 'about'))->assertSee('"streetAddress":"1 Smith St"', false)->assertSee('"telephone":"+61 3 9000 0000"', false)
+        ->assertSee('"GeoCoordinates"', false)->assertSee('"OpeningHoursSpecification"', false)->assertSee('"image":', false);
+    $this->get(central())->assertSee('name="description"', false)->assertSee('property="og:image"', false);
+});
