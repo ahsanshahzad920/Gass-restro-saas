@@ -1,54 +1,93 @@
-{{-- One dish on the menu page. Layout "list" (photo right, best for long menus and phones) or "grid" (4:3 photo
-     on top). Name and description clamp to 2 lines; badges come from the dish's own data; price and the
-     action sit on the bottom row. "+" turns into a − qty + stepper once a plain dish is in the cart; dishes with
-     options open the item sheet. Sold out: greyed with the time it comes back. No photo: a text-only card. --}}
-@props(['item', 'qty' => 0, 'format', 'layout' => 'list'])
+{{-- The dish card (menu page, home "featured dishes", anywhere dishes are listed). Horizontal: photo (~42%) with
+     one badge, name + heart, rating only when real reviews exist, 2-line description, accent price (struck
+     compare-at when discounted), − qty + stepper and "Add to cart" (or "Choose options"). Sold out: grey overlay.
+     No photo: the theme surface with the category image or a neutral icon. Theme tokens only.
+     $live: inside the menu page (Livewire actions); otherwise buttons lead to /menu?add= (opens the item sheet). --}}
+@props(['item', 'format', 'live' => false, 'favourite' => false])
 @php
-    $badges = \App\Support\Website\ItemBadges::for($item);
+    $catalog = app(\App\Support\Website\Catalog::class);
     $photo = $item->photoUrl();
     $soldOut = (bool) $item->sold_out_until?->isFuture();
-    $backAt = $soldOut && $item->sold_out_until->isToday() ? $item->sold_out_until->setTimezone(config('app.timezone'))->format(app()->getLocale() === 'en' ? 'g a' : 'H:i') : null;
-    $hasOptions = $item->variations->where('is_active', true)->isNotEmpty() || $item->addonGroups->isNotEmpty();
+    $needsChoice = app(\App\Support\Website\SiteCart::class)->needsChoice($item);
+    $badge = $catalog->badge($item) ?? ($item->spice_level > 0 ? __('Spicy') : ($item->is_featured ? __('Popular') : null));
+    $reviews = (int) ($item->reviews_count ?? 0);
+    $rating = (float) ($item->reviews_avg_rating ?? 0);
+    $old = (int) $item->compare_at_minor > $item->price_minor ? (int) $item->compare_at_minor : null;
     $from = $item->variations->where('is_active', true)->min('price_minor');
+    $categoryImage = $photo ? null : $item->menuCategory?->photoUrl();
+    $sheet = route('tenant.site.menu', ['add' => $item->id]);
+    $compact = fn (int $n): string => $n >= 1000 ? rtrim(rtrim(number_format($n / 1000, 1), '0'), '.').'k' : (string) $n;
 @endphp
-<li @class(['mc', 'mc-'.$layout, 'is-out' => $soldOut, 'no-photo' => ! $photo]) wire:key="item-{{ $item->id }}" data-name="{{ mb_strtolower($item->name) }}">
-    <button type="button" class="mc-open" wire:click="open({{ $item->id }})" @disabled($soldOut) aria-label="{{ __('View :item', ['item' => $item->name]) }}"></button>
-    @if ($photo)
-        <div class="mc-photo">
-            <img src="{{ $photo }}" alt="" loading="lazy" decoding="async" width="640" height="480">
-        </div>
-    @endif
-    <div class="mc-body">
-        <h3 class="mc-name">{{ $item->name }}</h3>
-        @if ($item->description)<p class="mc-desc">{{ $item->description }}</p>@endif
-        @if ($badges !== [] || $item->prep_minutes)
-            <ul class="mc-badges" aria-label="{{ __('About this dish') }}">
-                @foreach (array_slice($badges, 0, 4) as $b)
-                    <li class="mc-badge mc-badge-{{ $b['key'] }}"><x-ui.icon :name="$b['icon']" class="size-3.5" />{{ $b['label'] }}@if (($b['level'] ?? 0) > 1) <span aria-hidden="true">×{{ $b['level'] }}</span>@endif</li>
-                @endforeach
-                @if ($item->prep_minutes)<li class="mc-badge"><x-ui.icon name="clock" class="size-3.5" />{{ __(':n min', ['n' => $item->prep_minutes]) }}</li>@endif
-            </ul>
+<article @class(['dc', 'is-out' => $soldOut]) wire:key="dc-{{ $item->id }}" @if ($live) x-data="{ q: 1, added: false }" x-on:cart-added.window="if ($event.detail.item === {{ $item->id }}) { added = true; setTimeout(() => added = false, 1600) }" @endif>
+    <div class="dc-media">
+        @if ($live)
+            <button type="button" class="dc-media-btn" wire:click="open({{ $item->id }})" @disabled($soldOut) aria-label="{{ __('View :item', ['item' => $item->name]) }}">
+        @else
+            <a href="{{ $sheet }}" class="dc-media-btn" aria-label="{{ __('View :item', ['item' => $item->name]) }}">
         @endif
-        <div class="mc-foot">
-            <p class="mc-price">
-                @if ($soldOut)
-                    <span class="mc-out">{{ $backAt ? __('Available from :time', ['time' => $backAt]) : __('Sold out') }}</span>
-                @else
-                    @if ($from !== null)<span class="mc-from">{{ __('from') }}</span> <x-money :minor="(int) $from" :format="$format" />@else<x-money :minor="$item->price_minor" :format="$format" />@endif
-                    @if ((int) $item->compare_at_minor > $item->price_minor)<s class="mc-was"><x-money :minor="(int) $item->compare_at_minor" :format="$format" /></s>@endif
-                @endif
-            </p>
-            @if ($soldOut)
-                <button type="button" class="mc-add" disabled aria-label="{{ __(':item is sold out', ['item' => $item->name]) }}"><x-ui.icon name="plus" class="size-5" /></button>
-            @elseif ($qty > 0 && ! $hasOptions)
-                <div class="mc-stepper" role="group" aria-label="{{ __('Quantity of :item', ['item' => $item->name]) }}">
-                    <button type="button" wire:click="decrement({{ $item->id }})" aria-label="{{ __('One fewer :item', ['item' => $item->name]) }}"><x-ui.icon name="minus" class="size-4" /></button>
-                    <span aria-live="polite">{{ $qty }}</span>
-                    <button type="button" wire:click="add({{ $item->id }})" aria-label="{{ __('One more :item', ['item' => $item->name]) }}"><x-ui.icon name="plus" class="size-4" /></button>
-                </div>
+            @if ($photo)
+                <img src="{{ $photo }}" alt="" loading="lazy" decoding="async" width="640" height="640" sizes="(min-width: 1024px) 260px, 42vw">
+            @elseif ($categoryImage)
+                <img src="{{ $categoryImage }}" alt="" loading="lazy" decoding="async" width="640" height="640" class="is-category">
             @else
-                <button type="button" class="mc-add" wire:click="add({{ $item->id }})" aria-label="{{ __('Add :item', ['item' => $item->name]) }}" x-on:click="$el.classList.remove('is-pulse'); void $el.offsetWidth; $el.classList.add('is-pulse')"><x-ui.icon name="plus" class="size-5" /></button>
+                <span class="dc-placeholder" aria-hidden="true"><x-ui.icon name="utensils" class="size-10" /></span>
+            @endif
+        @if ($live)</button>@else</a>@endif
+        @if ($soldOut)
+            <span class="dc-badge is-out">{{ __('Sold out') }}</span>
+        @elseif ($badge)
+            <span class="dc-badge">{{ $badge }}</span>
+        @endif
+    </div>
+
+    <div class="dc-body">
+        <div class="dc-head">
+            <h3 class="dc-name">
+                @if ($live)<button type="button" wire:click="open({{ $item->id }})" @disabled($soldOut)>{{ $item->name }}</button>@else<a href="{{ $sheet }}">{{ $item->name }}</a>@endif
+            </h3>
+            @if ($live)
+                <button type="button" @class(['dc-fav', 'is-on' => $favourite]) wire:click="toggleFavourite({{ $item->id }})" aria-pressed="{{ $favourite ? 'true' : 'false' }}"
+                        aria-label="{{ $favourite ? __('Remove :item from favourites', ['item' => $item->name]) : __('Save :item to favourites', ['item' => $item->name]) }}"><x-ui.icon name="heart" class="size-5" /></button>
             @endif
         </div>
+        @if ($reviews > 0)
+            <p class="dc-rating" aria-label="{{ __('Rated :r out of 5 from :n reviews', ['r' => number_format($rating, 1), 'n' => $reviews]) }}">
+                <span class="dc-stars" style="--r: {{ round($rating, 1) }}" aria-hidden="true">★★★★★</span>
+                <strong>{{ number_format($rating, 1) }}</strong> <span>({{ trans_choice(':n review|:n reviews', $reviews, ['n' => $compact($reviews)]) }})</span>
+            </p>
+        @endif
+        @if ($item->description)<p class="dc-desc">{{ $item->description }}</p>@endif
+
+        <div class="dc-foot">
+            <p class="dc-price">
+                @if ($from !== null)<span class="dc-from">{{ __('from') }}</span>@endif
+                <x-money :minor="(int) ($from ?? $item->price_minor)" :format="$format" />
+                @if ($old)<s class="dc-was"><x-money :minor="$old" :format="$format" /></s>@endif
+            </p>
+            <div class="dc-actions">
+                @if ($soldOut)
+                    <button type="button" class="dc-add" disabled>{{ __('Sold out') }}</button>
+                @elseif ($needsChoice)
+                    @if ($live)
+                        <button type="button" class="dc-add" wire:click="open({{ $item->id }})" aria-label="{{ __('Choose options for :item', ['item' => $item->name]) }}"><x-ui.icon name="sliders-horizontal" class="size-4" />{{ __('Choose options') }}</button>
+                    @else
+                        <a href="{{ $sheet }}" class="dc-add" aria-label="{{ __('Choose options for :item', ['item' => $item->name]) }}"><x-ui.icon name="sliders-horizontal" class="size-4" />{{ __('Choose options') }}</a>
+                    @endif
+                @elseif ($live)
+                    <div class="dc-qty" role="group" aria-label="{{ __('Quantity of :item', ['item' => $item->name]) }}">
+                        <button type="button" x-on:click="q = Math.max(1, q - 1)" :disabled="q <= 1" aria-label="{{ __('One fewer :item', ['item' => $item->name]) }}"><x-ui.icon name="minus" class="size-4" /></button>
+                        <span x-text="q" aria-live="polite">1</span>
+                        <button type="button" x-on:click="q = Math.min(20, q + 1)" aria-label="{{ __('One more :item', ['item' => $item->name]) }}"><x-ui.icon name="plus" class="size-4" /></button>
+                    </div>
+                    <button type="button" class="dc-add" :class="added && 'is-added'" x-on:click="$wire.addQty({{ $item->id }}, q).then(() => q = 1)" wire:loading.attr="disabled" wire:target="addQty"
+                            aria-label="{{ __('Add :item to cart', ['item' => $item->name]) }}">
+                        <span x-show="!added" class="inline-flex items-center gap-1.5"><x-ui.icon name="shopping-cart" class="size-4" />{{ __('Add to cart') }}</span>
+                        <span x-show="added" x-cloak class="inline-flex items-center gap-1.5"><x-ui.icon name="check" class="size-4" />{{ __('Added') }}</span>
+                    </button>
+                @else
+                    <a href="{{ $sheet }}" class="dc-add" aria-label="{{ __('Add :item to cart', ['item' => $item->name]) }}"><x-ui.icon name="shopping-cart" class="size-4" />{{ __('Add to cart') }}</a>
+                @endif
+            </div>
+        </div>
     </div>
-</li>
+</article>

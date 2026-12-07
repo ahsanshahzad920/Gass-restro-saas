@@ -4,35 +4,51 @@
     $site = $website->site();
     $hours = \App\Support\Website\Hours::state($this->branch());
     $eta = (int) ($website->setting('pickup_minutes', $site) ?? 20);
-    $layout = $website->setting('menu_layout', $site) === 'list' ? 'list' : 'grid';
-    $qty = $this->plainQuantities();
-    $all = $items->flatten();
+    $list = $this->listing();
+    $favs = $this->favourites();
     $searching = trim($q) !== '';
-    $popular = $searching ? collect() : $all->where('is_featured', true)->reject(fn ($i) => (bool) $i->sold_out_until?->isFuture())->take(8);
     $visible = $categories->filter(fn ($c) => $items->has($c->id))->values();
-    $initial = $cat !== null ? 'c-'.$cat : null;
     $keep = array_filter(['table' => $table, 'menu' => $menuKey]);
     $count = (int) array_sum(array_column($cart, 'quantity'));
     $uber = $website->setting('ubereats_url', $site);
     $door = $website->setting('doordash_url', $site);
+    // Page hero: Website → Menu page (label, two heading lines, subtitle, image); neutral defaults from the restaurant.
+    $cuisine = $website->setting('cuisine', $site);
+    $hero = [
+        'label' => $website->setting('menu_hero_label', $site) ?? __('Our menu'),
+        'line1' => $website->setting('menu_hero_line1', $site) ?? __('Fresh from'),
+        'line2' => $website->setting('menu_hero_line2', $site) ?? __(':name’s kitchen', ['name' => tenant()->name]),
+        'subtitle' => $website->setting('menu_hero_subtitle', $site) ?? ($cuisine
+            ? __(':cuisine dishes, made to order. Pick your favourites and order for pickup or at your table.', ['cuisine' => $cuisine])
+            : __('Made to order with fresh ingredients. Pick your favourites and order for pickup or at your table.')),
+        'image' => $site->getFirstMediaUrl('menu_hero') ?: $items->flatten()->first(fn ($i) => $i->is_featured && $i->photoUrl())?->photoUrl() ?: $items->flatten()->first(fn ($i) => $i->photoUrl())?->photoUrl(),
+    ];
+    $sorts = array_filter(['popular' => __('Popularity'), 'price_asc' => __('Price: low to high'), 'price_desc' => __('Price: high to low'), 'rating' => $list['ratings'] ? __('Rating') : null, 'newest' => __('Newest')]);
 @endphp
-<div class="mp" data-mp-count="{{ $count }}" x-data="{ toast: null, timer: null }" x-on:cart-added.window="toast = $event.detail.name; clearTimeout(timer); timer = setTimeout(() => toast = null, 3500)">
-    {{-- Store header: who, open now, how long, and how you are ordering. --}}
-    <header class="mp-store">
-        <div class="mp-store-main">
-            <h1 class="mp-title">{{ tenant()->name }}</h1>
-            <p class="mp-facts">
-                @if ($hours['label'] !== '')
-                    <span @class(['mp-open', 'is-open' => $hours['open']]) role="status"><span class="mp-dot" aria-hidden="true"></span>{{ $hours['label'] }}</span>
-                @endif
-                <span class="mp-eta"><x-ui.icon name="clock" class="size-4" />{{ $diningTable ? __('Served at your table') : __('Pickup in ~:n min', ['n' => $eta]) }}</span>
+<div class="mp" data-mp-count="{{ $count }}"
+     x-data="{ cartOpen: location.hash === '#cart', toast: null, undo: false, timer: null }"
+     x-on:hashchange.window="cartOpen = location.hash === '#cart'"
+     x-on:cart-added.window="toast = $event.detail.name; undo = $event.detail.undo; clearTimeout(timer); timer = setTimeout(() => toast = null, 4000)"
+     x-on:menu-paged.window="document.getElementById('menu-items')?.scrollIntoView({ block: 'start' })"
+     x-on:keydown.escape.window="cartOpen = false">
+
+    {{-- Page hero --}}
+    <section class="mh">
+        <div class="mh-copy">
+            <span class="mh-label">{{ $hero['label'] }}</span>
+            <h1 class="mh-title"><span>{{ $hero['line1'] }}</span> <span class="mh-accent">{{ $hero['line2'] }}</span></h1>
+            <p class="mh-sub">{{ $hero['subtitle'] }}</p>
+            <p class="mh-facts">
+                @if ($hours['label'] !== '')<span @class(['mp-open', 'is-open' => $hours['open']]) role="status"><span class="mp-dot" aria-hidden="true"></span>{{ $hours['label'] }}</span>@endif
+                <span class="mp-eta"><x-ui.icon name="clock" class="size-4" />{{ $diningTable ? __('Table :name · served at your table', ['name' => $diningTable->name]) : __('Pickup in ~:n min', ['n' => $eta]) }}</span>
             </p>
-        </div>
-        <div class="mp-store-mode">
-            @if ($diningTable)
-                <p class="mp-table"><x-ui.icon name="utensils" class="size-4" />{{ __('Table :name', ['name' => $diningTable->name]) }} · {{ __('pay at the counter or when we bring the bill') }}</p>
-            @else
-                @include('website.partials.mode-switch')
+            <div class="mh-actions">
+                <a href="#menu-items" class="mh-cta">{{ __('Order now') }}<x-ui.icon name="chevron-right" class="size-5 rtl:rotate-180" /></a>
+                @unless ($diningTable)
+                    @include('website.partials.mode-switch')
+                @endunless
+            </div>
+            @unless ($diningTable)
                 <p class="mp-mode-note" x-data x-show="$store.order.mode === 'delivery'" x-cloak>
                     @if ($uber || $door)
                         {{ __('Delivered by our partners:') }} @if ($uber)<a href="{{ $uber }}" target="_blank" rel="noopener">Uber Eats</a>@endif @if ($door)<a href="{{ $door }}" target="_blank" rel="noopener">DoorDash</a>@endif
@@ -41,9 +57,13 @@
                     @endif
                 </p>
                 <p class="mp-mode-note" x-data x-show="$store.order.mode === 'dinein'" x-cloak>{{ __('At the restaurant? Scan the QR code on your table to order to it.') }}</p>
-            @endif
+            @endunless
         </div>
-    </header>
+        <div class="mh-art" aria-hidden="true">
+            <span class="mh-blob"></span><span class="mh-ring"></span>
+            @if ($hero['image'])<img src="{{ $hero['image'] }}" alt="" width="640" height="640" fetchpriority="high">@else<span class="mh-plate"><x-ui.icon name="utensils" class="size-16" /></span>@endif
+        </div>
+    </section>
 
     @if ($order = $this->placedOrder())
         <x-ui.alert tone="primary" :title="__('Thank you! Your order number is :n', ['n' => $order->daily_number])">
@@ -53,76 +73,72 @@
         <div class="ws-confetti" aria-hidden="true">@for ($i = 0; $i < 24; $i++)<i style="--i: {{ $i }}"></i>@endfor</div>
     @endif
 
-    <div class="mp-grid">
-        <div class="mp-main">
-            {{-- Sticky category bar: scroll-spy chips (links keep /menu/{category} working) and instant search. --}}
-            <nav class="mp-bar" aria-label="{{ __('Menu categories') }}" x-data="menuSpy(@js($initial))" x-on:keydown.escape="closeSearch()">
-                <div class="mp-chips" x-ref="chips" x-show="!searchOpen">
-                    @foreach ($visible as $c)
-                        <a href="{{ $c->slug ? route('tenant.online-menu', ['slug' => $c->slug, ...$keep]) : '#c-'.$c->id }}" class="mp-chip" data-target="c-{{ $c->id }}"
-                           :class="active === 'c-{{ $c->id }}' && 'is-active'" :aria-current="active === 'c-{{ $c->id }}' ? 'true' : null" x-on:click.prevent="go('c-{{ $c->id }}', $el.href)">{{ $c->name }}</a>
-                    @endforeach
-                </div>
-                <div class="mp-search" :class="searchOpen && 'is-open'">
-                    <button type="button" class="mp-search-btn" x-show="!searchOpen" x-on:click="openSearch()" aria-label="{{ __('Search the menu') }}"><x-ui.icon name="search" class="size-5" /></button>
-                    <label class="mp-search-field" x-show="searchOpen" x-cloak>
-                        <span class="sr-only">{{ __('Search the menu') }}</span>
-                        <x-ui.icon name="search" class="size-5" />
-                        <input type="search" x-ref="search" wire:model.live.debounce.250ms="q" placeholder="{{ __('Search dishes') }}" autocomplete="off">
-                        <button type="button" x-on:click="closeSearch(); $wire.set('q', '')" aria-label="{{ __('Close search') }}"><x-ui.icon name="x" class="size-5" /></button>
-                    </label>
-                </div>
-            </nav>
+    {{-- Category chips: links keep /menu/{category}. --}}
+    @if ($visible->count() > 1)
+        <nav class="mc-chips" aria-label="{{ __('Menu categories') }}">
+            <a href="{{ route('tenant.site.menu', $keep) }}" wire:navigate @class(['mc-chip', 'is-active' => $cat === null]) @if ($cat === null) aria-current="page" @endif><x-ui.icon name="layout-grid" class="size-4" />{{ __('All items') }}</a>
+            @foreach ($visible as $c)
+                <a href="{{ $c->slug ? route('tenant.online-menu', ['slug' => $c->slug, ...$keep]) : route('tenant.site.menu', $keep) }}" wire:navigate @class(['mc-chip', 'is-active' => $cat === $c->id]) @if ($cat === $c->id) aria-current="page" @endif>
+                    @if ($c->photoUrl())<img src="{{ $c->photoUrl() }}" alt="" width="24" height="24" loading="lazy">@endif{{ $c->name }}
+                </a>
+            @endforeach
+        </nav>
+    @endif
 
-            @if ($searching)
-                <p class="mp-count" role="status">{{ trans_choice(':n dish matches ":q"|:n dishes match ":q"', $all->count(), ['n' => $all->count(), 'q' => trim($q)]) }}</p>
-                @if ($all->isEmpty())
-                    <div class="mp-empty"><x-ui.icon name="search" class="size-8" /><p>{{ __('No dishes match ":q".', ['q' => trim($q)]) }}</p><button type="button" class="btn btn-quiet" wire:click="$set('q', '')">{{ __('Show the full menu') }}</button></div>
-                @endif
-            @endif
+    {{-- Toolbar: instant search and sort. --}}
+    <div class="mt-bar" id="menu-items">
+        <label class="mt-search"><span class="sr-only">{{ __('Search the menu') }}</span><x-ui.icon name="search" class="size-5" />
+            <input type="search" wire:model.live.debounce.250ms="q" placeholder="{{ __('Search dishes, toppings or more…') }}" autocomplete="off"></label>
+        <label class="mt-sort"><span>{{ __('Sort by') }}:</span>
+            <select wire:model.live="sort">@foreach ($sorts as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach</select></label>
+    </div>
+    @if ($searching)<p class="mp-count" role="status">{{ trans_choice(':n dish matches ":q"|:n dishes match ":q"', $list['total'], ['n' => $list['total'], 'q' => trim($q)]) }}</p>@endif
 
-            @if ($popular->count() >= 2)
-                <section class="mp-popular" aria-labelledby="popular-title">
-                    <h2 id="popular-title" class="mp-h2">{{ __('Popular') }}</h2>
-                    <ul class="mp-rail">
-                        @foreach ($popular as $item)
-                            <x-site.menu-card :item="$item" :qty="$qty[$item->id] ?? 0" :format="$format" layout="grid" wire:key="pop-{{ $item->id }}" />
-                        @endforeach
-                    </ul>
-                </section>
-            @endif
-
-            @forelse ($visible as $c)
-                <section id="c-{{ $c->id }}" class="mp-section" data-cat-section aria-labelledby="h-{{ $c->id }}">
-                    <h2 id="h-{{ $c->id }}" class="mp-h2">{{ $c->name }}</h2>
-                    <ul @class(['mp-items', 'mp-items-'.$layout])>
-                        @foreach ($items[$c->id] as $item)
-                            <x-site.menu-card :item="$item" :qty="$qty[$item->id] ?? 0" :format="$format" :layout="$layout" />
-                        @endforeach
-                    </ul>
-                </section>
-            @empty
-                @unless ($searching)
-                    <div class="mp-empty"><x-ui.icon name="utensils" class="size-8" /><p>{{ $hours['open'] ? __('Nothing is being served right now. Please ask a member of staff.') : __('We are closed right now. Have a look at our opening hours and come back soon.') }}</p></div>
-                @endunless
-            @endforelse
+    @if ($list['items']->isEmpty())
+        <div class="mp-empty"><x-ui.icon name="{{ $searching ? 'search' : 'utensils' }}" class="size-8" />
+            <p>{{ $searching ? __('No dishes match ":q".', ['q' => trim($q)]) : ($hours['open'] ? __('Nothing is being served right now. Please ask a member of staff.') : __('We are closed right now. Have a look at our opening hours and come back soon.')) }}</p>
+            @if ($searching)<button type="button" class="btn btn-quiet" wire:click="$set('q', '')">{{ __('Show the full menu') }}</button>@endif
         </div>
+    @else
+        <div class="dc-grid">
+            @foreach ($list['items'] as $item)
+                <x-site.menu-card :item="$item" :format="$format" :live="true" :favourite="in_array($item->id, $favs, true)" />
+            @endforeach
+        </div>
+    @endif
 
-        {{-- Cart: sticky on desktop; the floating bar below jumps to it on phones. --}}
-        <aside id="cart" class="mp-cart scroll-mt-24" aria-label="{{ __('Your order') }}">
-            @if (($upsell = $this->upsell())->isNotEmpty())
-                <div class="mp-upsell panel">
-                    <p class="font-bold">{{ __('Goes well with') }}</p>
-                    <ul class="grid gap-2">
-                        @foreach ($upsell as $u)
-                            <li class="flex items-center justify-between gap-2"><span class="min-w-0 truncate">{{ $u->name }}</span>
-                                <button type="button" class="btn btn-quiet min-h-11" wire:click="add({{ $u->id }})" aria-label="{{ __('Add :item', ['item' => $u->name]) }}"><x-ui.icon name="plus" class="size-4" /><x-money :minor="$u->price_minor" :format="$format" /></button></li>
-                        @endforeach
-                    </ul>
-                    <button type="button" class="mp-upsell-close" wire:click="$set('justAdded', null)" aria-label="{{ __('Hide suggestions') }}"><x-ui.icon name="x" class="size-4" /></button>
-                </div>
-            @endif
+    @if ($list['pages'] > 1)
+        <nav class="mpg" aria-label="{{ __('Pages') }}">
+            @if ($page > 1)<button type="button" class="mpg-btn" wire:click="goToPage({{ $page - 1 }})" aria-label="{{ __('Previous page') }}"><x-ui.icon name="chevron-left" class="size-5 rtl:rotate-180" /></button>@endif
+            @for ($p = 1; $p <= $list['pages']; $p++)
+                <button type="button" @class(['mpg-btn', 'is-current' => $p === $page]) wire:click="goToPage({{ $p }})" @if ($p === $page) aria-current="page" @endif aria-label="{{ __('Page :n', ['n' => $p]) }}">{{ $p }}</button>
+            @endfor
+            @if ($page < $list['pages'])<button type="button" class="mpg-btn" wire:click="goToPage({{ $page + 1 }})" aria-label="{{ __('Next page') }}"><x-ui.icon name="chevron-right" class="size-5 rtl:rotate-180" /></button>@endif
+        </nav>
+    @endif
 
+    {{-- Floating cart button → cart drawer. --}}
+    @if ($count > 0)
+        <button type="button" class="mp-cartbar" x-on:click="cartOpen = true">
+            <span class="mp-cartbar-count">{{ $count }}</span><span>{{ __('View cart') }}</span><x-money :minor="$this->total() + $this->tip()" :format="$format" />
+        </button>
+    @endif
+
+    {{-- Cart drawer. --}}
+    <div class="cd-scrim" x-show="cartOpen" x-cloak x-transition.opacity x-on:click="cartOpen = false; history.replaceState(history.state, '', location.pathname + location.search)"></div>
+    <aside id="cart" class="cd" x-show="cartOpen" x-cloak x-transition:enter-start="is-off" x-transition:leave-end="is-off" x-trap.noscroll="cartOpen" role="dialog" aria-modal="true" aria-label="{{ __('Your order') }}">
+        <button type="button" class="cd-close" x-on:click="cartOpen = false; history.replaceState(history.state, '', location.pathname + location.search)" aria-label="{{ __('Close cart') }}"><x-ui.icon name="x" class="size-5" /></button>
+        @if (($upsell = $this->upsell())->isNotEmpty())
+            <div class="mp-upsell panel">
+                <p class="font-bold">{{ __('Goes well with') }}</p>
+                <ul class="grid gap-2">
+                    @foreach ($upsell as $u)
+                        <li class="flex items-center justify-between gap-2"><span class="min-w-0 truncate">{{ $u->name }}</span>
+                            <button type="button" class="btn btn-quiet min-h-11" wire:click="addQty({{ $u->id }}, 1)" aria-label="{{ __('Add :item', ['item' => $u->name]) }}"><x-ui.icon name="plus" class="size-4" /><x-money :minor="$u->price_minor" :format="$format" /></button></li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
             <form wire:submit="place" class="panel grid gap-3 p-4">
                 <h2 class="text-lg font-bold">{{ __('Your order') }}</h2>
                 <ul class="grid gap-3">
@@ -171,21 +187,12 @@
                     <span wire:loading wire:target="place">{{ __('Placing your order…') }}</span>
                 </button>
             </form>
-        </aside>
-    </div>
+    </aside>
 
-    {{-- Phones: floating cart bar. --}}
-    @if ($count > 0)
-        <a href="#cart" class="mp-cartbar">
-            <span class="mp-cartbar-count">{{ $count }}</span>
-            <span>{{ __('View cart') }}</span>
-            <x-money :minor="$this->total() + $this->tip()" :format="$format" />
-        </a>
-    @endif
-
-    {{-- Toast after adding. --}}
+    {{-- Toast after adding, with Undo. --}}
     <div class="mp-toast" role="status" aria-live="polite" x-show="toast" x-cloak x-transition.opacity>
         <x-ui.icon name="check" class="size-4" /><span x-text="@js(__('Added')) + ' ' + toast"></span>
+        <button type="button" x-show="undo" x-on:click="$wire.undo(); toast = null" class="mp-toast-undo">{{ __('Undo') }}</button>
     </div>
 
     {{-- Item sheet: modal on desktop, bottom sheet on phones. --}}

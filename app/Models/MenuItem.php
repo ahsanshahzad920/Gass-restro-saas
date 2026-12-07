@@ -136,6 +136,12 @@ class MenuItem extends Model implements HasMedia
         return $this->hasMany(MenuSchedule::class);
     }
 
+    /** @return HasMany<OrderItem, $this> */
+    public function orderItems(): HasMany
+    {
+        return $this->hasMany(OrderItem::class);
+    }
+
     /** @return HasMany<Review, $this> */
     public function reviews(): HasMany
     {

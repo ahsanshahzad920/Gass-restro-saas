@@ -8,8 +8,10 @@ use App\Actions\Orders\PlaceOrder;
 use App\Enums\DiningTableStatus;
 use App\Enums\OrderChannel;
 use App\Enums\OrderType;
+use App\Enums\PreferenceSource;
 use App\Models\Branch;
 use App\Models\Customer;
+use App\Models\CustomerPreference;
 use App\Models\DiningTable;
 use App\Models\Membership;
 use App\Models\Menu;
@@ -49,6 +51,19 @@ class OnlineOrderPage extends Component
     /** Website search and category filter. */
     #[Url(except: '')]
     public string $q = '';
+
+    /** Sort: popular, price_asc, price_desc, rating (only when reviews exist), newest. */
+    #[Url(except: 'popular')]
+    public string $sort = 'popular';
+
+    /** "All items" is paged, 12 at a time; a category shows all of its dishes. */
+    #[Url(except: 1)]
+    public int $page = 1;
+
+    public const int PER_PAGE = 12;
+
+    /** The last "Add to cart", so the toast can undo it: [line index, quantity]. */
+    public ?array $lastAdd = null;
 
     /** Category filter, from the path: /menu/{category-slug}. */
     public ?int $cat = null;
@@ -175,7 +190,9 @@ class OnlineOrderPage extends Component
         $branch = $this->branch();
 
         // The whole menu is on one page; /menu/{category} scrolls to that category (scroll-spy chips).
-        return MenuItem::query()->with(['addonGroups.addons', 'variations', 'branches', 'dietaryTags', 'allergens', 'media'])
+        return MenuItem::query()->with(['addonGroups.addons', 'variations', 'branches', 'dietaryTags', 'allergens', 'media', 'menuCategory.media'])
+            ->withAvg(['reviews' => fn ($r) => $r->where('status', 'approved')], 'rating')
+            ->withCount(['reviews' => fn ($r) => $r->where('status', 'approved'), 'orderItems'])
             ->whereIn('menu_category_id', $this->categories()->pluck('id'))->where('is_active', true)
             ->when(trim($this->q) !== '', fn ($query) => $query->where('search_name', 'like', '%'.mb_strtolower(trim($this->q)).'%'))
             ->orderBy('sort')->get()
@@ -197,7 +214,7 @@ class OnlineOrderPage extends Component
 
         $this->push($item, null, []);
         $this->justAdded = $item->id;
-        $this->dispatch('cart-added', name: $item->name);
+        $this->dispatch('cart-added', name: $item->name, item: $item->id, undo: false);
     }
 
     /** Opens the item sheet (photo, options, note, quantity) for any dish. */
@@ -289,7 +306,7 @@ class OnlineOrderPage extends Component
         $this->push($item, $this->editingVariation, $addons, $this->editingQty, trim($this->editingNote));
         $this->editingItem = null;
         $this->justAdded = $item->id;
-        $this->dispatch('cart-added', name: $item->name);
+        $this->dispatch('cart-added', name: $item->name, item: $item->id, undo: false);
     }
 
     /**
@@ -423,6 +440,111 @@ class OnlineOrderPage extends Component
     public function placedOrder(): ?Order
     {
         return $this->placed === null ? null : Order::query()->where('reference', $this->placed)->first();
+    }
+
+    /**
+     * The dishes on screen: one category (all of it) or all items (sorted, 12 per page), after search.
+     *
+     * @return array{items: Collection<int, MenuItem>, total: int, pages: int, ratings: bool}
+     */
+    public function listing(): array
+    {
+        $all = $this->items()->flatten(1)->values();
+        if ($this->cat !== null) {
+            $all = $all->where('menu_category_id', $this->cat)->values();
+        }
+        $ratings = $all->contains(fn (MenuItem $i): bool => (int) ($i->reviews_count ?? 0) > 0);
+        $sort = $this->sort === 'rating' && ! $ratings ? 'popular' : $this->sort;
+        $sorted = (match ($sort) {
+            'price_asc' => $all->sortBy('price_minor'),
+            'price_desc' => $all->sortByDesc('price_minor'),
+            'rating' => $all->sortByDesc(fn (MenuItem $i): float => (float) ($i->reviews_avg_rating ?? 0)),
+            'newest' => $all->sortByDesc('created_at'),
+            default => $all->sortBy([fn (MenuItem $a, MenuItem $b): int => (int) $b->is_featured <=> (int) $a->is_featured, fn (MenuItem $a, MenuItem $b): int => (int) ($b->order_items_count ?? 0) <=> (int) ($a->order_items_count ?? 0)]),
+        })->values();
+
+        $total = $sorted->count();
+        if ($this->cat !== null) {
+            return ['items' => $sorted, 'total' => $total, 'pages' => 1, 'ratings' => $ratings];
+        }
+        $pages = max(1, (int) ceil($total / self::PER_PAGE));
+        $this->page = max(1, min($this->page, $pages));
+
+        return ['items' => $sorted->forPage($this->page, self::PER_PAGE)->values(), 'total' => $total, 'pages' => $pages, 'ratings' => $ratings];
+    }
+
+    public function updatedQ(): void
+    {
+        $this->page = 1;
+    }
+
+    public function updatedSort(): void
+    {
+        $this->page = 1;
+    }
+
+    public function goToPage(int $page): void
+    {
+        $this->page = max(1, $page);
+        $this->dispatch('menu-paged');
+    }
+
+    /** The card's "Add to cart" with its own quantity (dishes with required options open the sheet instead). */
+    public function addQty(int $itemId, int $quantity = 1): void
+    {
+        $item = MenuItem::query()->with(['addonGroups', 'variations'])->whereIn('menu_category_id', $this->categories()->pluck('id'))->findOrFail($itemId);
+        abort_if((bool) $item->sold_out_until?->isFuture(), 422, __('This item is not available right now.'));
+        if (app(SiteCart::class)->needsChoice($item)) {
+            $this->open($item->id);
+
+            return;
+        }
+
+        $quantity = max(1, min(20, $quantity));
+        $this->push($item, null, [], $quantity);
+        $index = collect($this->cart)->search(fn (array $l): bool => $l['item'] === $item->id && $l['variation'] === null && $l['addons'] === [] && ($l['note'] ?? '') === '');
+        $this->lastAdd = is_int($index) ? [$index, $quantity] : null;
+        $this->justAdded = $item->id;
+        $this->dispatch('cart-added', name: $item->name, item: $item->id, undo: true);
+    }
+
+    /** "Undo" in the toast: takes back the last "Add to cart". */
+    public function undo(): void
+    {
+        [$index, $quantity] = $this->lastAdd ?? [null, 0];
+        if ($index !== null && isset($this->cart[$index])) {
+            $left = $this->cart[$index]['quantity'] - $quantity;
+            $left > 0 ? $this->cart[$index]['quantity'] = $left : $this->remove($index);
+        }
+        $this->lastAdd = null;
+        $this->justAdded = null;
+    }
+
+    /** @return list<int> the signed-in customer's favourite dishes */
+    public function favourites(): array
+    {
+        $customer = $this->customer();
+
+        return $customer === null ? [] : CustomerPreference::query()->where('customer_id', $customer->id)->where('key', 'favourite_item')
+            ->pluck('value')->map(fn ($v): int => (int) (is_array($v) ? ($v['item_id'] ?? 0) : $v))->filter()->values()->all();
+    }
+
+    /** The heart: saves a favourite for signed-in customers; guests are asked to sign in first. */
+    public function toggleFavourite(int $itemId): void
+    {
+        $customer = $this->customer();
+        if ($customer === null) {
+            session()->put('url.intended', route('tenant.site.menu'));
+            $this->redirect(route('tenant.login'));
+
+            return;
+        }
+
+        $existing = CustomerPreference::query()->where('customer_id', $customer->id)->where('key', 'favourite_item')->get()
+            ->first(fn (CustomerPreference $p): bool => (int) (is_array($p->value) ? ($p->value['item_id'] ?? 0) : $p->value) === $itemId);
+        $existing !== null
+            ? $existing->delete()
+            : CustomerPreference::query()->create(['customer_id' => $customer->id, 'key' => 'favourite_item', 'value' => ['item_id' => $itemId], 'source' => PreferenceSource::Stated, 'confidence' => 1, 'confirmed_at' => now()]);
     }
 
     public function render(): View
