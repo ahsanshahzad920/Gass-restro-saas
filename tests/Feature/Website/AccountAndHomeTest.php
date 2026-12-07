@@ -68,3 +68,16 @@ it('edits a cart line in the item sheet and replaces it', function (): void {
         ->set('editingAddons', [$pepper->id => true])->set('editingQty', 3)->call('confirmItem')
         ->assertCount('cart', 1)->assertSet('cart.0.quantity', 3)->assertSet('cart.0.unit', 1700);
 });
+
+it('serves llms.txt and puts Restaurant JSON-LD on every page, the full Menu on /menu', function (): void {
+    $tenant = withAllModules(restaurant());
+    $tenant->run(function (): void {
+        $category = MenuCategory::query()->create(['name' => ['en' => 'Grill'], 'is_active' => true, 'slug' => 'grill']);
+        Menu::query()->create(['name' => ['en' => 'All day'], 'is_active' => true])->categories()->sync([$category->id]);
+        MenuItem::query()->create(['menu_category_id' => $category->id, 'name' => ['en' => 'Suya'], 'price_minor' => 1500, 'is_active' => true]);
+    });
+
+    $this->get(site($tenant, 'llms.txt'))->assertOk()->assertSee('# Saffron Table', false)->assertSee('Suya');
+    $this->get(site($tenant, 'about'))->assertOk()->assertSee('"LocalBusiness"', false)->assertDontSee('"hasMenuSection"', false);
+    $this->get(site($tenant, 'menu'))->assertOk()->assertSee('"hasMenuSection"', false);
+});

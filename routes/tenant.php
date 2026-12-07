@@ -33,6 +33,7 @@ Route::middleware(ServeWebsite::class)->group(function (): void {
 });
 Route::get('sitemap.xml', [WebsiteSeoController::class, 'sitemap'])->name('site.sitemap');
 Route::get('robots.txt', [WebsiteSeoController::class, 'robots'])->name('site.robots');
+Route::get('llms.txt', [WebsiteSeoController::class, 'llms'])->name('site.llms');
 
 // Website forms: pages are cached HTML, so no CSRF token; anonymous, throttled, with a honeypot.
 Route::prefix('site')->name('site.')->withoutMiddleware([ValidateCsrfToken::class])->middleware('throttle:10,1')->group(function (): void {

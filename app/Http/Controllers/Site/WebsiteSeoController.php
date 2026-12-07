@@ -8,8 +8,12 @@ use App\Filament\Restaurant\RestaurantResource;
 use App\Models\MenuCategory;
 use App\Models\SitePost;
 use App\Models\TenantPage;
+use App\Support\Money\MoneyFormat;
+use App\Support\Website\Catalog;
+use App\Support\Website\Hours;
 use App\Support\Website\Website;
 use Illuminate\Http\Response;
+use Illuminate\Support\Str;
 
 /** Per-restaurant sitemap.xml and robots.txt. A website that is off is not indexed. */
 final class WebsiteSeoController
@@ -55,5 +59,41 @@ final class WebsiteSeoController
         }
 
         return response($body, 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
+    }
+
+    /** /llms.txt: a plain summary for AI assistants: who, where, when, pages and the menu with prices. */
+    public function llms(Website $website, Catalog $catalog): Response
+    {
+        abort_unless(RestaurantResource::moduleOn('website'), 404);
+        $site = $website->site();
+        $branch = $catalog->branch();
+        $format = MoneyFormat::for(tenant());
+        $lines = ['# '.tenant()?->getAttribute('name'), ''];
+        if (filled($site->tagline)) {
+            $lines[] = '> '.$site->tagline;
+            $lines[] = '';
+        }
+        $address = trim(implode(', ', array_filter([$branch?->address_line1, $branch?->city, $branch?->postal_code])));
+        $lines[] = '- Website: '.route('tenant.home');
+        $address !== '' && $lines[] = '- Address: '.$address;
+        filled($branch?->phone) && $lines[] = '- Phone: '.$branch->phone;
+        $state = Hours::state($branch);
+        $state['label'] !== '' && $lines[] = '- Now: '.$state['label'];
+        $lines[] = '';
+        $lines[] = '## Pages';
+        foreach (['Menu and online ordering' => 'tenant.site.menu', 'Book a table' => 'tenant.site.reservations', 'About' => 'tenant.site.about', 'Contact' => 'tenant.site.contact'] as $label => $route) {
+            $lines[] = '- ['.$label.']('.route($route).')';
+        }
+        $lines[] = '';
+        $lines[] = '## Menu';
+        foreach ($catalog->categories() as $category) {
+            $lines[] = '';
+            $lines[] = '### '.$category->name;
+            foreach ($catalog->inCategory($category->id, 50) as $item) {
+                $lines[] = '- '.$item->name.': '.$format->format($item->price_minor).($item->description ? ' - '.Str::limit(strip_tags((string) $item->description), 140) : '');
+            }
+        }
+
+        return response(implode("\n", $lines)."\n", 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
     }
 }

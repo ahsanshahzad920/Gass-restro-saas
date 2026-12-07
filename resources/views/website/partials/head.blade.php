@@ -15,8 +15,12 @@
 <meta property="og:title" content="{{ $metaTitle }}">
 <meta property="og:description" content="{{ \Illuminate\Support\Str::limit(strip_tags((string) $metaDescription), 200) }}">
 <meta property="og:url" content="{{ $canonical ?? url()->current() }}">
-@if ($ogImage ?? $site->getFirstMediaUrl('logo'))
-    <meta property="og:image" content="{{ $ogImage ?? $site->getFirstMediaUrl('logo') }}">
+@php
+    $previewImage = ($ogImage ?? null) ?: app(\App\Support\Website\Seo::class)->image();
+@endphp
+@if ($previewImage)
+    <meta property="og:image" content="{{ $previewImage }}">
+    <meta name="twitter:image" content="{{ $previewImage }}">
 @endif
 <meta name="twitter:card" content="summary_large_image">
 @if ($website->previewing() || request()->routeIs('tenant.site.checkout', 'tenant.site.order'))
@@ -29,6 +33,5 @@
 @vite(['resources/css/app.css', ...$theme->assets()])
 <style>{!! $website->css($theme, $site) !!}</style>
 @stack('website-head')
-@isset($jsonLd)
-    <script type="application/ld+json">{!! json_encode($jsonLd, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}</script>
-@endisset
+{{-- Restaurant / LocalBusiness on every page; the full Menu on the home and menu pages. --}}
+<script type="application/ld+json">{!! json_encode($jsonLd ?? app(\App\Support\Website\Seo::class)->restaurant(request()->routeIs('tenant.site.menu', 'tenant.online-menu')), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}</script>

@@ -14,8 +14,12 @@ final readonly class Seo
 {
     public function __construct(private Website $website, private Catalog $catalog) {}
 
-    /** @return array<string, mixed> */
-    public function restaurant(): array
+    /**
+     * Restaurant / LocalBusiness JSON-LD; with the full Menu on the home and menu pages, a link to it elsewhere.
+     *
+     * @return array<string, mixed>
+     */
+    public function restaurant(bool $withMenu = true): array
     {
         $tenant = tenant();
         $site = $this->website->site();
@@ -28,7 +32,7 @@ final readonly class Seo
 
         return array_filter([
             '@context' => 'https://schema.org',
-            '@type' => 'Restaurant',
+            '@type' => ['Restaurant', 'LocalBusiness'],
             'name' => $tenant?->name,
             'url' => route('tenant.home'),
             'description' => $site->tagline,
@@ -39,7 +43,9 @@ final readonly class Seo
             'openingHoursSpecification' => $hours ?: null,
             'servesCuisine' => $this->catalog->categories()->take(5)->pluck('name')->all() ?: null,
             'acceptsReservations' => RestaurantResource::moduleOn('reservations') ? 'True' : 'False',
-            'hasMenu' => [
+            'image' => $this->image(),
+            'geo' => $branch?->latitude !== null && $branch->longitude !== null ? ['@type' => 'GeoCoordinates', 'latitude' => (float) $branch->latitude, 'longitude' => (float) $branch->longitude] : null,
+            'hasMenu' => ! $withMenu ? route('tenant.site.menu') : [
                 '@type' => 'Menu',
                 'url' => route('tenant.site.menu'),
                 'hasMenuSection' => $this->catalog->categories()->take(10)->map(fn ($category): array => [
@@ -54,5 +60,13 @@ final readonly class Seo
                 ])->all(),
             ],
         ]);
+    }
+
+    /** The picture for link previews and JSON-LD: logo, home hero, menu banner, then a dish photo. */
+    public function image(): ?string
+    {
+        $site = $this->website->site();
+
+        return ($site->getFirstMediaUrl('logo') ?: $site->getFirstMediaUrl('hero') ?: $site->getFirstMediaUrl('menu_hero')) ?: $this->catalog->items()->first(fn (MenuItem $i) => $i->photoUrl() !== null)?->photoUrl();
     }
 }
