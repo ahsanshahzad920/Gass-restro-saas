@@ -35,6 +35,10 @@ use App\Models\User;
 use App\Notifications\TenantDatabaseChannel;
 use App\Observers\ReservationObserver;
 use App\Observers\SubscriptionObserver;
+use App\Support\Assistant\Llm\AnthropicProvider;
+use App\Support\Assistant\Llm\FakeProvider;
+use App\Support\Assistant\Llm\LlmProvider;
+use App\Support\Assistant\Tools\ToolRegistry;
 use App\Support\Branches\CurrentBranch;
 use App\Support\Dns\DnsResolver;
 use App\Support\Dns\NativeDnsResolver;
@@ -71,6 +75,9 @@ class AppServiceProvider extends ServiceProvider
         // Per request, so a long-running worker never keeps one restaurant's answers.
         $this->app->scoped(TenantModules::class);
         $this->app->scoped(TenantPlan::class);
+        // AI assistant: the fake provider answers until an API key is configured (config/assistant.php).
+        $this->app->singleton(LlmProvider::class, fn (): LlmProvider => config('assistant.provider') === 'anthropic' ? new AnthropicProvider : new FakeProvider);
+        $this->app->bind(ToolRegistry::class, fn (): ToolRegistry => new ToolRegistry);
         $this->app->scoped(PlatformAccess::class);
         $this->app->singleton(PermissionRegistry::class);
         $this->app->scoped(CurrentBranch::class);

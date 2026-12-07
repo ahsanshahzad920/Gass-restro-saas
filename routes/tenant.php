@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Site\AssistantController;
 use App\Http\Controllers\Site\CartController;
 use App\Http\Controllers\Site\CustomerAuthController;
 use App\Http\Controllers\Site\TableMenuController;
@@ -45,6 +46,12 @@ Route::prefix('site/cart')->name('site.cart.')->withoutMiddleware([ValidateCsrfT
     Route::post('reorder', [CartController::class, 'reorder'])->name('reorder');
     Route::post('set', [CartController::class, 'set'])->name('set');
 });
+// AI ordering assistant (module "assistant"). CSRF stays on: the widget gets its token from GET.
+Route::prefix('site/assistant')->name('site.assistant.')->middleware('module:assistant')->group(function (): void {
+    Route::get('/', [AssistantController::class, 'show'])->middleware('throttle:60,1')->name('show');
+    Route::post('messages', [AssistantController::class, 'message'])->middleware('throttle:assistant')->name('message');
+});
+
 Route::get('t/{token}', TableMenuController::class)->middleware('throttle:60,1')->name('table');
 Route::get('order', OnlineOrderPage::class)->name('order');
 Route::get('menu/{slug}', OnlineOrderPage::class)->name('online-menu');

@@ -7,6 +7,7 @@ namespace App\Support\Tenancy;
 use App\Enums\MembershipStatus;
 use App\Enums\SubscriptionStatus;
 use App\Enums\UsageMetric;
+use App\Models\AiEvent;
 use App\Models\Branch;
 use App\Models\Membership;
 use App\Models\MenuItem;
@@ -82,6 +83,7 @@ final class TenantPlan
             UsageMetric::StaffSeats => Membership::withoutTenancy()->where('tenant_id', $tenant->id)->where('status', MembershipStatus::Active)->count(),
             UsageMetric::Branches => Branch::withoutTenancy()->where('tenant_id', $tenant->id)->count(),
             UsageMetric::StorageMb => (int) ceil(app(MediaQuota::class)->usedBytes($tenant->id) / 1048576),
+            UsageMetric::AiMessagesPerMonth => AiEvent::withoutTenancy()->where('tenant_id', $tenant->id)->where('type', 'message')->where('created_at', '>=', now()->startOfMonth())->count(),
         };
     }
 
