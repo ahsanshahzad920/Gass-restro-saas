@@ -183,6 +183,13 @@ final class TenantActions
                 ->schema([Textarea::make('reason')->label(__('Reason shown to the owner'))->required()->maxLength(255)])
                 ->action(fn (Tenant $record, array $data) => self::run(fn () => app(ChangeTenantStatus::class)->handle($record, TenantStatus::Suspended, auth()->user(), $data['reason']), __('Suspended.'))),
 
+            // Go-live review: send a restaurant back with a reason; the owner fixes it and resubmits.
+            Action::make('reject')->label(__('Reject'))->icon('lucide-x')->color('danger')
+                ->authorize(fn (): bool => self::can('tenants.suspend'))
+                ->visible(fn (Tenant $record): bool => $record->status === TenantStatus::PendingReview)
+                ->schema([Textarea::make('reason')->label(__('Reason shown to the owner'))->required()->maxLength(255)])
+                ->action(fn (Tenant $record, array $data) => self::run(fn () => app(ChangeTenantStatus::class)->handle($record, TenantStatus::Rejected, auth()->user(), $data['reason']), __('Sent back to the owner.'))),
+
             Action::make('reactivate')->label(__('Reactivate'))->icon('lucide-play')->color('success')
                 ->authorize(fn (): bool => self::can('tenants.suspend'))
                 ->visible(fn (Tenant $record): bool => in_array($record->status, [TenantStatus::Suspended, TenantStatus::PendingReview, TenantStatus::Rejected], true))
