@@ -22,6 +22,7 @@
         <p class="ot-kicker">{{ __('Order #:n', ['n' => $order->daily_number]) }} · {{ $order->type->label() }}@if ($order->table_name) · {{ __('Table :name', ['name' => $order->table_name]) }}@endif</p>
         <h1 class="ot-title">
             @if ($cancelled){{ __('This order was cancelled') }}
+            @elseif ($order->status === \App\Enums\OrderStatus::AwaitingPayment){{ __('Waiting for your payment') }}
             @elseif ($order->status === \App\Enums\OrderStatus::Completed){{ __('Enjoy your meal!') }}
             @elseif ($progress['at'] === 2){{ $order->type === \App\Enums\OrderType::Delivery ? __('Your order is on the way') : __('Your order is ready') }}
             @elseif ($progress['at'] === 1){{ __('The kitchen is preparing your order') }}
@@ -46,6 +47,7 @@
     @endunless
 
     <div class="ot-actions">
+        @if ($order->status === \App\Enums\OrderStatus::AwaitingPayment && $this->mine($order))<a href="{{ route('tenant.site.checkout', ['order' => $order->reference]) }}" class="co-place ot-cta">{{ __('Pay now') }}</a>@endif
         @if ($phone)<a href="tel:{{ preg_replace('/[^0-9+]/', '', $phone) }}" class="btn btn-quiet min-h-11"><x-ui.icon name="phone" class="size-4" />{{ __('Call the restaurant') }}</a>@endif
         @if ($ics)<a href="data:text/calendar;charset=utf-8,{{ rawurlencode($ics) }}" download="order-{{ $order->daily_number }}.ics" class="btn btn-quiet min-h-11"><x-ui.icon name="calendar-plus" class="size-4" />{{ __('Add to calendar') }}</a>@endif
         <a href="{{ route('tenant.site.menu') }}" class="co-place ot-cta">{{ __('Back to menu') }}</a>

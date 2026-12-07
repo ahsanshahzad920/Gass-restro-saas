@@ -4,23 +4,26 @@ declare(strict_types=1);
 
 namespace App\Livewire\Site;
 
+use App\Actions\Orders\ChangeOrderStatus;
 use App\Actions\Orders\PlaceOrder;
+use App\Actions\Orders\TakePayment;
 use App\Enums\DiningTableStatus;
 use App\Enums\OrderChannel;
+use App\Enums\OrderStatus;
 use App\Enums\OrderType;
+use App\Enums\PaymentGateway as Key;
 use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\DiningTable;
-use App\Models\Membership;
 use App\Models\OpeningHour;
 use App\Models\Order;
 use App\Models\Tenant;
-use App\Models\User;
 use App\Support\Branches\BusinessDay;
 use App\Support\Growth\GiftCards;
 use App\Support\Growth\Pricing;
 use App\Support\Modules\TenantModules;
-use App\Support\Notifications\NotificationHub;
+use App\Support\Payments\PaymentException;
+use App\Support\Payments\RestaurantPayments;
 use App\Support\Website\SiteCart;
 use App\Support\Website\Website;
 use Carbon\CarbonImmutable;
@@ -37,7 +40,7 @@ use Livewire\Component;
 /**
  * /checkout: how and when, your details, payment, and the order summary. The cart is the website's
  * session cart (filled on /menu). Placing the order leads to /order/{reference}, the live tracker.
- * Payment is at the counter or the table: online card payment for restaurants is not connected yet.
+ * Payment: the restaurant's own Stripe (card, Apple Pay, Google Pay) or PayPal, or at pickup / the table.
  */
 #[Layout('components.layouts.site')]
 class CheckoutPage extends Component
@@ -64,6 +67,15 @@ class CheckoutPage extends Component
 
     public int $tipPercent = 0;
 
+    /** How to pay: stripe (card, Apple Pay, Google Pay), paypal or counter (at pickup / at the table). */
+    public string $pay = '';
+
+    /** The order waiting for its online payment, and the Stripe client secret for the Payment Element. */
+    #[Url(as: 'order')]
+    public ?string $payingOrder = null;
+
+    public ?string $clientSecret = null;
+
     public function mount(): void
     {
         $this->table ??= is_string(session('table_token')) ? session('table_token') : null;
@@ -71,6 +83,18 @@ class CheckoutPage extends Component
             $this->table = null;
         }
         $this->cart = app(SiteCart::class)->lines();
+        $this->pay = $this->methods()[0] ?? '';
+        // Back from the tracker's "Pay now": continue the card payment of an order that waits for it.
+        $resume = $this->payingOrder !== null ? $this->resumable($this->payingOrder) : null;
+        $this->payingOrder = $resume?->reference;
+        if ($resume !== null && $resume->payment_gateway === Key::Stripe && $resume->payment_reference !== null) {
+            try {
+                $this->clientSecret = (string) (app(RestaurantPayments::class)->stripe()->intent($resume->payment_reference)['client_secret'] ?? '') ?: null;
+                $this->pay = 'stripe';
+            } catch (PaymentException) {
+                $this->clientSecret = null;
+            }
+        }
         $customer = $this->customer();
         if ($customer === null) {
             // "Sign in to collect points" comes back here.
@@ -190,7 +214,8 @@ class CheckoutPage extends Component
         return $slots;
     }
 
-    public function place(): void
+    /** Validates the form and creates the order. Online payments start "Awaiting payment" (not on the KDS). */
+    private function createOrder(?Key $online): Order
     {
         $table = $this->diningTable();
         $slots = $this->slots();
@@ -200,7 +225,8 @@ class CheckoutPage extends Component
             'email' => ['nullable', 'email', 'max:120'],
             'notes' => ['nullable', 'string', 'max:200'],
             'when' => ['required', 'string', 'in:asap,'.$slots->keys()->implode(',')],
-        ], ['phone.regex' => __('Please enter a valid phone number.'), 'when.in' => __('Please choose a time from the list.')]);
+            'pay' => ['required', 'in:'.implode(',', $this->methods())],
+        ], ['phone.regex' => __('Please enter a valid phone number.'), 'when.in' => __('Please choose a time from the list.'), 'pay.*' => __('Please choose how to pay.')]);
 
         if ($this->cart === []) {
             throw ValidationException::withMessages(['cart' => __('Your order is empty. Add a dish to get started.')]);
@@ -221,27 +247,127 @@ class CheckoutPage extends Component
                 'table_id' => $table?->id, 'customer_name' => trim($this->name) ?: null, 'customer_phone' => trim($this->phone) ?: null, 'customer_email' => trim($this->email) ?: null,
                 'notes' => trim($this->notes) ?: null, 'discounts' => $this->discounts(), 'tip_minor' => $this->tip(), 'scheduled_for' => $scheduled,
                 'idempotency_key' => 'web-'.Str::uuid()->toString(), 'customer_id' => $this->customer()?->id,
+                'status' => $online !== null ? OrderStatus::AwaitingPayment : OrderStatus::New,
             ]);
+        if ($online !== null) {
+            $order->forceFill(['payment_gateway' => $online])->save();
+        }
 
         $table?->forceFill(['status' => DiningTableStatus::Occupied])->save();
         if ($this->growthOn() && trim($this->code) !== '' && app(Pricing::class)->isGiftCard($this->code)) {
             app(GiftCards::class)->pay($this->code, $order);
         }
-        $this->notifyStaff($order);
 
         // "Order your usual again" on the fast-food theme: item ids and quantities only, for 90 days.
         Cookie::queue('site_usual', (string) json_encode(array_map(fn ($l) => [$l['item'], $l['quantity']], array_slice($this->cart, 0, 10))), 60 * 24 * 90);
         session()->push('site.orders', $order->reference);
         $this->cart = [];
+
+        return $order;
+    }
+
+    /** What is left to pay online (a gift card may already cover part). */
+    private function due(Order $order): int
+    {
+        return max(0, $order->total_minor - app(TakePayment::class)->paid($order));
+    }
+
+    /** The "Place order" button: pay at pickup → tracker; card → the Stripe payment step on this page. */
+    public function place(): void
+    {
+        $payments = app(RestaurantPayments::class);
+        $order = $this->createOrder($this->pay === 'stripe' ? Key::Stripe : null);
+
+        if ($this->pay !== 'stripe' || $this->due($order) === 0) {
+            if ($order->status === OrderStatus::AwaitingPayment) {
+                app(ChangeOrderStatus::class)->handle($order, OrderStatus::New, null, __('Paid'));
+            }
+            $payments->notifyStaff($order);
+            $this->redirectRoute('tenant.site.order', ['reference' => $order->reference]);
+
+            return;
+        }
+        $this->startStripe($order);
+    }
+
+    private function startStripe(Order $order): void
+    {
+        try {
+            $intent = app(RestaurantPayments::class)->stripe()->createIntent($this->due($order), $order->currency_code,
+                ['order' => $order->reference, 'restaurant' => (string) tenant()?->getAttribute('ulid')], 'pi-'.$order->reference);
+        } catch (PaymentException $e) {
+            report($e);
+            $this->payingOrder = $order->reference;
+            throw ValidationException::withMessages(['pay' => __('Card payments are not available right now. Please try again or pay at pickup.')]);
+        }
+        $order->forceFill(['payment_reference' => $intent['id']])->save();
+        $this->payingOrder = $order->reference;
+        $this->clientSecret = $intent['client_secret'];
+    }
+
+    /** PayPal button "createOrder": places our order (awaiting payment) and a PayPal order for it. */
+    public function paypalStart(): ?string
+    {
+        $order = $this->payingOrder !== null ? $this->resumable($this->payingOrder) : null;
+        $order ??= $this->createOrder(Key::PayPal);
+        $this->payingOrder = $order->reference;
+        try {
+            $payments = app(RestaurantPayments::class);
+            $id = $payments->paypal()->createOrder($this->due($order), $order->currency_code, $payments->decimals($order->currency_code), $order->reference);
+        } catch (PaymentException $e) {
+            report($e);
+            $this->addError('pay', __('PayPal is not available right now. Please try again or pay at pickup.'));
+
+            return null;
+        }
+        $order->forceFill(['payment_gateway' => Key::PayPal, 'payment_reference' => $id])->save();
+
+        return $id;
+    }
+
+    /** PayPal "onApprove": capture on our server; the order is paid only when PayPal says COMPLETED. */
+    public function paypalCapture(string $paypalOrderId): void
+    {
+        $order = $this->payingOrder !== null ? $this->resumable($this->payingOrder) : null;
+        if ($order === null || $order->payment_reference !== $paypalOrderId) {
+            $this->addError('pay', __('We could not find this payment. Please try again.'));
+
+            return;
+        }
+        $payments = app(RestaurantPayments::class);
+        try {
+            $capture = $payments->paypal()->capture($paypalOrderId);
+        } catch (PaymentException $e) {
+            report($e);
+            $this->addError('pay', __('PayPal did not take the payment. Please try again or choose another way to pay.'));
+
+            return;
+        }
+        if ($capture['status'] !== 'COMPLETED' || $capture['capture_id'] === null) {
+            $this->addError('pay', __('PayPal did not take the payment. Please try again or choose another way to pay.'));
+
+            return;
+        }
+        $payments->markPaid($order, Key::PayPal, $capture['capture_id'], (int) round((float) $capture['amount'] * 10 ** $payments->decimals($order->currency_code)));
         $this->redirectRoute('tenant.site.order', ['reference' => $order->reference]);
     }
 
-    private function notifyStaff(Order $order): void
+    /** An order of this browser that still waits for its online payment. */
+    private function resumable(string $reference): ?Order
     {
-        $users = User::query()->whereIn('id', Membership::query()->where('status', 'active')->select('user_id'))->get()
-            ->filter(fn ($u) => $u->can('orders.viewAny'));
-        app(NotificationHub::class)->send($users, 'orders.new_online', __('New order #:n', ['n' => $order->daily_number]),
-            $order->table_name ? __('Table :name ordered online.', ['name' => $order->table_name]) : __(':name ordered for pickup.', ['name' => $order->customer_name]));
+        if (! in_array($reference, (array) session('site.orders', []), true)) {
+            return null;
+        }
+
+        return Order::query()->where('reference', $reference)->where('status', OrderStatus::AwaitingPayment)->first();
+    }
+
+    /** @return list<string> how this restaurant takes payment: stripe, paypal, counter */
+    public function methods(): array
+    {
+        $payments = app(RestaurantPayments::class);
+
+        return [...$payments->onlineMethods(), ...($payments->payAtCounter() ? ['counter'] : [])];
     }
 
     public function render(): View

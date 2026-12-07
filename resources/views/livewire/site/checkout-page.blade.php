@@ -15,7 +15,27 @@
     <a href="{{ $menuUrl }}" class="co-back"><x-ui.icon name="chevron-left" class="size-4 rtl:rotate-180" />{{ __('Back to menu') }}</a>
     <h1 class="co-title">{{ __('Checkout') }}</h1>
 
-    @if ($cart === [])
+    @if ($payingOrder && $clientSecret && ($paying = \App\Models\Order::query()->where('reference', $payingOrder)->first()))
+        {{-- Card step: the Stripe Payment Element talks to Stripe directly; card data never reaches our server. --}}
+        <div class="co-grid">
+            <section class="co-card" aria-labelledby="co-card-pay">
+                <h2 id="co-card-pay" class="co-h"><span class="co-step">3</span>{{ __('Pay by card, Apple Pay or Google Pay') }}</h2>
+                <div wire:ignore x-data="wsStripePay(@js(app(\App\Support\Payments\RestaurantPayments::class)->publishableKey()), @js($clientSecret), @js(route('tenant.site.order', $paying->reference)))" class="grid gap-3">
+                    <div x-ref="element" class="co-stripe"><p class="co-hint">{{ __('Loading secure payment…') }}</p></div>
+                    <p class="co-error" role="alert" x-show="error" x-text="error"></p>
+                    <button type="button" class="co-place" x-on:click="pay()" x-bind:disabled="busy || !ready">
+                        <span x-show="!busy">{{ __('Pay') }} · <x-money :minor="max(0, $paying->total_minor - app(\App\Actions\Orders\TakePayment::class)->paid($paying))" :format="$format" /></span>
+                        <span x-show="busy" x-cloak class="inline-flex items-center gap-2"><span class="co-spin" aria-hidden="true"></span>{{ __('Paying…') }}</span>
+                    </button>
+                    <p class="co-fine">{{ __('Payments go straight to :name through Stripe.', ['name' => tenant()->name]) }}</p>
+                </div>
+            </section>
+            <aside class="co-sum"><h2 class="co-h">{{ __('Order #:n', ['n' => $paying->daily_number]) }}</h2>
+                <dl class="co-totals"><div class="is-total"><dt>{{ __('Total') }}</dt><dd><x-money :minor="$paying->total_minor" :format="$format" /></dd></div></dl>
+                <p class="co-fine">{{ __('The kitchen starts as soon as the payment goes through.') }}</p>
+            </aside>
+        </div>
+    @elseif ($cart === [])
         <div class="mp-empty"><x-ui.icon name="shopping-bag" class="size-8" />
             <p>{{ __('Your order is empty. Add a dish to get started.') }}</p>
             <a href="{{ $menuUrl }}" class="co-place">{{ __('See the menu') }}</a>
@@ -75,7 +95,19 @@
                 {{-- 3. Payment --}}
                 <section class="co-card" aria-labelledby="co-pay">
                     <h2 id="co-pay" class="co-h"><span class="co-step">3</span>{{ __('Payment') }}</h2>
-                    <p class="co-mode is-on"><x-ui.icon name="wallet" class="size-5" />{{ $diningTable ? __('Pay at your table or the counter') : __('Pay when you pick up') }}<small>{{ __('Cash or card') }}</small></p>
+                    @php $methods = $this->methods() @endphp
+                    @if ($methods === [])
+                        <p class="co-error">{{ __('Online ordering is not available right now. Please call the restaurant.') }}</p>
+                    @else
+                        <div class="co-modes" role="radiogroup" aria-label="{{ __('How to pay') }}">
+                            @foreach ($methods as $m)
+                                <label @class(['co-mode', 'is-on' => $pay === $m])><input type="radio" class="sr-only" wire:model.live="pay" value="{{ $m }}">
+                                    <x-ui.icon :name="['stripe' => 'credit-card', 'paypal' => 'wallet', 'counter' => 'store'][$m]" class="size-5" />
+                                    {{ ['stripe' => __('Card / Apple Pay / Google Pay'), 'paypal' => 'PayPal', 'counter' => $diningTable ? __('Pay at your table') : __('Pay at pickup')][$m] }}</label>
+                            @endforeach
+                        </div>
+                    @endif
+                    @error('pay')<p role="alert" class="co-error">{{ $message }}</p>@enderror
                     @if ($website->tipsOn())
                         <fieldset class="co-when">
                             <legend class="co-label">{{ __('Add a tip for the team') }}</legend>
@@ -128,11 +160,17 @@
                 @error('cart')<p role="alert" class="co-error">{{ $message }}</p>@enderror
                 @error('lines')<p role="alert" class="co-error">{{ $message }}</p>@enderror
 
-                <button type="submit" class="co-place" wire:loading.attr="disabled" wire:target="place">
-                    <span wire:loading.remove wire:target="place">{{ __('Place order') }} · <x-money :minor="$this->total()" :format="$format" /></span>
+                @if ($pay === 'paypal')
+                    {{-- PayPal Smart Buttons: the order is created and captured on our server. --}}
+                    <div wire:ignore wire:key="pp-{{ $pay }}" x-data="wsPayPal(@js(app(\App\Support\Payments\RestaurantPayments::class)->paypalClientId()), @js(strtoupper((string) tenant()->currency_code)))"><div x-ref="buttons"></div></div>
+                    @error('pay')<p role="alert" class="co-error">{{ $message }}</p>@enderror
+                @else
+                <button type="submit" class="co-place" wire:loading.attr="disabled" wire:target="place" @disabled($this->methods() === [])>
+                    <span wire:loading.remove wire:target="place">{{ $pay === 'stripe' ? __('Continue to payment') : __('Place order') }} · <x-money :minor="$this->total()" :format="$format" /></span>
                     <span wire:loading wire:target="place" class="inline-flex items-center gap-2"><span class="co-spin" aria-hidden="true"></span>{{ __('Placing your order…') }}</span>
                 </button>
-                <p class="co-fine">{{ __('By placing your order you agree to pay the total shown when you collect it.') }}</p>
+                @endif
+                <p class="co-fine">{{ $pay === 'counter' ? __('By placing your order you agree to pay the total shown when you collect it.') : __('Your order goes to the kitchen once the payment is confirmed.') }}</p>
             </aside>
         </form>
     @endif

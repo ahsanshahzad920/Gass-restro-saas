@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Listeners\Pos;
 
+use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Events\Orders\OrderPlaced;
 use App\Events\Orders\PaymentCaptured;
@@ -22,7 +23,11 @@ final class QueuePrintJobs extends ModuleListener
     protected function react(object $event): void
     {
         if ($event instanceof OrderPlaced) {
-            app(Printing::class)->kitchen(Order::query()->findOrFail($event->order->id));
+            $order = Order::query()->findOrFail($event->order->id);
+            // Online orders still waiting for the card / PayPal payment go to the kitchen once paid.
+            if ($order->status !== OrderStatus::AwaitingPayment) {
+                app(Printing::class)->kitchen($order);
+            }
         }
 
         if ($event instanceof PaymentCaptured) {

@@ -83,3 +83,6 @@
 .ot-actions .btn { display: inline-flex; align-items: center; gap: .4rem; }
 @media (prefers-reduced-motion: reduce) { .ot-step.is-now .ot-dot, .co-spin { animation: none; } }
 .ot-cta { min-block-size: 2.75rem; font-size: 1rem; }
+.co-stripe { min-block-size: 12rem; }
+label.co-mode { cursor: pointer; }
+label.co-mode:focus-within { outline: 2px solid var(--ws-accent); outline-offset: 2px; }

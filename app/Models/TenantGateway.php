@@ -15,6 +15,10 @@ use Illuminate\Database\Eloquent\Model;
  * @property PaymentGateway $gateway
  * @property bool $is_enabled
  * @property bool $is_test_mode
+ * @property string $status connected, invalid or not_set
+ * @property string|null $account_name
+ * @property string|null $webhook_error
+ * @property CarbonImmutable|null $checked_at
  * @property array<string, mixed>|null $credentials
  * @property int $sort
  * @property CarbonImmutable|null $created_at
@@ -42,6 +46,7 @@ class TenantGateway extends Model
             'is_enabled' => 'boolean',
             'is_test_mode' => 'boolean',
             'credentials' => 'encrypted:array',
+            'checked_at' => 'datetime',
         ];
     }
 }

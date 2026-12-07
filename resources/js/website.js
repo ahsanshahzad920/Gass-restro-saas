@@ -184,3 +184,56 @@ document.addEventListener('livewire:init', () => {
     };
     window.Livewire.hook('commit', ({ succeed }) => succeed(() => queueMicrotask(sync)));
 });
+
+// Checkout payments with the restaurant's OWN accounts. Provider scripts load only on the checkout page,
+// straight from Stripe / PayPal (card data never touches our server).
+const loadScript = (src) => new Promise((resolve, reject) => {
+    const found = document.querySelector(`script[src="${src}"]`);
+    if (found) { found.dataset.ready ? resolve() : found.addEventListener('load', resolve); return; }
+    const s = Object.assign(document.createElement('script'), { src, async: true });
+    s.addEventListener('load', () => { s.dataset.ready = '1'; resolve(); });
+    s.addEventListener('error', reject);
+    document.head.appendChild(s);
+});
+
+window.wsStripePay = (key, clientSecret, returnUrl) => ({
+    ready: false, busy: false, error: '', stripe: null, elements: null,
+    async init() {
+        try {
+            await loadScript('https://js.stripe.com/v3/');
+            this.stripe = window.Stripe(key);
+            const css = getComputedStyle(document.documentElement);
+            this.elements = this.stripe.elements({ clientSecret, appearance: { theme: 'stripe', variables: { colorPrimary: css.getPropertyValue('--brand').trim() || '#e8590c', borderRadius: '10px' } } });
+            this.$refs.element.innerHTML = '';
+            const el = this.elements.create('payment', { layout: 'tabs' });
+            el.on('ready', () => { this.ready = true; });
+            el.mount(this.$refs.element);
+        } catch (e) { this.error = 'Secure payment could not load. Please refresh the page.'; }
+    },
+    async pay() {
+        if (this.busy) return;
+        this.busy = true; this.error = '';
+        // Only redirects when the method needs it (3-D Secure, wallets); otherwise we go to the tracker ourselves.
+        const { error } = await this.stripe.confirmPayment({ elements: this.elements, confirmParams: { return_url: returnUrl }, redirect: 'if_required' });
+        if (error) { this.error = error.message; this.busy = false; return; }
+        window.location.href = returnUrl;
+    },
+});
+
+window.wsPayPal = (clientId, currency) => ({
+    async init() {
+        try {
+            await loadScript(`https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(clientId)}&currency=${encodeURIComponent(currency)}&intent=capture&components=buttons`);
+            window.paypal.Buttons({
+                style: { layout: 'vertical', shape: 'pill', label: 'pay' },
+                createOrder: async () => {
+                    const id = await this.$wire.paypalStart();
+                    if (!id) throw new Error('not-ready');
+                    return id;
+                },
+                onApprove: (data) => this.$wire.paypalCapture(data.orderID),
+                onError: () => {},
+            }).render(this.$refs.buttons);
+        } catch (e) { this.$refs.buttons.textContent = 'PayPal could not load. Please refresh the page.'; }
+    },
+});

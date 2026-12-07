@@ -27,13 +27,13 @@ final class TakePayment
     /**
      * @param  array<int, int>|null  $items  Split by item: order item id => quantity this payment covers.
      */
-    public function pay(Order $order, string $method, int $amount, ?int $tendered = null, ?string $reference = null, ?User $by = null, ?array $items = null): OrderPayment
+    public function pay(Order $order, string $method, int $amount, ?int $tendered = null, ?string $reference = null, ?User $by = null, ?array $items = null, ?PaymentGateway $gateway = null): OrderPayment
     {
         if (! in_array($method, self::METHODS, true) || $amount <= 0) {
             throw ValidationException::withMessages(['amount' => __('Enter an amount and a payment method.')]);
         }
 
-        return DB::transaction(function () use ($order, $method, $amount, $reference, $by, $items): OrderPayment {
+        return DB::transaction(function () use ($order, $method, $amount, $reference, $by, $items, $gateway): OrderPayment {
             $order = Order::query()->lockForUpdate()->findOrFail($order->id);
 
             if ($reference !== null && ($existing = OrderPayment::query()->where('order_id', $order->id)->where('gateway_reference', $reference)->first()) !== null) {
@@ -63,7 +63,7 @@ final class TakePayment
             $payment = new OrderPayment;
             $payment->forceFill([
                 'order_id' => $order->id,
-                'gateway' => $method === 'online' ? PaymentGateway::Stripe : PaymentGateway::Offline,
+                'gateway' => $method === 'online' ? ($gateway ?? PaymentGateway::Stripe) : PaymentGateway::Offline,
                 'gateway_reference' => $reference,
                 'method' => $method,
                 'status' => PaymentStatus::Paid,
@@ -81,9 +81,9 @@ final class TakePayment
         });
     }
 
-    public function refund(OrderPayment $payment, int $amount, string $reason, ?int $reasonId = null, ?User $by = null): OrderRefund
+    public function refund(OrderPayment $payment, int $amount, string $reason, ?int $reasonId = null, ?User $by = null, ?string $gatewayReference = null): OrderRefund
     {
-        return DB::transaction(function () use ($payment, $amount, $reason, $reasonId, $by): OrderRefund {
+        return DB::transaction(function () use ($payment, $amount, $reason, $reasonId, $by, $gatewayReference): OrderRefund {
             $payment = OrderPayment::query()->lockForUpdate()->findOrFail($payment->id);
             $refunded = (int) OrderRefund::query()->where('order_payment_id', $payment->id)->sum('amount_minor');
 
@@ -93,7 +93,7 @@ final class TakePayment
 
             $refund = new OrderRefund;
             $refund->forceFill([
-                'order_payment_id' => $payment->id, 'user_id' => $by?->id, 'status' => 'succeeded',
+                'order_payment_id' => $payment->id, 'user_id' => $by?->id, 'status' => 'succeeded', 'gateway_reference' => $gatewayReference,
                 'amount_minor' => $amount, 'reason' => mb_substr($reason, 0, 255), 'reason_id' => $reasonId,
             ])->save();
 

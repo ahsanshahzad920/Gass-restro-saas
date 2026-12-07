@@ -14,6 +14,7 @@ use App\Enums\PaymentGateway as GatewayKey;
 use App\Enums\SubscriptionStatus;
 use App\Enums\TenantStatus;
 use App\Filament\Support\Autofill;
+use App\Filament\Support\PaymentSettingsForm;
 use App\Jobs\ExportRestaurantData;
 use App\Models\DataExport;
 use App\Models\Membership;
@@ -105,6 +106,17 @@ final class TenantActions
                     // Straight into the restaurant's back office (Hub), with the "Viewing as" banner on every page.
                     redirect()->to(url('manage/'.$record->slug.'/hub'));
                 }),
+
+            // The restaurant's own Stripe / PayPal keys, set up on its behalf. Super-admin only; runs inside the restaurant.
+            Action::make('payments')->label(__('Online payments'))->icon('lucide-credit-card')->color('gray')
+                ->authorize(fn (): bool => auth()->user()?->isSuperAdmin() ?? false)
+                ->visible(fn (Tenant $record): bool => ! $record->trashed())
+                ->fillForm(fn (Tenant $record): array => $record->run(fn (): array => PaymentSettingsForm::fill()))
+                ->schema(fn (Tenant $record): array => $record->run(fn (): array => PaymentSettingsForm::schema()))
+                ->action(fn (Tenant $record, array $data) => self::run(function () use ($record, $data): void {
+                    $record->run(fn () => PaymentSettingsForm::save($data, 'mountedActions.0.data.', auth()->user()));
+                    self::log($record, 'payments_saved', 'Saved online payment settings');
+                }, __('Saved'))),
 
             Action::make('startPlan')->label(__('Give plan / start trial'))->icon('lucide-badge-plus')->color('success')
                 ->authorize(fn (): bool => self::can('tenants.change_plan') || self::can('tenants.give_comp_plan'))

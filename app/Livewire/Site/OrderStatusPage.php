@@ -6,8 +6,11 @@ namespace App\Livewire\Site;
 
 use App\Enums\OrderStatus;
 use App\Enums\OrderType;
+use App\Enums\PaymentGateway;
 use App\Models\Customer;
 use App\Models\Order;
+use App\Support\Payments\PaymentException;
+use App\Support\Payments\RestaurantPayments;
 use App\Support\Website\Website;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
@@ -27,6 +30,26 @@ class OrderStatusPage extends Component
     {
         abort_unless(Order::query()->where('reference', strtoupper($reference))->exists(), 404);
         $this->reference = strtoupper($reference);
+        $this->confirmPayment();
+    }
+
+    /** Back from Stripe (or a webhook was slow): ask Stripe directly; paid only when it says succeeded. */
+    private function confirmPayment(): void
+    {
+        $order = $this->order();
+        if ($order->status !== OrderStatus::AwaitingPayment || $order->payment_gateway !== PaymentGateway::Stripe || $order->payment_reference === null || ! $this->mine($order)) {
+            return;
+        }
+        try {
+            $intent = app(RestaurantPayments::class)->stripe()->intent($order->payment_reference);
+        } catch (PaymentException $e) {
+            report($e);
+
+            return;
+        }
+        if (($intent['status'] ?? '') === 'succeeded') {
+            app(RestaurantPayments::class)->markPaid($order, PaymentGateway::Stripe, (string) $intent['id'], (int) ($intent['amount_received'] ?? 0));
+        }
     }
 
     public function order(): Order

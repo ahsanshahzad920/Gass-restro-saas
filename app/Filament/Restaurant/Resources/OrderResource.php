@@ -17,6 +17,8 @@ use App\Filament\Restaurant\RestaurantResource;
 use App\Models\Order;
 use App\Models\OrderPayment;
 use App\Models\Reason;
+use App\Support\Payments\PaymentException;
+use App\Support\Payments\RestaurantPayments;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -143,7 +145,14 @@ class OrderResource extends RestaurantResource
                         ])
                         ->action(function (Order $r, array $data): void {
                             $reason = Reason::query()->findOrFail($data['reason_id']);
-                            app(TakePayment::class)->refund(OrderPayment::query()->where('order_id', $r->id)->findOrFail($data['payment_id']), (int) $data['amount'], (string) $reason->label, $reason->id, auth()->user());
+                            // Online payments are refunded on the restaurant's own Stripe / PayPal account first.
+                            try {
+                                app(RestaurantPayments::class)->refund(OrderPayment::query()->where('order_id', $r->id)->findOrFail($data['payment_id']), (int) $data['amount'], (string) $reason->label, $reason->id, auth()->user());
+                            } catch (PaymentException $e) {
+                                Notification::make()->danger()->title($e->getMessage())->send();
+
+                                return;
+                            }
                             Notification::make()->success()->title(__('Refunded'))->send();
                         }),
                     Action::make('cancel')->label(__('Cancel order'))->icon('lucide-x-circle')->color('danger')
