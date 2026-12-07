@@ -13,6 +13,7 @@ use App\Models\LoyaltyReward;
 use App\Models\LoyaltyTier;
 use App\Models\LoyaltyTransaction;
 use App\Models\Order;
+use App\Support\Branches\LocalTime;
 use Illuminate\Database\Eloquent\Collection;
 
 /** Loyalty reports. Members are customers who have earned points at least once. */
@@ -119,7 +120,7 @@ final class LoyaltyReports
                     $earn = LoyaltyTransaction::query()->where('type', 'earn')->whereBetween('created_at', [$from, $until]);
 
                     return ['name' => $p->name, 'type' => __(ucfirst(str_replace('_', ' ', $p->type))), 'active' => $p->is_active ? __('Yes') : __('No'),
-                        'period' => ($p->starts_at?->format('d M') ?? '…').' – '.($p->ends_at?->format('d M') ?? '…'), 'orders' => $p->is_active ? (clone $earn)->count() : 0, 'points' => $p->is_active ? (int) (clone $earn)->sum('points') : 0];
+                        'period' => (LocalTime::of($p->starts_at)?->format('d M') ?? '…').' – '.(LocalTime::of($p->ends_at)?->format('d M') ?? '…'), 'orders' => $p->is_active ? (clone $earn)->count() : 0, 'points' => $p->is_active ? (int) (clone $earn)->sum('points') : 0];
                 })->all(), null, $m),
             new Report('l_aov', $g, __('Order value: loyalty vs other customers'), ['group' => [__('Customers'), 'text'], 'orders' => [__('Orders'), 'number'], 'revenue' => [__('Revenue'), 'money'], 'average' => [__('Average order'), 'money']],
                 function (ReportFilters $f): array {

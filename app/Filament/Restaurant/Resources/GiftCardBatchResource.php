@@ -64,7 +64,7 @@ class GiftCardBatchResource extends RestaurantResource
                 TextColumn::make('cards_count')->label(__('Cards'))->numeric(),
                 Money::column('value_minor', 'Value of each'),
                 Money::column('cards_sum_balance_minor', 'Still unspent'),
-                TextColumn::make('expires_on')->label(__('Expires'))->date()->placeholder(__('Never')),
+                TextColumn::make('expires_on')->label(__('Expires'))->date(timezone: 'UTC')->placeholder(__('Never')),
                 TextColumn::make('created_at')->label(__('Made'))->date(),
             ]);
     }

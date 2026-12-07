@@ -95,7 +95,7 @@ class PurchaseResource extends RestaurantResource
                     ->color(fn (string $state): string => ['received' => 'success', 'cancelled' => 'danger', 'ordered' => 'info'][$state] ?? 'gray'),
                 TextColumn::make('lines_count')->label(__('Lines'))->numeric(),
                 Money::column('total_minor', 'Total'),
-                TextColumn::make('expected_on')->label(__('Expected'))->date()->placeholder('—'),
+                TextColumn::make('expected_on')->label(__('Expected'))->date(timezone: 'UTC')->placeholder('—'),
                 TextColumn::make('received_at')->label(__('Received'))->dateTime()->placeholder('—'),
             ])
             ->filters([SelectFilter::make('status')->label(__('Status'))->options(static::statuses())])

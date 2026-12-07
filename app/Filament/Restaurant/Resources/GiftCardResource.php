@@ -69,7 +69,7 @@ class GiftCardResource extends RestaurantResource
                 Money::column('balance_minor', 'Balance'),
                 TextColumn::make('status')->label(__('Status'))->badge()->formatStateUsing(fn (string $state): string => static::statuses()[$state] ?? $state)
                     ->color(fn (string $state): string => ['active' => 'success', 'void' => 'danger'][$state] ?? 'gray'),
-                TextColumn::make('expires_on')->label(__('Expires'))->date()->placeholder(__('Never')),
+                TextColumn::make('expires_on')->label(__('Expires'))->date(timezone: 'UTC')->placeholder(__('Never')),
                 TextColumn::make('batch.name')->label(__('Batch'))->placeholder('—')->toggleable(),
                 TextColumn::make('customer.name')->label(__('Customer'))->placeholder('—')->toggleable(),
             ])

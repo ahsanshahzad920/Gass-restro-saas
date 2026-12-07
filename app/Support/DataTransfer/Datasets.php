@@ -14,6 +14,7 @@ use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\OrderPayment;
 use App\Models\Tax;
+use App\Support\Branches\LocalTime;
 use App\Support\Modules\ModuleException;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -70,14 +71,14 @@ final class Datasets
                 'Discount' => fn (Order $o) => Money::major($o->discount_minor),
                 'Tax' => fn (Order $o) => Money::major($o->tax_minor),
                 'Total' => fn (Order $o) => Money::major($o->total_minor),
-                'Placed' => fn (Order $o) => $o->placed_at?->toDateTimeString(),
+                'Placed' => fn (Order $o) => LocalTime::of($o->placed_at)?->toDateTimeString(),
             ]),
             self::make('payments', 'Payments', 'payments', fn () => OrderPayment::query()->with('order')->latest('paid_at'), [
                 'Order' => fn (OrderPayment $p) => $p->order?->reference,
                 'Method' => fn (OrderPayment $p) => $p->method,
                 'Status' => fn (OrderPayment $p) => $p->status->value,
                 'Amount' => fn (OrderPayment $p) => Money::major($p->amount_minor),
-                'Paid' => fn (OrderPayment $p) => $p->paid_at?->toDateTimeString(),
+                'Paid' => fn (OrderPayment $p) => LocalTime::of($p->paid_at)?->toDateTimeString(),
             ]),
             self::make('ingredients', 'Ingredients', 'ingredients', fn () => Ingredient::query()->with(['unit', 'levels.branch'])->orderBy('name'), [
                 'Ingredient' => fn (Ingredient $i) => $i->name,

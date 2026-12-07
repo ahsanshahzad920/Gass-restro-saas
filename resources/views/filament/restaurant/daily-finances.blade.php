@@ -44,7 +44,7 @@
             @endif
         </dl>
         @if ($closed)
-            <p class="mt-3 text-ink-soft">{{ __('Closed by :name at :time.', ['name' => $closed->closedBy?->name, 'time' => $closed->closed_at->format('d M H:i')]) }}</p>
+            <p class="mt-3 text-ink-soft">{{ __('Closed by :name at :time.', ['name' => $closed->closedBy?->name, 'time' => \App\Support\Branches\LocalTime::of($closed->closed_at)?->format('d M H:i')]) }}</p>
         @endif
     </section>
 </x-filament-panels::page>

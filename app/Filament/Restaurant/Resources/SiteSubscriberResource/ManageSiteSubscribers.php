@@ -6,6 +6,7 @@ namespace App\Filament\Restaurant\Resources\SiteSubscriberResource;
 
 use App\Filament\Restaurant\Resources\SiteSubscriberResource;
 use App\Models\SiteSubscriber;
+use App\Support\Branches\LocalTime;
 use Filament\Actions\Action;
 use Filament\Resources\Pages\ManageRecords;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -29,7 +30,7 @@ class ManageSiteSubscribers extends ManageRecords
             SiteSubscriber::query()->orderBy('id')->chunk(500, function ($rows) use ($out): void {
                 foreach ($rows as $row) {
                     // A leading = + - @ would run as a formula in a spreadsheet.
-                    fputcsv($out, [preg_replace('/^[=+\-@]/', "'$0", $row->email), $row->locale, $row->created_at?->toDateTimeString()]);
+                    fputcsv($out, [preg_replace('/^[=+\-@]/', "'$0", $row->email), $row->locale, LocalTime::of($row->created_at)?->toDateTimeString()]);
                 }
             });
             fclose($out);

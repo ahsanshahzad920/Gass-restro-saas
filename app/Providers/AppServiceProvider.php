@@ -40,6 +40,7 @@ use App\Support\Assistant\Llm\FakeProvider;
 use App\Support\Assistant\Llm\LlmProvider;
 use App\Support\Assistant\Tools\ToolRegistry;
 use App\Support\Branches\CurrentBranch;
+use App\Support\Branches\LocalTime;
 use App\Support\Dns\DnsResolver;
 use App\Support\Dns\NativeDnsResolver;
 use App\Support\Modules\ModulePermissions;
@@ -73,6 +74,8 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(DnsResolver::class, NativeDnsResolver::class);
+        // Restaurant timezone per tenant, remembered for one request or queued job only.
+        $this->app->scoped(LocalTime::class);
         $this->app->singleton(ModuleRegistry::class, fn (): ModuleRegistry => new ModuleRegistry(array_values((array) config('modules.paths'))));
         // Per request, so a long-running worker never keeps one restaurant's answers.
         $this->app->scoped(TenantModules::class);

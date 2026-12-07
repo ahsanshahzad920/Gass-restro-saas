@@ -10,6 +10,7 @@ use App\Filament\Restaurant\Concerns\Money;
 use App\Filament\Restaurant\Resources\RegisterResource\ManageRegisters;
 use App\Filament\Restaurant\RestaurantResource;
 use App\Models\Register;
+use App\Support\Branches\LocalTime;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -71,7 +72,7 @@ class RegisterResource extends RestaurantResource
                 TextColumn::make('name')->label(__('Register'))->searchable(),
                 TextColumn::make('branch.name')->label(__('Branch'))->badge()->color('gray'),
                 TextColumn::make('session')->label(__('Now'))->badge()
-                    ->state(fn (Register $r): string => ($s = $r->openSession()) ? __('Open since :time', ['time' => $s->opened_at->format('H:i')]) : __('Closed'))
+                    ->state(fn (Register $r): string => ($s = $r->openSession()) ? __('Open since :time', ['time' => LocalTime::of($s->opened_at)?->format('H:i')]) : __('Closed'))
                     ->color(fn (Register $r): string => $r->openSession() ? 'success' : 'gray'),
                 ToggleColumn::make('is_active')->label(__('In use'))->disabled(fn (): bool => ! static::allowed('update')),
             ])

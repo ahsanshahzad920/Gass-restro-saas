@@ -19,6 +19,7 @@ use App\Models\Reservation;
 use App\Models\StockLevel;
 use App\Models\StockMovement;
 use App\Models\Supplier;
+use App\Support\Branches\LocalTime;
 use App\Support\Dashboard\GiftCardWidgets;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -39,13 +40,13 @@ final class OperationsReports
                 ->map(function (PosSession $s) {
                     $r = app(RegisterSessions::class)->report($s);
 
-                    return ['register' => (string) Register::withTrashed()->whereKey($s->getAttribute('register_id'))->value('name'), 'opened' => $s->opened_at->format('d M H:i'), 'closed' => $s->closed_at?->format('d M H:i') ?? __('Open'),
+                    return ['register' => (string) Register::withTrashed()->whereKey($s->getAttribute('register_id'))->value('name'), 'opened' => LocalTime::of($s->opened_at)?->format('d M H:i'), 'closed' => LocalTime::of($s->closed_at)?->format('d M H:i') ?? __('Open'),
                         'orders' => $r['orders'], 'float' => $r['float'], 'cash' => $r['cash_sales'], 'card' => $r['card'], 'expected' => $r['expected'], 'counted' => (int) $s->counted_cash_minor, 'variance' => (int) $s->getAttribute('variance_minor')];
                 })->all(), null, 'pos'),
             new Report('cash_movements', 'pos', __('Cash movements'), ['when' => [__('When'), 'text'], 'type' => [__('Direction'), 'text'], 'amount' => [__('Amount'), 'money'], 'reason' => [__('Reason'), 'text'], 'note' => [__('Note'), 'text'], 'by' => [__('By'), 'text']],
                 fn (ReportFilters $f): array => CashMovement::query()->with(['reason', 'user', 'posSession'])->whereBetween('created_at', $f->between())
                     ->when($f->branchId, fn ($q) => $q->whereHas('posSession', fn ($s) => $s->where('branch_id', $f->branchId)))->latest()->get()
-                    ->map(fn ($m) => ['when' => $m->created_at->format('d M H:i'), 'type' => $m->type === 'in' ? __('In') : __('Out'), 'amount' => $m->amount_minor, 'reason' => $m->reason?->label, 'note' => $m->note, 'by' => $m->user?->name])->all(), null, 'pos'),
+                    ->map(fn ($m) => ['when' => LocalTime::of($m->created_at)?->format('d M H:i'), 'type' => $m->type === 'in' ? __('In') : __('Out'), 'amount' => $m->amount_minor, 'reason' => $m->reason?->label, 'note' => $m->note, 'by' => $m->user?->name])->all(), null, 'pos'),
 
             // Gift cards
             new Report('gc_sales', 'giftcards', __('Gift card sales'), ['day' => [__('Day'), 'text'], 'cards' => [__('Cards sold'), 'number'], 'value' => [__('Value'), 'money']],
@@ -67,7 +68,7 @@ final class OperationsReports
                     ->map(fn ($c) => ['code' => $c->code, 'expires' => $c->expires_on?->toDateString(), 'balance' => $c->balance_minor, 'status' => __(ucfirst($c->status))])->all(), null, 'growth'),
             new Report('gc_transactions', 'giftcards', __('Transactions'), ['when' => [__('When'), 'text'], 'card' => [__('Card'), 'text'], 'kind' => [__('What'), 'text'], 'amount' => [__('Change'), 'money'], 'balance' => [__('Balance'), 'money']],
                 fn (ReportFilters $f): array => GiftCardTransaction::query()->with('giftCard')->whereBetween('created_at', $f->between())->latest()->get()
-                    ->map(fn ($t) => ['when' => $t->created_at->format('d M H:i'), 'card' => $t->giftCard?->code, 'kind' => GiftCardWidgets::kind($t), 'amount' => $t->amount_minor, 'balance' => $t->balance_after])->all(), null, 'growth'),
+                    ->map(fn ($t) => ['when' => LocalTime::of($t->created_at)?->format('d M H:i'), 'card' => $t->giftCard?->code, 'kind' => GiftCardWidgets::kind($t), 'amount' => $t->amount_minor, 'balance' => $t->balance_after])->all(), null, 'growth'),
             new Report('gc_branches', 'giftcards', __('Branch performance'), ['branch' => [__('Branch'), 'text'], 'count' => [__('Redemptions'), 'number'], 'value' => [__('Redeemed'), 'money']],
                 fn (ReportFilters $f): array => GiftCardTransaction::query()->where('type', 'redeem')->whereNotNull('order_id')->whereBetween('created_at', $f->between())->get()
                     ->groupBy(fn ($t) => (string) Order::query()->whereKey($t->order_id)->first()?->branch?->name)
@@ -98,7 +99,7 @@ final class OperationsReports
             new Report('waste', 'inventory', __('Waste and adjustments'), ['when' => [__('When'), 'text'], 'name' => [__('Ingredient'), 'text'], 'type' => [__('What'), 'text'], 'change' => [__('Change'), 'text'], 'value' => [__('Value'), 'money'], 'reason' => [__('Reason'), 'text']],
                 fn (ReportFilters $f): array => StockMovement::query()->with(['ingredient.unit', 'reason'])->whereIn('type', ['waste', 'adjustment', 'count'])->whereBetween('created_at', $f->between())
                     ->when($f->branchId, fn ($q) => $q->where('branch_id', $f->branchId))->latest()->get()
-                    ->map(fn ($m) => ['when' => $m->created_at->format('d M H:i'), 'name' => $m->ingredient?->name, 'type' => __(ucfirst($m->type)), 'change' => $num((float) $m->quantity).' '.$m->ingredient?->unit?->symbol,
+                    ->map(fn ($m) => ['when' => LocalTime::of($m->created_at)?->format('d M H:i'), 'name' => $m->ingredient?->name, 'type' => __(ucfirst($m->type)), 'change' => $num((float) $m->quantity).' '.$m->ingredient?->unit?->symbol,
                         'value' => (int) round((float) $m->quantity * (int) ($m->unit_cost_minor ?? $m->ingredient->cost_minor ?? 0)), 'reason' => $m->reason?->label])->all(), null, 'inventory'),
 
             // Reservations

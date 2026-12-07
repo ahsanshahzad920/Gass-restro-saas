@@ -35,7 +35,7 @@
     <section aria-labelledby="order-payments">
         <h3 id="order-payments" class="font-bold">{{ __('Payments') }}</h3>
         @forelse ($order->payments as $payment)
-            <p class="mt-1">{{ __(ucfirst($payment->method)) }} · {{ $money($payment->amount_minor) }} · {{ $payment->paid_at?->format('H:i') }}</p>
+            <p class="mt-1">{{ __(ucfirst($payment->method)) }} · {{ $money($payment->amount_minor) }} · {{ \App\Support\Branches\LocalTime::of($payment->paid_at)?->format('H:i') }}</p>
             @foreach ($payment->refunds as $refund)<p class="ms-4 text-ink-soft">{{ __('Refunded') }} {{ $money($refund->amount_minor) }} · {{ $refund->reason }}</p>@endforeach
         @empty
             <p class="mt-1 text-ink-soft">{{ __('Not paid yet.') }}</p>
@@ -46,7 +46,7 @@
         <h3 id="order-history" class="font-bold">{{ __('Timeline') }}</h3>
         <ol class="mt-2 grid gap-1">
             @foreach ($order->statusHistory->sortBy('id') as $step)
-                <li><time class="text-ink-soft">{{ $step->created_at?->format('H:i') }}</time> · {{ __(ucfirst(str_replace('_', ' ', $step->to_status instanceof \BackedEnum ? $step->to_status->value : (string) $step->to_status))) }}@if ($step->user) · {{ $step->user->name }}@endif @if ($step->note) · {{ $step->note }}@endif</li>
+                <li><time class="text-ink-soft">{{ \App\Support\Branches\LocalTime::of($step->created_at)?->format('H:i') }}</time> · {{ __(ucfirst(str_replace('_', ' ', $step->to_status instanceof \BackedEnum ? $step->to_status->value : (string) $step->to_status))) }}@if ($step->user) · {{ $step->user->name }}@endif @if ($step->note) · {{ $step->note }}@endif</li>
             @endforeach
         </ol>
     </section>

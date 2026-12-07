@@ -308,7 +308,7 @@
                     @forelse ($this->openOrders() as $open)
                         <button type="button" wire:click="selectOrder({{ $open->id }})" @class(['flex items-center justify-between gap-2 rounded-2xl border bg-card p-3 text-start', 'border-primary ring-2 ring-primary' => $orderId === $open->id, 'border-line' => $orderId !== $open->id])>
                             <span><span class="font-bold">#{{ str_pad((string) $open->daily_number, 2, '0', STR_PAD_LEFT) }}</span> · {{ $open->table_name ? __('Table :name', ['name' => $open->table_name]) : __(ucfirst(str_replace('_', ' ', $open->type->value))) }}
-                                <span class="block text-sm text-ink-soft">{{ $open->placed_at?->format('H:i') }} · {{ __(ucfirst(str_replace('_', ' ', $open->status->value))) }}@if ($open->payments()->exists()) · <strong class="text-danger">{{ __('Balance due') }}</strong>@endif</span></span>
+                                <span class="block text-sm text-ink-soft">{{ \App\Support\Branches\LocalTime::of($open->placed_at)?->format('H:i') }} · {{ __(ucfirst(str_replace('_', ' ', $open->status->value))) }}@if ($open->payments()->exists()) · <strong class="text-danger">{{ __('Balance due') }}</strong>@endif</span></span>
                             <span class="font-semibold tabular-nums">{{ $money($open->total_minor) }}</span>
                         </button>
                     @empty
@@ -529,7 +529,7 @@
         <div class="pos-receipt hidden">
             <p><strong>{{ tenant()->name }}</strong></p>
             <p>{{ $receipt->branch?->name }} @if ($receipt->branch?->tax_number)· ABN {{ $receipt->branch->tax_number }}@endif</p>
-            <p>{{ __('Tax invoice') }} · {{ $receipt->reference }} · {{ $receipt->placed_at?->format('d/m/Y H:i') }}</p>
+            <p>{{ __('Tax invoice') }} · {{ $receipt->reference }} · {{ \App\Support\Branches\LocalTime::of($receipt->placed_at)?->format('d/m/Y H:i') }}</p>
             @foreach ($receipt->items as $item)<p>{{ $item->quantity }} × {{ $item->name }} — {{ $money($item->total_minor) }}</p>@endforeach
             @foreach ($receipt->taxes as $tax)<p>{{ $tax->name }} {{ $tax->is_inclusive ? __('included') : '' }}: {{ $money($tax->amount_minor) }}</p>@endforeach
             <p><strong>{{ __('Total') }}: {{ $money($receipt->total_minor) }}</strong></p>

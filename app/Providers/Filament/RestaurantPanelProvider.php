@@ -18,6 +18,7 @@ use App\Http\Middleware\EnsureTwoFactorEnrolled;
 use App\Http\Middleware\HandleImpersonation;
 use App\Http\Middleware\InitializeFilamentTenancy;
 use App\Http\Middleware\MaintenanceWindows;
+use App\Http\Middleware\RestaurantTimezone;
 use App\Http\Middleware\ScopeSessionToHost;
 use App\Http\Middleware\SetPanelLocale;
 use App\Models\Tenant;
@@ -83,7 +84,7 @@ class RestaurantPanelProvider extends PanelProvider
             ->middleware(['web', EnsureCentralContext::class, ScopeSessionToHost::class, HandleImpersonation::class, AuthenticateSession::class], isPersistent: true)
             ->authGuard('web')
             ->authMiddleware([Authenticate::class, EnsureAccountIsActive::class, EnsurePanelUserIsVerified::class], isPersistent: true)
-            ->tenantMiddleware([MaintenanceWindows::class.':tenant', InitializeFilamentTenancy::class, SetPanelLocale::class, EnsureTwoFactorEnrolled::class], isPersistent: true);
+            ->tenantMiddleware([MaintenanceWindows::class.':tenant', InitializeFilamentTenancy::class, RestaurantTimezone::class, SetPanelLocale::class, EnsureTwoFactorEnrolled::class], isPersistent: true);
     }
 
     /** Where each person lands in the back office: kitchen staff on the KDS, cashiers on the POS, everyone else on the Hub. */

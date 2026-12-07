@@ -8,7 +8,7 @@
         <label class="flex items-center gap-2"><span class="font-medium">{{ __('Station') }}</span>
             <select wire:model.live="station" class="input"><option value="">{{ __('All stations') }}</option>@foreach ($this->stations() as $s)<option value="{{ $s }}">{{ ucfirst($s) }}</option>@endforeach</select>
         </label>
-        <p class="ms-auto text-ink-soft" aria-live="polite">{{ __('Updated :time · Live', ['time' => now()->format('H:i:s')]) }}</p>
+        <p class="ms-auto text-ink-soft" aria-live="polite">{{ __('Updated :time · Live', ['time' => \App\Support\Branches\LocalTime::now()->format('H:i:s')]) }}</p>
     </div>
 
     <div class="flex flex-wrap gap-2" role="tablist" aria-label="{{ __('Tickets') }}">

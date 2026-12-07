@@ -9,6 +9,7 @@ use App\Filament\Restaurant\RestaurantResource;
 use App\Models\Branch;
 use App\Models\Reservation;
 use App\Models\WaitlistEntry;
+use App\Support\Branches\LocalTime;
 use BackedEnum;
 use Filament\Pages\Page;
 use Illuminate\Database\Eloquent\Builder;
@@ -70,7 +71,7 @@ class ReservationAnalytics extends Page
         $waits = WaitlistEntry::query()->whereNotNull('seated_at')->whereDate('created_at', '>=', (string) $this->from)->whereDate('created_at', '<=', (string) $this->until)
             ->when($this->branch, fn (Builder $q) => $q->where('branch_id', $this->branch))->get(['created_at', 'seated_at']);
 
-        $byDay = $all->groupBy(fn ($r) => $r->starts_at->format('Y-m-d'))->sortKeys()
+        $byDay = $all->groupBy(fn ($r) => LocalTime::of($r->starts_at)?->format('Y-m-d'))->sortKeys()
             ->map(fn ($rows, $day) => ['day' => $day, 'bookings' => $rows->count(), 'covers' => (int) $rows->whereNotIn('status', [ReservationStatus::Canceled, ReservationStatus::NoShow])->sum('party_size')])->values();
 
         return [

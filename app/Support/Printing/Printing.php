@@ -10,6 +10,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Printer;
 use App\Models\PrintJob;
+use App\Support\Branches\LocalTime;
 use Illuminate\Support\Collection;
 
 /**
@@ -101,7 +102,7 @@ final class Printing
             $out[] = str_pad('ABN '.$order->branch->tax_number, $w, ' ', STR_PAD_BOTH);
         }
         $out[] = str_pad(__('TAX INVOICE'), $w, ' ', STR_PAD_BOTH);
-        $out[] = $this->line($order->reference ?? '', $order->placed_at?->format('d/m/Y H:i') ?? '', $w);
+        $out[] = $this->line($order->reference ?? '', LocalTime::of($order->placed_at)?->format('d/m/Y H:i') ?? '', $w);
         $out[] = str_repeat('-', $w);
 
         foreach ($order->items as $item) {

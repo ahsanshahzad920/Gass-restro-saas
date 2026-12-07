@@ -41,7 +41,7 @@
             <h2 id="orders-title" class="text-lg font-bold">{{ __('Recent orders') }}</h2>
             <ul class="mt-3 divide-y divide-line">
                 @forelse ($orders as $order)
-                    <li class="flex flex-wrap justify-between gap-3 py-2"><span>{{ $order->reference }} · {{ $order->placed_at?->isoFormat('LL') }}</span><span class="tabular-nums">{{ $format->format($order->total_minor) }} · {{ __(ucfirst(str_replace('_', ' ', $order->status->value))) }}</span></li>
+                    <li class="flex flex-wrap justify-between gap-3 py-2"><span>{{ $order->reference }} · {{ \App\Support\Branches\LocalTime::of($order->placed_at)?->isoFormat('LL') }}</span><span class="tabular-nums">{{ $format->format($order->total_minor) }} · {{ __(ucfirst(str_replace('_', ' ', $order->status->value))) }}</span></li>
                 @empty
                     <li class="py-2 text-ink-soft">{{ __('No orders yet.') }}</li>
                 @endforelse
@@ -52,7 +52,7 @@
             <h2 id="reservations-title" class="text-lg font-bold">{{ __('Reservations') }}</h2>
             <ul class="mt-3 divide-y divide-line">
                 @forelse ($reservations as $reservation)
-                    <li class="flex flex-wrap justify-between gap-3 py-2"><span>{{ $reservation->starts_at->isoFormat('LLL') }}</span><span>{{ trans_choice(':n guest|:n guests', $reservation->party_size, ['n' => $reservation->party_size]) }} · {{ __(ucfirst(str_replace('_', ' ', $reservation->status->value))) }}</span></li>
+                    <li class="flex flex-wrap justify-between gap-3 py-2"><span>{{ \App\Support\Branches\LocalTime::of($reservation->starts_at)?->isoFormat('LLL') }}</span><span>{{ trans_choice(':n guest|:n guests', $reservation->party_size, ['n' => $reservation->party_size]) }} · {{ __(ucfirst(str_replace('_', ' ', $reservation->status->value))) }}</span></li>
                 @empty
                     <li class="py-2 text-ink-soft">{{ __('No reservations.') }}</li>
                 @endforelse
