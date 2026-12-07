@@ -16,6 +16,7 @@ use App\Models\Post;
 use App\Models\Tenant;
 use App\Models\TenantSite;
 use App\Models\Testimonial;
+use App\Support\Platform\LandingDefaults;
 use App\Support\Settings\PlatformSettings;
 use App\Support\Website\ThemeRegistry;
 use Illuminate\Contracts\View\View;
@@ -31,7 +32,7 @@ final class LandingController extends Controller
     public function home(PlatformSettings $settings, ThemeRegistry $themes): View
     {
         $data = [
-            'sections' => LandingSection::query()->where('is_visible', true)->orderBy('sort')->get()->keyBy('key'),
+            'sections' => $this->homeSections(),
             'plans' => Plan::query()->where('is_active', true)->orderBy('sort')->with(['prices' => fn ($q) => $q->where('is_active', true)])->get(),
             'features' => PlanFeature::query()->where('is_public', true)->orderBy('sort')->get(),
             'restaurants' => $this->restaurants($themes),
@@ -109,6 +110,27 @@ final class LandingController extends Controller
     private function sections(): Collection
     {
         return LandingSection::query()->where('is_visible', true)->whereIn('key', ['footer', 'cta'])->get()->keyBy('key');
+    }
+
+    /**
+     * Visible sections by key. A section with no row yet (fresh or restored database) uses its default
+     * copy; a section an admin switched off stays off.
+     *
+     * @return Collection<string, LandingSection>
+     */
+    private function homeSections(): Collection
+    {
+        $stored = LandingSection::query()->orderBy('sort')->get()->keyBy('key');
+        $sort = 0;
+
+        foreach (LandingDefaults::sections() as $key => $content) {
+            $sort += 10;
+            if (! $stored->has($key)) {
+                $stored->put($key, new LandingSection(['key' => $key, 'content' => $content, 'is_visible' => true, 'sort' => $sort]));
+            }
+        }
+
+        return $stored->filter(fn (LandingSection $s): bool => (bool) $s->is_visible)->sortBy('sort');
     }
 
     /** @return Collection<int, Page> */
