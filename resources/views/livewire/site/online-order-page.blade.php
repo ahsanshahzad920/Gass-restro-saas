@@ -84,7 +84,7 @@
                     @forelse ($cart as $i => $line)
                         <li class="flex items-center justify-between gap-2">
                             <span>{{ $line['quantity'] }} × {{ $line['name'] }}</span>
-                            <span class="flex items-center gap-2"><x-money :minor="$line['unit'] * $line['quantity']" :format="$format" />
+                            <span class="flex items-center gap-2"><button type="button" class="btn btn-quiet min-h-8 px-2" wire:click="changeQuantity({{ $i }}, -1)" aria-label="{{ __('Fewer :item', ['item' => $line['name']]) }}">−</button><button type="button" class="btn btn-quiet min-h-8 px-2" wire:click="changeQuantity({{ $i }}, 1)" aria-label="{{ __('More :item', ['item' => $line['name']]) }}">+</button><x-money :minor="$line['unit'] * $line['quantity']" :format="$format" />
                                 <button type="button" class="btn btn-secondary" wire:click="remove({{ $i }})" aria-label="{{ __('Remove :item', ['item' => $line['name']]) }}">×</button></span>
                         </li>
                     @empty

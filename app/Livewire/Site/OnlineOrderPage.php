@@ -53,8 +53,8 @@ class OnlineOrderPage extends Component
     public ?int $cat = null;
 
     /** "Add to cart" from the website: opens this item's options (or adds it) on arrival. */
-    #[Url]
-    public ?int $add = null;
+    #[Url(as: 'add')]
+    public ?int $addItemId = null;
 
     /** Set when the page is opened at /menu/{slug}: only that online menu is shown. */
     public ?string $slug = null;
@@ -69,9 +69,9 @@ class OnlineOrderPage extends Component
             $this->slug = $slug;
         }
 
-        if ($this->add !== null) {
-            $id = $this->add;
-            $this->add = null;
+        if ($this->addItemId !== null) {
+            $id = $this->addItemId;
+            $this->addItemId = null;
             if (MenuItem::query()->whereKey($id)->whereIn('menu_category_id', $this->categories()->pluck('id'))->exists()) {
                 $this->add($id);
             }
@@ -192,6 +192,21 @@ class OnlineOrderPage extends Component
         $unit = $variation ? (int) $item->variations->firstWhere('id', $variation)?->price_minor : $item->price_minor;
         $unit += (int) $item->addonGroups->flatMap->addons->whereIn('id', array_keys($addons))->sum('price_minor');
         $this->cart[] = ['item' => $item->id, 'name' => $item->name, 'variation' => $variation, 'addons' => $addons, 'quantity' => 1, 'unit' => $unit];
+    }
+
+    /** Cart quantity +/- (1 to 20); going below 1 removes the line. */
+    public function changeQuantity(int $index, int $delta): void
+    {
+        if (! isset($this->cart[$index])) {
+            return;
+        }
+        $quantity = $this->cart[$index]['quantity'] + ($delta < 0 ? -1 : 1);
+        if ($quantity < 1) {
+            $this->remove($index);
+
+            return;
+        }
+        $this->cart[$index]['quantity'] = min(20, $quantity);
     }
 
     public function remove(int $index): void

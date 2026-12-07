@@ -1,0 +1,74 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\CouponType;
+use App\Enums\OrderStatus;
+use App\Filament\Restaurant\Pages\Kds;
+use App\Livewire\Site\OnlineOrderPage;
+use App\Models\Addon;
+use App\Models\AddonGroup;
+use App\Models\Coupon;
+use App\Models\Menu;
+use App\Models\MenuCategory;
+use App\Models\MenuItem;
+use App\Models\MenuItemVariation;
+use App\Models\Order;
+use Livewire\Livewire;
+
+// Regression: a public $add property shadowed add(), so "$wire.add is not a function" and nothing reached the cart.
+it('has no public property that shadows a callable action', function (): void {
+    $props = array_map(fn (ReflectionProperty $p) => $p->getName(), (new ReflectionClass(OnlineOrderPage::class))->getProperties(ReflectionProperty::IS_PUBLIC));
+    $methods = array_map(fn (ReflectionMethod $m) => $m->getName(), (new ReflectionClass(OnlineOrderPage::class))->getMethods(ReflectionMethod::IS_PUBLIC));
+
+    expect(array_intersect($props, $methods))->toBe([]);
+});
+
+it('orders online: add, options sheet, quantity, voucher, place, confirmation, back office and KDS', function (): void {
+    $tenant = withAllModules(restaurant());
+    $owner = inPanel($tenant);
+
+    $category = MenuCategory::query()->create(['name' => ['en' => 'Grill'], 'is_active' => true]);
+    Menu::query()->create(['name' => ['en' => 'All day'], 'is_active' => true])->categories()->sync([$category->id]);
+    $plain = MenuItem::query()->create(['menu_category_id' => $category->id, 'name' => ['en' => 'Jollof rice'], 'price_minor' => 1000, 'is_active' => true]);
+    $suya = MenuItem::query()->create(['menu_category_id' => $category->id, 'name' => ['en' => 'Suya'], 'price_minor' => 1500, 'is_active' => true]);
+    $large = MenuItemVariation::query()->create(['menu_item_id' => $suya->id, 'name' => ['en' => 'Large'], 'price_minor' => 2000, 'is_active' => true, 'is_default' => true]);
+    $group = AddonGroup::query()->create(['name' => ['en' => 'Extras'], 'min_select' => 0, 'max_select' => 2]);
+    $pepper = Addon::query()->create(['addon_group_id' => $group->id, 'name' => ['en' => 'Pepper'], 'price_minor' => 200, 'is_active' => true]);
+    $suya->addonGroups()->sync([$group->id]);
+    Coupon::query()->create(['kind' => 'voucher', 'code' => 'TEN', 'name' => 'Ten', 'type' => CouponType::Percentage, 'percent' => 10, 'is_active' => true]);
+
+    $page = Livewire::test(OnlineOrderPage::class)
+        ->call('add', $plain->id)
+        ->assertSet('cart.0.item', $plain->id)
+        ->call('changeQuantity', 0, 1)->assertSet('cart.0.quantity', 2)
+        ->call('changeQuantity', 0, -1)->assertSet('cart.0.quantity', 1)
+        ->call('add', $suya->id)
+        ->assertSet('editingItem', $suya->id)
+        ->assertSet('editingVariation', $large->id)
+        ->set('editingAddons', [$pepper->id => true])
+        ->call('confirmItem')
+        ->assertSet('cart.1.unit', 2200)
+        ->set('code', 'TEN')
+        ->set('name', 'Ada')
+        ->call('place')
+        ->assertHasNoErrors();
+
+    $order = Order::query()->with('items')->latest('id')->firstOrFail();
+    $page->assertSet('placed', $order->reference)->assertSet('cart', [])->assertSee(__('Thank you! Your order number is :n', ['n' => $order->daily_number]));
+    expect($order->items)->toHaveCount(2)
+        ->and($order->customer_name)->toBe('Ada')
+        ->and($order->status)->toBe(OrderStatus::New)
+        ->and((int) $order->discount_minor)->toBeGreaterThan(0);
+
+    $this->actingAs($owner)->get(central("manage/{$tenant->slug}/orders"))->assertOk()->assertSee((string) $order->daily_number);
+    tenancy()->initialize($tenant);
+    expect(Livewire::test(Kds::class)->instance()->orders()->pluck('id')->all())->toContain($order->id);
+});
+
+it('opens the item sheet from ?add= on arrival', function (): void {
+    tenancy()->initialize(withAllModules(restaurant()));
+    $category = MenuCategory::query()->create(['name' => ['en' => 'Grill'], 'is_active' => true]);
+    Menu::query()->create(['name' => ['en' => 'All day'], 'is_active' => true])->categories()->sync([$category->id]);
+    $item = MenuItem::query()->create(['menu_category_id' => $category->id, 'name' => ['en' => 'Jollof rice'], 'price_minor' => 1000, 'is_active' => true]);
+
