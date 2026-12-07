@@ -18,7 +18,7 @@ beforeEach(function (): void {
 
 function resetUrl(User $user): string
 {
-    return central("admin/users/{$user->ulid}/reset-two-factor");
+    return central("admin/tools/users/{$user->ulid}/reset-two-factor");
 }
 
 $valid = ['reason' => 'Lost phone, checked by call', 'password' => 'password'];
@@ -56,12 +56,12 @@ it('is for super admins only', function () use ($valid): void {
     $manager = staffOf($this->tenant, 'manager');
 
     $this->actingAs($this->owner)->post(resetUrl($manager), $valid)->assertForbidden();
-    $this->actingAs($this->owner)->get(central('admin/users'))->assertForbidden();
+    $this->actingAs($this->owner)->get(central('admin/tools/users'))->assertForbidden();
 });
 
 it('cannot be used on yourself', function () use ($valid): void {
     $this->actingAs($this->admin)->post(resetUrl($this->admin), $valid)->assertForbidden();
-    $this->actingAs($this->admin)->get(central("admin/users/{$this->admin->ulid}"))->assertOk()->assertDontSee(resetUrl($this->admin), false);
+    $this->actingAs($this->admin)->get(central("admin/tools/users/{$this->admin->ulid}"))->assertOk()->assertDontSee(resetUrl($this->admin), false);
 
     expect($this->admin->fresh()->hasEnabledTwoFactorAuthentication())->toBeTrue();
 });
@@ -78,7 +78,7 @@ it('is not available while viewing as a restaurant', function () use ($valid): v
     $browser->post(central('login'), ['email' => $this->admin->email, 'password' => 'password']);
     $browser->post(central('two-factor-challenge'), ['code' => otp($this->admin)]);
     $browser->post(central('user/confirm-password'), ['password' => 'password']);
-    $browser->post(central("admin/restaurants/{$this->tenant->ulid}/impersonate"), ['reason' => 'Support ticket']);
+    $browser->impersonate($this->admin, $this->tenant);
 
     $browser->post(resetUrl(staffOf($this->tenant, 'waiter', User::factory()->withTwoFactor()->create())), $valid)->assertForbidden();
 });
@@ -133,8 +133,8 @@ it('is rate limited', function (): void {
 });
 
 it('lets an admin find people', function (): void {
-    $this->actingAs($this->admin)->get(central('admin/users?search='.urlencode($this->owner->email)))->assertOk()->assertSee($this->owner->email)->assertDontSee($this->admin->email);
-    $this->actingAs($this->admin)->get(central('admin/users?search=%25'))->assertOk()->assertDontSee($this->owner->email);
+    $this->actingAs($this->admin)->get(central('admin/tools/users?search='.urlencode($this->owner->email)))->assertOk()->assertSee($this->owner->email)->assertDontSee($this->admin->email);
+    $this->actingAs($this->admin)->get(central('admin/tools/users?search=%25'))->assertOk()->assertDontSee($this->owner->email);
 });
 
 it('resets from the command line for the only super admin', function (): void {

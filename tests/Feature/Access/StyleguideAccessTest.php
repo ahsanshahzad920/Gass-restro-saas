@@ -52,7 +52,7 @@ it('does not exist while viewing as a restaurant', function (): void {
     $browser->post(central('login'), ['email' => $admin->email, 'password' => 'password']);
     $browser->post(central('two-factor-challenge'), ['code' => otp($admin)]);
     $browser->post(central('user/confirm-password'), ['password' => 'password']);
-    $browser->post(central("admin/restaurants/{$tenant->ulid}/impersonate"), ['reason' => 'Support ticket']);
+    $browser->impersonate($admin, $tenant);
 
     $browser->get(central('styleguide'))->assertNotFound();
 });

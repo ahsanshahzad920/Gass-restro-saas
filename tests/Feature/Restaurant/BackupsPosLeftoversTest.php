@@ -25,15 +25,15 @@ it('BackupsPosLeftovers: only the super admin sees platform backups, and a damag
     $tenant = withAllModules(restaurant());
     $admin = User::factory()->superAdmin()->create();
 
-    $this->actingAs($tenant->owner)->get(central('admin/backups'))->assertForbidden();
-    $this->actingAs($admin)->get(central('admin/backups'))->assertOk();
+    $this->actingAs($tenant->owner)->get(central('admin/tools/backups'))->assertForbidden();
+    $this->actingAs($admin)->get(central('admin/tools/backups'))->assertOk();
 
     Storage::fake('local');
     Storage::disk('local')->put('backups/test.zip', 'not the original');
     $backup = PlatformBackup::query()->create(['disk' => 'local', 'path' => 'backups/test.zip', 'size' => 16, 'sha256' => str_repeat('a', 64), 'kind' => 'manual']);
 
     $this->actingAs($admin)->withSession(['auth.password_confirmed_at' => time()])
-        ->post(central("admin/backups/{$backup->id}/restore"), ['password' => 'password', 'confirm' => 'RESTORE'])->assertRedirect();
+        ->post(central("admin/tools/backups/{$backup->id}/restore"), ['password' => 'password', 'confirm' => 'RESTORE'])->assertRedirect();
     expect($backup->fresh()->restored_at)->toBeNull();
 });
 

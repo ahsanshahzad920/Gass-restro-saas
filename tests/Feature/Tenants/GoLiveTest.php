@@ -6,14 +6,19 @@ use App\Actions\Tenants\ChangeTenantStatus;
 use App\Enums\SubscriptionStatus;
 use App\Enums\TenantStatus;
 use App\Exceptions\Tenancy\InvalidTenantTransition;
+use App\Filament\Platform\Pages\PlatformSettings as PlatformSettingsPage;
+use App\Filament\Platform\Resources\TenantResource\ViewTenant;
 use App\Models\Activity;
 use App\Models\Subscription;
+use App\Models\Tenant;
 use App\Models\User;
 use App\Notifications\RestaurantAwaitingReview;
 use App\Notifications\RestaurantStatusChanged;
 use App\Support\Settings\PlatformSettings;
+use Filament\Facades\Filament;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Support\Facades\Notification;
+use Livewire\Livewire;
 
 beforeEach(function (): void {
     Notification::fake();
@@ -66,8 +71,10 @@ it('does not go live on a plan that is not running', function (array $with): voi
 it('is off by default and switched by a super admin only', function (): void {
     expect(app(PlatformSettings::class)->requiresRestaurantApproval())->toBeFalse();
 
-    $this->actingAs(restaurant()->owner)->put(central('admin/settings/approval'), ['require_approval' => 1])->assertForbidden();
-    $this->actingAs($this->admin)->put(central('admin/settings/approval'), ['require_approval' => 1])->assertRedirect();
+    // Platform > Settings (the old admin/settings/approval route was retired).
+    $this->actingAs(restaurant()->owner)->get(central('admin/settings'))->assertRedirect();
+    platformPage($this->admin);
+    Livewire::test(PlatformSettingsPage::class)->set('data.require_approval', true)->call('save')->assertHasNoErrors();
 
     expect(app(PlatformSettings::class)->requiresRestaurantApproval())->toBeTrue();
 });
@@ -83,9 +90,23 @@ it('waits for review when approval is on', function (): void {
     $this->actingAs($tenant->owner)->get(central('dashboard/saffron-table'))->assertOk()->assertSee('looking at your restaurant');
 });
 
+/** Platform > Restaurants > one restaurant: the go-live review actions (the old status route was retired). */
+function reviewPage(User $admin, Tenant $tenant)
+{
+    platformPage($admin);
+
+    return Livewire::test(ViewTenant::class, ['record' => $tenant->getRouteKey()]);
+}
+
+function platformPage(User $admin): void
+{
+    test()->actingAs($admin);
+    Filament::setCurrentPanel('platform');
+}
+
 it('approves', function (): void {
     $tenant = restaurant(status: TenantStatus::PendingReview);
-    $this->actingAs($this->admin)->put(central("admin/restaurants/{$tenant->ulid}/status"), ['status' => 'active'])->assertSessionHasNoErrors();
+    reviewPage($this->admin, $tenant)->callAction('reactivate')->assertHasNoActionErrors();
 
     expect($tenant->fresh()->status)->toBe(TenantStatus::Active);
     Notification::assertSentTo($tenant->owner, RestaurantStatusChanged::class);
@@ -95,10 +116,9 @@ it('approves', function (): void {
 
 it('rejects with a reason, and the owner can send it again', function (): void {
     $tenant = restaurant(status: TenantStatus::PendingReview);
-    $url = central("admin/restaurants/{$tenant->ulid}/status");
 
-    $this->actingAs($this->admin)->put($url, ['status' => 'rejected'])->assertSessionHasErrors('reason');
-    $this->actingAs($this->admin)->put($url, ['status' => 'rejected', 'reason' => 'Please add your address'])->assertSessionHasNoErrors();
+    reviewPage($this->admin, $tenant)->callAction('reject', ['reason' => ''])->assertHasActionErrors(['reason' => 'required']);
+    reviewPage($this->admin, $tenant)->callAction('reject', ['reason' => 'Please add your address'])->assertHasNoActionErrors();
 
     Notification::assertSentTo($tenant->owner, RestaurantStatusChanged::class, fn ($n): bool => $n->reason === 'Please add your address');
     $this->actingAs($tenant->owner)->get(central('dashboard/saffron-table'))->assertSee('Please add your address');
@@ -108,9 +128,9 @@ it('rejects with a reason, and the owner can send it again', function (): void {
 
 it('keeps review actions away from everyone else', function (): void {
     $tenant = restaurant(status: TenantStatus::PendingReview);
-    $this->actingAs($tenant->owner)->put(central("admin/restaurants/{$tenant->ulid}/status"), ['status' => 'active'])->assertForbidden();
+    $this->actingAs($tenant->owner)->get(central('admin/tenants/'.$tenant->getRouteKey()))->assertRedirect();
     auth()->guard('web')->logoutCurrentDevice();
-    $this->put(central("admin/restaurants/{$tenant->ulid}/status"), ['status' => 'active'])->assertRedirect(central('login'));
+    $this->get(central('admin/tenants/'.$tenant->getRouteKey()))->assertRedirect();
     expect($tenant->fresh()->status)->toBe(TenantStatus::PendingReview);
 });
 

@@ -2,8 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Filament\Platform\Resources\TenantResource\ViewTenant;
 use App\Models\Activity;
 use App\Models\User;
+use Filament\Facades\Filament;
+use Illuminate\Auth\Access\AuthorizationException;
+use Livewire\Livewire;
 
 beforeEach(function (): void {
     $this->admin = User::factory()->superAdmin()->create();
@@ -20,21 +24,20 @@ function adminBrowser(User $admin)
     return $browser;
 }
 
-function startImpersonating($browser, $tenant)
+/** Platform > Restaurants > "Sign in as owner" (the old admin/restaurants/{ulid}/impersonate route was retired). */
+function startImpersonating($browser, $tenant): void
 {
-    $browser->post(central('user/confirm-password'), ['password' => 'password']);
-
-    return $browser->post(central("admin/restaurants/{$tenant->ulid}/impersonate"), ['reason' => 'Support ticket 12']);
+    $browser->impersonate(test()->admin, $tenant);
 }
 
-it('opens the dashboard with a banner, and returns in one click', function (): void {
+it('opens the back office with a banner, and returns in one click', function (): void {
     $browser = adminBrowser($this->admin);
-    startImpersonating($browser, $this->tenant)->assertRedirect(central('dashboard/saffron-table'));
+    startImpersonating($browser, $this->tenant);
 
-    $browser->get(central('dashboard/saffron-table'))->assertOk()->assertSee('You are viewing')->assertSee(route('impersonation.stop'), false);
+    $browser->get(central('manage/saffron-table/hub'))->assertOk()->assertSee(__('Everything you do is logged under your name.'))->assertSee(route('impersonation.stop'), false);
 
-    $browser->post(central('impersonation/stop'))->assertRedirect(central("admin/restaurants/{$this->tenant->ulid}"));
-    $browser->get(central('admin'))->assertOk()->assertDontSee('You are viewing');
+    $browser->post(central('impersonation/stop'))->assertRedirect(central('admin/tenants/'.$this->tenant->getRouteKey()));
+    $browser->get(central('admin'))->assertOk()->assertDontSee(__('Everything you do is logged under your name.'));
 });
 
 it('records the start, the end and everything between', function (): void {
@@ -52,13 +55,17 @@ it('records the start, the end and everything between', function (): void {
         ->and($this->tenant->owner->fresh()->last_login_at)->toBeNull();
 });
 
-it('needs a super admin, a recent password and a reason', function (): void {
-    $this->actingAs($this->other->owner)->post(central("admin/restaurants/{$this->tenant->ulid}/impersonate"), ['reason' => 'Curious about it'])->assertForbidden();
+it('keeps people who are not platform admins out of the restaurant page with the action', function (): void {
+    $this->actingAs($this->other->owner)->get(central('admin/tenants/'.$this->tenant->getRouteKey()))->assertRedirect();
+});
 
-    $browser = adminBrowser($this->admin);
-    $browser->post(central("admin/restaurants/{$this->tenant->ulid}/impersonate"), ['reason' => 'Support ticket'])->assertRedirect(central('user/confirm-password'));
-    $browser->post(central('user/confirm-password'), ['password' => 'password']);
-    $browser->post(central("admin/restaurants/{$this->tenant->ulid}/impersonate"), [])->assertSessionHasErrors('reason');
+it('needs a super admin, a recent password and a reason', function (): void {
+    $this->actingAs($this->admin);
+    Filament::setCurrentPanel('platform');
+    $page = fn () => Livewire::test(ViewTenant::class, ['record' => $this->tenant->getRouteKey()]);
+    $page()->callAction('impersonate', ['reason' => '', 'password' => 'password'])->assertHasActionErrors(['reason' => 'required']);
+    $page()->callAction('impersonate', ['reason' => 'Support ticket', 'password' => 'wrong-one'])->assertHasActionErrors(['password']);
+    expect(Activity::query()->where('event', 'impersonation.started')->exists())->toBeFalse();
 });
 
 it('stays inside one restaurant and away from owner account pages', function (): void {
@@ -70,9 +77,12 @@ it('stays inside one restaurant and away from owner account pages', function ():
     $browser->get(central('dashboard/second-place'))->assertNotFound();
     $browser->get(central('dashboard/harbour-grill'))->assertNotFound();
 
-    foreach (['account/security', 'user/confirm-password', 'dashboard', 'admin', '/'] as $path) {
-        $browser->get(central($path))->assertForbidden();
+    // Owner-only pages lead back to the back office with an explanation (no bare 403 for a GET).
+    foreach (['account/security', 'user/confirm-password', 'dashboard', '/'] as $path) {
+        $browser->get(central($path))->assertRedirect(central('manage/saffron-table/hub'));
     }
+    // The Platform panel does not accept the owner: back to its sign-in, never the admin's view.
+    $browser->get(central('admin'))->assertRedirect(central('admin/login'));
 
     $browser->send('DELETE', central('user/two-factor-authentication'))->assertForbidden();
 });
@@ -82,7 +92,7 @@ it('ends by itself after the time limit', function (): void {
     startImpersonating($browser, $this->tenant);
     $this->travel(61)->minutes();
 
-    $browser->get(central('dashboard/saffron-table'))->assertRedirect(central('admin'));
+    $browser->get(central('dashboard/saffron-table'))->assertRedirect(central('admin/tenants/'.$this->tenant->getRouteKey()));
 });
 
 it('ends at once when the admin loses their role', function (): void {
@@ -99,7 +109,7 @@ it('returns to the admin on sign out, leaving the owner signed in elsewhere', fu
     $browser = adminBrowser($this->admin);
     startImpersonating($browser, $this->tenant);
 
-    $browser->post(central('logout'))->assertRedirect(central('admin'));
+    $browser->post(central('logout'))->assertRedirect(central('admin/tenants/'.$this->tenant->getRouteKey()));
     $browser->get(central('admin'))->assertOk();
     expect($this->tenant->owner->fresh()->remember_token)->toBe($remember);
 });
@@ -109,7 +119,7 @@ it('cannot target another super admin', function (): void {
     $owned = restaurant('admin-owned', owner: $peer);
     $browser = adminBrowser($this->admin);
 
-    startImpersonating($browser, $owned)->assertForbidden();
+    expect(fn () => startImpersonating($browser, $owned))->toThrow(AuthorizationException::class);
     $browser->get(central('admin'))->assertOk();
 });
 

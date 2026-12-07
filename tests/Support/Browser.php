@@ -4,9 +4,15 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
+use App\Actions\Impersonation\StartImpersonation;
+use App\Models\Tenant;
+use App\Models\User;
 use Illuminate\Contracts\Routing\ResponseFactory;
+use Illuminate\Cookie\CookieValuePrefix;
+use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Facade;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Cookie;
@@ -73,6 +79,32 @@ final class Browser
     }
 
     /** @param array<string, mixed> $data */
+    /**
+     * "Sign in as owner" inside this browser's session, exactly as the Platform panel action does
+     * (StartImpersonation). The action's own form checks are covered by a Livewire test.
+     */
+    public function impersonate(User $admin, Tenant $tenant, string $reason = 'Support ticket 12'): void
+    {
+        $host = (string) parse_url(central(), PHP_URL_HOST);
+        $name = (string) config('session.cookie');
+        $value = $this->jar[$host][$name] ?? throw new \RuntimeException('Sign in first.');
+        $id = CookieValuePrefix::remove(Crypt::decrypt($value, false));
+
+        Auth::forgetGuards();
+        app('session')->forgetDrivers();
+        $store = app('session')->driver();
+        $store->setId($id);
+        $store->start();
+        app()->instance('session.store', $store);
+        $request = Request::create(central('admin'));
+        $request->setLaravelSession($store);
+
+        app(StartImpersonation::class)->handle($request, $admin, $tenant, $reason);
+        $store->save();
+        // Like the panel action's redirect: the cookie now carries the regenerated or same session id.
+        $this->jar[$host][$name] = Crypt::encrypt(CookieValuePrefix::create($name, app('encrypter')->getKey()).$store->getId(), false);
+    }
+
     public function post(string $url, array $data = []): TestResponse
     {
         return $this->send('POST', $url, $data);

@@ -115,7 +115,8 @@ it('cannot gain platform rights through a restaurant role', function (): void {
     });
 
     expect($owner->fresh()->isSuperAdmin())->toBeFalse();
-    $this->actingAs($owner->fresh())->get(central('admin'))->assertForbidden();
+    // The Platform panel sends people without a platform role to its sign-in page; never the panel itself.
+    $this->actingAs($owner->fresh())->get(central('admin'))->assertRedirect(central('admin/login'));
 });
 
 it('leaves no restaurant active after a request', function (): void {
