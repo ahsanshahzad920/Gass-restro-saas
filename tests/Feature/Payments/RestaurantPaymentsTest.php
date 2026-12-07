@@ -8,6 +8,7 @@ use App\Enums\PaymentStatus;
 use App\Enums\TenantRole;
 use App\Filament\Restaurant\Pages\OnlinePayments;
 use App\Livewire\Site\CheckoutPage;
+use App\Models\Activity;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\Order;
@@ -88,8 +89,10 @@ it('rejects invalid keys and keys of the wrong mode', function (): void {
     fakeStripe();
     $tenant = restaurant();
 
+    connectStripe($tenant);
     expect(fn () => connectStripe($tenant, 'sk_test_bad'))->toThrow(ValidationException::class);
-    $tenant->run(fn () => expect(TenantGateway::query()->where('gateway', 'stripe')->value('status'))->toBe('invalid'));
+    // The failing key is not stored: the working one stays.
+    $tenant->run(fn () => expect(TenantGateway::query()->where('gateway', 'stripe')->firstOrFail()->credentials['secret'])->toBe('sk_test_aaa111'));
 
     expect(fn () => $tenant->run(fn () => app(RestaurantPayments::class)->save(PaymentGateway::Stripe, ['is_enabled' => true, 'is_test_mode' => true, 'publishable' => 'pk_live_x', 'secret' => 'sk_live_x'])))
         ->toThrow(ValidationException::class, 'test mode but entered live keys');
@@ -167,4 +170,18 @@ it('lets only the owner open the payments page', function (): void {
 
     inPanel($tenant, staffOf($tenant, TenantRole::Manager->value));
     expect(OnlinePayments::canAccess())->toBeFalse();
+});
+
+it('removes the keys: webhook deleted, keys forgotten, method off, audit-logged', function (): void {
+    fakeStripe();
+    $tenant = restaurant();
+    connectStripe($tenant);
+
+    $tenant->run(function (): void {
+        app(RestaurantPayments::class)->remove(PaymentGateway::Stripe);
+        $row = TenantGateway::query()->where('gateway', 'stripe')->firstOrFail();
+        expect($row->credentials)->toBeNull()->and($row->status)->toBe('not_set')->and($row->is_enabled)->toBeFalse()
+            ->and(Activity::query()->where('event', 'payments.keys_removed')->exists())->toBeTrue();
+    });
+    Http::assertSent(fn (HttpRequest $r) => $r->method() === 'DELETE' && str_ends_with($r->url(), 'webhook_endpoints/we_acct_1'));
 });

@@ -16,6 +16,7 @@ use App\Support\Delivery\UberDirect;
 use App\Support\Payments\RestaurantPayments;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Http;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
 function fakeUber(bool $inRange = true): void
@@ -46,7 +47,7 @@ function deliveryReady(Tenant $tenant, string $dispatch = 'immediate', string $p
     app(RestaurantPayments::class)->save(PaymentGateway::Stripe, ['is_enabled' => true, 'is_test_mode' => true, 'publishable' => 'pk_test_x', 'secret' => 'sk_test_x']);
 }
 
-function deliveryCheckout(): \Livewire\Features\SupportTesting\Testable
+function deliveryCheckout(): Testable
 {
     $category = MenuCategory::query()->create(['name' => ['en' => 'Grill'], 'is_active' => true]);
     $dish = MenuItem::query()->create(['menu_category_id' => $category->id, 'name' => ['en' => 'Suya'], 'price_minor' => 1500, 'is_active' => true]);

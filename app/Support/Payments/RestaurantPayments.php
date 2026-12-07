@@ -142,8 +142,7 @@ final class RestaurantPayments
             $account = $key === Key::Stripe ? new StripeAccount($new['secret'], $new['publishable'], $testMode) : new PayPalAccount($new['client_id'], $new['secret'], $testMode);
             $name = $account->test();
         } catch (PaymentException $e) {
-            $row->forceFill(['credentials' => $new, 'status' => self::INVALID, 'account_name' => null, 'checked_at' => now()])->save();
-            $this->log($row, $by);
+            // Keys that fail are never stored: the saved (working) keys stay as they were.
             throw ValidationException::withMessages(['secret' => __('Invalid keys: :reason', ['reason' => $e->getMessage()])]);
         }
 
@@ -177,6 +176,27 @@ final class RestaurantPayments
         $this->log($row, $by);
 
         return $row;
+    }
+
+    /** "Remove keys": deletes our webhook in the provider account (best effort), forgets the keys, turns the method off. */
+    public function remove(Key $key, ?User $by = null): void
+    {
+        $row = TenantGateway::query()->where('gateway', $key->value)->first();
+        if ($row === null) {
+            return;
+        }
+        $c = (array) $row->credentials;
+        if (filled($c['webhook_id'] ?? null) && filled($c['secret'] ?? null)) {
+            try {
+                $key === Key::Stripe
+                    ? (new StripeAccount((string) $c['secret'], (string) ($c['publishable'] ?? ''), $row->is_test_mode))->deleteWebhook((string) $c['webhook_id'])
+                    : (new PayPalAccount((string) ($c['client_id'] ?? ''), (string) $c['secret'], $row->is_test_mode))->deleteWebhook((string) $c['webhook_id']);
+            } catch (PaymentException $e) {
+                report($e);
+            }
+        }
+        $row->forceFill(['credentials' => null, 'is_enabled' => false, 'status' => self::NOT_SET, 'account_name' => null, 'webhook_error' => null, 'checked_at' => null])->save();
+        activity('settings')->causedBy($by ?? auth()->user())->performedOn($row)->event('payments.keys_removed')->withProperties(['gateway' => $key->value])->log('Payment keys removed');
     }
 
     public function webhookUrl(Key $key): string

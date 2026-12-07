@@ -112,7 +112,7 @@ final class TenantActions
                 ->authorize(fn (): bool => auth()->user()?->isSuperAdmin() ?? false)
                 ->visible(fn (Tenant $record): bool => ! $record->trashed())
                 ->fillForm(fn (Tenant $record): array => $record->run(fn (): array => PaymentSettingsForm::fill()))
-                ->schema(fn (Tenant $record): array => $record->run(fn (): array => PaymentSettingsForm::schema()))
+                ->schema(fn (Tenant $record): array => $record->run(fn (): array => PaymentSettingsForm::schema($record)))
                 ->action(fn (Tenant $record, array $data) => self::run(function () use ($record, $data): void {
                     $record->run(fn () => PaymentSettingsForm::save($data, 'mountedActions.0.data.', auth()->user()));
                     self::log($record, 'payments_saved', 'Saved online payment settings');

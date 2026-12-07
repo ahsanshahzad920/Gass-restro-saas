@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace App\Filament\Support;
 
 use App\Enums\PaymentGateway as Key;
+use App\Models\Tenant;
 use App\Models\User;
 use App\Support\Payments\RestaurantPayments;
+use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Section;
 use Illuminate\Validation\ValidationException;
 
@@ -19,8 +22,11 @@ use Illuminate\Validation\ValidationException;
  */
 final class PaymentSettingsForm
 {
-    /** @return list<Section> */
-    public static function schema(): array
+    /**
+     * @param  Tenant|null  $tenant  the restaurant, when the form is shown outside it (super-admin page)
+     * @return list<Section>
+     */
+    public static function schema(?Tenant $tenant = null): array
     {
         $p = app(RestaurantPayments::class);
         $status = function (Key $key) use ($p): string {
@@ -36,14 +42,24 @@ final class PaymentSettingsForm
             ->autocomplete('new-password')->extraInputAttributes(Autofill::IGNORE, merge: true)
             ->placeholder($p->hint($key, $field) ?? '')->helperText($p->hint($key, $field) ? __('Saved (ends :hint). Leave empty to keep it.', ['hint' => $p->hint($key, $field)]) : __('Saved encrypted.'));
 
+        // "Remove keys" (with confirmation): webhook deleted in the provider account, keys forgotten, audit-logged.
+        $remove = fn (Key $key) => Action::make('remove'.$key->value)->label(__('Remove keys'))->icon('lucide-trash-2')->color('danger')->size('sm')
+            ->requiresConfirmation()->modalDescription(__('The keys are deleted and payments with this method stop until new keys are saved.'))
+            ->visible($p->hint($key, 'secret') !== null)
+            ->action(function ($livewire) use ($key, $tenant): void {
+                $tenant !== null ? $tenant->run(fn () => app(RestaurantPayments::class)->remove($key, auth()->user())) : app(RestaurantPayments::class)->remove($key, auth()->user());
+                Notification::make()->success()->title(__('Keys removed'))->send();
+                $livewire->redirect(url()->previous());
+            });
+
         return [
-            Section::make(__('Card, Apple Pay and Google Pay (Stripe)'))->description($status(Key::Stripe))->columns(2)->schema([
+            Section::make(__('Card, Apple Pay and Google Pay (Stripe)'))->description($status(Key::Stripe))->headerActions([$remove(Key::Stripe)])->columns(2)->schema([
                 Toggle::make('stripe.is_enabled')->label(__('Take card payments')),
                 Toggle::make('stripe.is_test_mode')->label(__('Test mode')),
                 TextInput::make('stripe.publishable')->label(__('Publishable key'))->placeholder('pk_test_…')->autocomplete('off')->extraInputAttributes(Autofill::IGNORE, merge: true),
                 $secret('stripe.secret', __('Secret key'), Key::Stripe, 'secret'),
             ]),
-            Section::make(__('PayPal'))->description($status(Key::PayPal))->columns(2)->schema([
+            Section::make(__('PayPal'))->description($status(Key::PayPal))->headerActions([$remove(Key::PayPal)])->columns(2)->schema([
                 Toggle::make('paypal.is_enabled')->label(__('Take PayPal payments')),
                 Toggle::make('paypal.is_test_mode')->label(__('Sandbox')),
                 TextInput::make('paypal.client_id')->label(__('Client ID'))->autocomplete('off')->extraInputAttributes(Autofill::IGNORE, merge: true),
