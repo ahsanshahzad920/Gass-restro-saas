@@ -37,6 +37,9 @@ class DemoSeeder extends Seeder
 {
     public const string PASSWORD = '12345678';
 
+    /** @var list<int> restaurants created by this run */
+    private array $created = [];
+
     public function run(): void
     {
         // Demo passwords and the demo print-agent token must never exist on a live platform.
@@ -47,18 +50,24 @@ class DemoSeeder extends Seeder
         $this->call(DatabaseSeeder::class);
 
         $baobab = $this->restaurant('baobab-table', 'Baobab Table', 'owner@example.com', 'Amara Okafor', 'AUD', 'Australia/Melbourne', 'AU');
-        $baobab->run(function () use ($baobab): void {
-            Branch::query()->where('is_default', true)->update([
-                'name' => 'Fitzroy', 'slug' => 'fitzroy', 'city' => 'Fitzroy', 'region' => 'VIC', 'postal_code' => '3065', 'country_code' => 'AU',
-                'timezone' => 'Australia/Melbourne', 'tax_number' => '51 824 753 556', 'receipt_footer' => 'Thank you for eating with us.',
-            ]);
+        $baobabIsNew = $this->isNew($baobab);
+        $baobab->run(function () use ($baobab, $baobabIsNew): void {
+            // An existing restaurant keeps its own branch details and settings.
+            if ($baobabIsNew) {
+                Branch::query()->where('is_default', true)->update([
+                    'name' => 'Fitzroy', 'slug' => 'fitzroy', 'city' => 'Fitzroy', 'region' => 'VIC', 'postal_code' => '3065', 'country_code' => 'AU',
+                    'timezone' => 'Australia/Melbourne', 'tax_number' => '51 824 753 556', 'receipt_footer' => 'Thank you for eating with us.',
+                ]);
+            }
             Branch::query()->firstOrCreate(['slug' => 'footscray'], [
                 'name' => 'Footscray', 'city' => 'Footscray', 'region' => 'VIC', 'postal_code' => '3011', 'country_code' => 'AU',
                 'timezone' => 'Australia/Melbourne', 'tax_number' => '51 824 753 556', 'is_active' => true,
             ]);
             Tax::query()->firstOrCreate(['name' => 'GST'], ['rate' => '10.0000', 'is_inclusive' => true, 'is_default' => true, 'is_active' => true]);
-            app(TenantSettings::class)->set('taxes.inclusive', true);
-            app(TenantSettings::class)->set('locale.content_languages', ['en', 'ar', 'ur']);
+            if ($baobabIsNew) {
+                app(TenantSettings::class)->set('taxes.inclusive', true);
+                app(TenantSettings::class)->set('locale.content_languages', ['en', 'ar', 'ur']);
+            }
 
             $this->staff($baobab, 'manager@example.com', 'Kwame Mensah', TenantRole::Manager);
             $this->staff($baobab, 'cashier@example.com', 'Zanele Dube', TenantRole::Cashier);
@@ -90,11 +99,14 @@ class DemoSeeder extends Seeder
         });
 
         $other = $this->restaurant('harbour-noodles', 'Harbour Noodle Bar', 'other-owner@example.com', 'Mei Lin', 'PKR', 'Asia/Karachi', 'PK');
-        $other->run(function (): void {
-            Tax::query()->where('name', 'GST')->update(['name' => 'Sales tax', 'rate' => '16.0000']);
+        $otherIsNew = $this->isNew($other);
+        $other->run(function () use ($otherIsNew): void {
+            if ($otherIsNew) {
+                Tax::query()->where('name', 'GST')->update(['name' => 'Sales tax', 'rate' => '16.0000']);
+                app(TenantSettings::class)->set('money.decimals', '0');
+                app(TenantSettings::class)->set('taxes.inclusive', true);
+            }
             Tax::query()->firstOrCreate(['name' => 'Sales tax'], ['rate' => '16.0000', 'is_inclusive' => true, 'is_default' => true, 'is_active' => true]);
-            app(TenantSettings::class)->set('money.decimals', '0');
-            app(TenantSettings::class)->set('taxes.inclusive', true);
             if (! MenuItem::query()->exists()) {
                 $category = MenuCategory::query()->create(['name' => ['en' => 'Noodles'], 'is_active' => true]);
                 foreach ([['Beef chow mein', 145000], ['Chicken ramen', 165000], ['Veg dumplings', 89000]] as [$name, $price]) {
@@ -150,8 +162,14 @@ class DemoSeeder extends Seeder
 
     private function restaurant(string $slug, string $name, string $email, string $owner, string $currency, string $timezone, string $country): Tenant
     {
-        $tenant = Tenant::query()->where('slug', $slug)->first()
-            ?? app(CreateTenant::class)->handle($this->user($email, $owner), $name, $slug);
+        $tenant = Tenant::query()->where('slug', $slug)->first();
+        if ($tenant !== null) {
+            // An existing restaurant keeps its own demo flag, status, currency and time zone.
+            return $tenant;
+        }
+
+        $tenant = app(CreateTenant::class)->handle($this->user($email, $owner), $name, $slug);
+        $this->created[] = $tenant->id;
 
         // Baobab Table is a real client restaurant: never flagged as demo.
         $tenant->forceFill(['is_demo' => $slug !== 'baobab-table', 'status' => TenantStatus::Active, 'currency_code' => $currency, 'timezone' => $timezone, 'country_code' => $country])->save();
@@ -159,14 +177,22 @@ class DemoSeeder extends Seeder
         return $tenant;
     }
 
+    /** Whether this run created the restaurant (only new restaurants get demo branch details and settings). */
+    private function isNew(Tenant $tenant): bool
+    {
+        return in_array($tenant->id, $this->created, true);
+    }
+
     private function staff(Tenant $tenant, string $email, string $name, TenantRole $role): void
     {
         $user = $this->user($email, $name);
 
-        if (! Membership::query()->where('user_id', $user->id)->exists()) {
-            (new Membership)->forceFill(['user_id' => $user->id, 'status' => MembershipStatus::Active])->save();
+        // Existing staff keep their roles; only a new membership gets the demo role.
+        if (Membership::query()->where('user_id', $user->id)->exists()) {
+            return;
         }
 
+        (new Membership)->forceFill(['user_id' => $user->id, 'status' => MembershipStatus::Active])->save();
         $user->unsetRelation('roles')->syncRoles([$role->value]);
         $user->unsetRelation('roles');
     }
