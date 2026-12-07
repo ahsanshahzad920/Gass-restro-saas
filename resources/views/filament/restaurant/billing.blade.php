@@ -19,7 +19,7 @@
                     </p>
                 @endif
             </div>
-            <div class="flex flex-wrap items-center gap-3">{{ $this->paymentMethodAction }} {{ $this->resumeAction }} {{ $this->cancelAction }}</div>
+            <div class="flex flex-wrap items-center gap-3">@if ($this->paymentMethodAction->isVisible()){{ $this->paymentMethodAction }}@endif @if ($this->resumeAction->isVisible()){{ $this->resumeAction }}@endif @if ($this->cancelAction->isVisible()){{ $this->cancelAction }}@endif</div>
         </div>
 
         @if ($sub?->onTrial())
