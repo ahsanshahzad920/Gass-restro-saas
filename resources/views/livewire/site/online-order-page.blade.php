@@ -16,7 +16,7 @@
     $uber = $website->setting('ubereats_url', $site);
     $door = $website->setting('doordash_url', $site);
 @endphp
-<div class="mp" x-data="{ toast: null, timer: null }" x-on:cart-added.window="toast = $event.detail.name; clearTimeout(timer); timer = setTimeout(() => toast = null, 3500)">
+<div class="mp" data-mp-count="{{ $count }}" x-data="{ toast: null, timer: null }" x-on:cart-added.window="toast = $event.detail.name; clearTimeout(timer); timer = setTimeout(() => toast = null, 3500)">
     {{-- Store header: who, open now, how long, and how you are ordering. --}}
     <header class="mp-store">
         <div class="mp-store-main">

@@ -7,7 +7,7 @@
     @if ($website->shows($theme, 'top_bar', $site))
         @include($theme->view('sections.top_bar'))
     @endif
-    @include($theme->view('sections.header'))
+    @include('website.partials.site-header')
     <main id="main" tabindex="-1" class="outline-none">
         @hasSection('content')
             @yield('content')
@@ -15,5 +15,5 @@
             <div class="hx-container hx-section">{{ $slot ?? '' }}</div>
         @endif
     </main>
-    @include($theme->view('sections.footer'))
+    @include('website.partials.site-footer')
 @endsection

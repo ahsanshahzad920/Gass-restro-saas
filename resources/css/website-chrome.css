@@ -1,0 +1,95 @@
+/* The shared restaurant header (.sh) and footer (.sf) for all themes. Theme tokens only: light themes get light
+   surfaces, the dark theme dark ones. Logical properties for RTL; 44px tap targets. */
+
+.sh { position: sticky; inset-block-start: 0; z-index: 50; background: color-mix(in oklab, var(--ws-bg) 94%, transparent);
+    border-block-end: 1px solid transparent; transition: background .2s, box-shadow .2s, border-color .2s; }
+.sh.is-scrolled { background: color-mix(in oklab, var(--ws-bg) 82%, transparent); backdrop-filter: saturate(1.4) blur(12px);
+    -webkit-backdrop-filter: saturate(1.4) blur(12px); border-color: var(--color-line); box-shadow: 0 6px 24px rgb(0 0 0 / .08); }
+.sh-row { display: flex; align-items: center; gap: 1rem; min-block-size: 4.5rem; }
+.sh-brand { display: inline-flex; align-items: center; gap: .6rem; flex: none; min-block-size: 2.75rem; }
+.sh-logo { block-size: 2.75rem; inline-size: auto; max-inline-size: 9rem; object-fit: contain; }
+.sh-mono { display: grid; place-items: center; inline-size: 2.6rem; block-size: 2.6rem; border-radius: 999px; background: var(--brand);
+    color: var(--on-brand); font-family: var(--ws-font-heading); font-weight: 800; font-size: 1.2rem; }
+.sh-name { font-family: var(--ws-font-heading); font-weight: 800; font-size: 1.25rem; color: var(--ws-heading); letter-spacing: -.01em; white-space: nowrap; }
+
+.sh-nav { display: none; align-items: center; gap: .25rem; margin-inline: auto; }
+.sh-link { position: relative; display: inline-flex; align-items: center; gap: .25rem; min-block-size: 2.75rem; padding-inline: .8rem;
+    font-weight: 600; color: var(--color-ink); border-radius: .6rem; }
+.sh-link:hover { color: var(--color-primary-ink); }
+.sh-link.is-active { color: var(--ws-heading); }
+.sh-link.is-active::after { content: ''; position: absolute; inset-inline: .8rem; inset-block-end: .35rem; block-size: 2px; border-radius: 2px; background: var(--ws-accent); }
+
+.sh-drop { position: relative; }
+.sh-menu { position: absolute; inset-block-start: calc(100% + .4rem); inset-inline-start: 0; z-index: 10; display: grid; min-inline-size: 12rem; padding: .4rem;
+    border: 1px solid var(--color-line); border-radius: var(--radius-card); background: var(--color-card); box-shadow: 0 14px 40px rgb(0 0 0 / .14); }
+.sh-menu-end { inset-inline-start: auto; inset-inline-end: 0; }
+.sh-menu a { display: flex; align-items: center; min-block-size: 2.75rem; padding-inline: .8rem; border-radius: .5rem; color: var(--color-ink); font-weight: 500; }
+.sh-menu a:hover, .sh-menu a[aria-current] { background: var(--color-sunken); }
+
+.sh-actions { display: flex; align-items: center; gap: .35rem; margin-inline-start: auto; }
+.sh-icon, .sh-icon-text { position: relative; display: inline-grid; grid-auto-flow: column; place-items: center; gap: .3rem; min-inline-size: 2.75rem; block-size: 2.75rem;
+    padding-inline: .5rem; border-radius: 999px; color: var(--color-ink); }
+.sh-icon:hover, .sh-icon-text:hover { background: var(--color-sunken); }
+.sh-icon-text span { font-weight: 600; font-size: .92rem; }
+.sh-lang { display: none; }
+.sh-badge { position: absolute; inset-block-start: .1rem; inset-inline-end: .05rem; display: grid; place-items: center; min-inline-size: 1.25rem; block-size: 1.25rem;
+    padding-inline: .3rem; border-radius: 999px; background: var(--brand); color: var(--on-brand); font-size: .72rem; font-weight: 800;
+    box-shadow: 0 0 0 2px var(--ws-bg); }
+.sh-badge.is-bump { animation: sh-bump .45s ease-out; }
+@keyframes sh-bump { 40% { transform: scale(1.35); } }
+.sh-cta { display: none; align-items: center; justify-content: center; min-block-size: 2.75rem; padding-inline: 1.3rem; border-radius: 999px; font-weight: 700;
+    background: var(--brand); color: var(--on-brand); box-shadow: 0 6px 18px color-mix(in oklab, var(--brand) 30%, transparent); }
+.sh-cta:hover { background: var(--brand-hover); }
+.sh-cta-wide { display: flex; margin-block-start: auto; }
+
+@media (min-width: 640px) { .sh-cta { display: inline-flex; } .sh-cta-wide { display: flex; } }
+@media (min-width: 1024px) { .sh-lang { display: block; } }
+@media (min-width: 1200px) { .sh-nav { display: flex; } .sh-burger { display: none; } }
+@media (max-width: 420px) { .sh-name { font-size: 1.05rem; max-inline-size: 9rem; overflow: hidden; text-overflow: ellipsis; } }
+
+.sh-scrim { position: fixed; inset: 0; z-index: 80; background: rgb(0 0 0 / .45); }
+.sh-drawer { position: fixed; inset-block: 0; inset-inline-end: 0; z-index: 81; display: flex; flex-direction: column; gap: 1rem; inline-size: min(22rem, 86vw);
+    padding: 1rem 1.25rem max(1.25rem, env(safe-area-inset-bottom)); background: var(--color-card); box-shadow: -10px 0 40px rgb(0 0 0 / .2);
+    transition: transform .25s ease-out; overflow-y: auto; }
+.sh-drawer.is-off { transform: translateX(100%); }
+[dir='rtl'] .sh-drawer.is-off { transform: translateX(-100%); }
+.sh-drawer-head { display: flex; align-items: center; justify-content: space-between; }
+.sh-drawer-nav { display: grid; }
+.sh-drawer-nav a { display: flex; align-items: center; min-block-size: 3rem; padding-inline: .75rem; border-radius: .6rem; font-weight: 600; color: var(--color-ink); }
+.sh-drawer-nav a:hover { background: var(--color-sunken); }
+.sh-drawer-nav a.is-active { color: var(--ws-heading); background: var(--color-sunken); box-shadow: inset 3px 0 0 var(--ws-accent); }
+.sh-drawer-langs { display: flex; flex-wrap: wrap; gap: .4rem; }
+.sh-drawer-langs a { display: inline-flex; align-items: center; min-block-size: 2.75rem; padding-inline: .9rem; border-radius: 999px; border: 1px solid var(--color-line); font-weight: 600; }
+.sh-drawer-langs a.is-active { border-color: var(--brand); color: var(--color-primary-ink); }
+
+/* Footer */
+.sf { margin-block-start: 4rem; background: color-mix(in oklab, var(--ws-bg) 88%, var(--ws-text)); color: var(--color-ink); border-block-start: 1px solid var(--color-line); }
+.sf-grid { display: grid; gap: 2rem 1.5rem; padding-block: 3rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sf-brand { grid-column: 1 / -1; }
+@media (min-width: 900px) { .sf-grid { grid-template-columns: 1.3fr 1fr 1.2fr 1.3fr; } .sf-brand { grid-column: auto; } }
+.sf-col { display: grid; align-content: start; gap: .9rem; min-inline-size: 0; }
+.sf-tagline, .sf-muted { color: var(--color-ink-soft); font-size: .95rem; }
+.sf-title { font-family: var(--ws-font-heading); font-weight: 800; font-size: 1.05rem; color: var(--ws-heading); }
+.sf-links { display: grid; gap: .1rem; }
+.sf-links a, .sf-contact a { color: var(--color-ink-soft); }
+.sf-links a { display: inline-flex; align-items: center; min-block-size: 2.25rem; }
+.sf-links a:hover, .sf-contact a:hover { color: var(--color-primary-ink); text-decoration: underline; }
+.sf-contact { display: grid; gap: .7rem; font-size: .95rem; }
+.sf-contact li { display: flex; gap: .6rem; align-items: start; color: var(--color-ink-soft); }
+.sf-contact li > svg { flex: none; margin-block-start: .2rem; color: var(--ws-accent); }
+.sf-news { display: flex; align-items: center; gap: .4rem; padding: .3rem; padding-inline-start: 1rem; border: 1px solid var(--color-line); border-radius: 999px; background: var(--color-card); }
+.sf-news input[type='email'] { flex: 1; min-inline-size: 0; min-block-size: 2.5rem; background: transparent; outline: none; color: var(--color-ink); }
+.sf-news button { display: grid; place-items: center; inline-size: 2.75rem; block-size: 2.75rem; border-radius: 999px; background: var(--brand); color: var(--on-brand); }
+.sf-news:focus-within { border-color: var(--brand); }
+.sf-note { font-size: .9rem; color: var(--color-primary-ink); }
+.sf-note.is-error { color: var(--color-danger); }
+.sf .flex[aria-label] a { border-color: var(--color-line); color: var(--color-ink); inline-size: 2.5rem; block-size: 2.5rem; }
+.sf-bottom { border-block-start: 1px solid var(--color-line); }
+.sf-bottom-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 1.5rem; padding-block: 1.1rem; font-size: .88rem; color: var(--color-ink-soft); }
+.sf-bottom a { font-weight: 700; color: var(--color-ink); }
+
+@media (prefers-reduced-motion: reduce) { .sh, .sh-drawer, .sh-badge.is-bump { transition: none; animation: none; } }
+
+/* Brand fill for pills, badges and add buttons: the theme's own button colour and its readable text colour. */
+.ws { --brand: var(--ws-primary); --on-brand: #ffffff; --brand-hover: color-mix(in oklab, var(--ws-primary) 86%, #000000); }
+.ws-fastfood { --on-brand: #0e0e0e; --brand-hover: color-mix(in oklab, var(--ws-primary) 88%, #ffffff); }

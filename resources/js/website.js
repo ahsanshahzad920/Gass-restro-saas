@@ -164,3 +164,23 @@ window.menuSpy = (initial = null) => ({
         this.observer?.disconnect();
     },
 });
+
+// The header cart badge follows the menu page's cart (Livewire) and bumps when it grows.
+document.addEventListener('livewire:init', () => {
+    const sync = () => {
+        const source = document.querySelector('[data-mp-count]');
+        if (!source) return;
+        const count = Number(source.dataset.mpCount || 0);
+        document.querySelectorAll('[data-cart-count]').forEach((badge) => {
+            const before = Number(badge.textContent || 0);
+            badge.textContent = String(count);
+            badge.hidden = count === 0;
+            if (count > before && !reduced()) {
+                badge.classList.remove('is-bump');
+                void badge.offsetWidth;
+                badge.classList.add('is-bump');
+            }
+        });
+    };
+    window.Livewire.hook('commit', ({ succeed }) => succeed(() => queueMicrotask(sync)));
+});

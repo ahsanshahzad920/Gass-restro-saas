@@ -7,7 +7,7 @@
     @if ($website->shows($theme, 'promo_strip', $site))
         @include($theme->view('sections.promo_strip'))
     @endif
-    @include($theme->view('sections.header'))
+    @include('website.partials.site-header')
     <main id="main" tabindex="-1" class="outline-none">
         @hasSection('content')
             @yield('content')
@@ -15,5 +15,5 @@
             <div class="ws-container ws-section">{{ $slot ?? '' }}</div>
         @endif
     </main>
-    @include($theme->view('sections.footer'))
+    @include('website.partials.site-footer')
 @endsection
