@@ -101,6 +101,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // A restaurant with its website on shows the 404 in its own theme.
         $exceptions->render(fn (NotFoundHttpException $e, Request $request) => Website::notFound($request));
 
+        // Server errors on a restaurant site: the restaurant-branded page (never with debug details).
+        $exceptions->respond(fn (Symfony\Component\HttpFoundation\Response $response, Throwable $e, Request $request) => $response->getStatusCode() === 500 && ! config('app.debug')
+            ? (Website::errorPage($request, $response->getStatusCode()) ?? $response) : $response);
+
         // A back-office page whose module is not in the restaurant's plan: an upgrade page, not a bare 403.
         $exceptions->render(fn (HttpExceptionInterface $e, Request $request) => $e->getStatusCode() === 403
             && is_string($module = $request->attributes->get('module_off')) && ! $request->expectsJson()

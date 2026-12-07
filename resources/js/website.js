@@ -112,3 +112,17 @@ window.wsBackTop = () => ({
 });
 
 import './website-shop.js';
+
+// One Pickup / Delivery / Dine-in choice for the whole site: header toggle, menu page and checkout share it.
+// Kept on this device and in the site_mode cookie so the server can read it at checkout.
+document.addEventListener('alpine:init', () => {
+    const saved = (() => { try { return localStorage.getItem('ws-mode'); } catch { return null; } })();
+    window.Alpine.store('order', {
+        mode: ['pickup', 'delivery', 'dinein'].includes(saved) ? saved : 'pickup',
+        set(mode) {
+            this.mode = mode;
+            try { localStorage.setItem('ws-mode', mode); } catch { /* private mode */ }
+            document.cookie = `site_mode=${mode}; path=/; max-age=${60 * 60 * 24 * 90}; samesite=lax`;
+        },
+    });
+});

@@ -1,8 +1,8 @@
 @props(['title' => null, 'narrow' => false, 'description' => null, 'canonical' => null, 'fullTitle' => null])
 @php($websiteService = app(\App\Support\Website\Website::class))
 @php($siteModel = tenant() !== null ? $websiteService->site() : null)
-@if ($siteModel?->is_published)
-    {{-- Website on: ordering, sign-in and account pages wear the active theme. --}}
+@if ($siteModel !== null)
+    {{-- Every restaurant page (menu, checkout, sign-in, account) wears the active theme: one header, footer and set of tokens. --}}
     @php($activeTheme = $websiteService->theme($siteModel))
     {!! view($activeTheme->view('layouts.app'), [
         'site' => $siteModel, 'theme' => $activeTheme, 'website' => $websiteService, 'catalog' => app(\App\Support\Website\Catalog::class), 'pageTitle' => $title,

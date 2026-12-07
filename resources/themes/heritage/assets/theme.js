@@ -3,15 +3,12 @@ import '../../../js/website.js';
 // Pickup / Delivery / Dine-in: one choice per device, mirrored by every switch on the page.
 window.wsMode = () => ({
     open: false,
-    mode: (() => {
-        try { return localStorage.getItem('ws-mode') || 'pickup'; } catch { return 'pickup'; }
-    })(),
-    init() {
-        addEventListener('ws-mode', (e) => (this.mode = e.detail));
+    // The shared site-wide choice ($store.order, in website.js): header, menu page and checkout follow it.
+    get mode() {
+        return window.Alpine.store('order').mode;
     },
     set(mode) {
-        try { localStorage.setItem('ws-mode', mode); } catch { /* storage blocked */ }
-        dispatchEvent(new CustomEvent('ws-mode', { detail: mode }));
+        window.Alpine.store('order').set(mode);
     },
 });
 

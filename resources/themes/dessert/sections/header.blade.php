@@ -4,6 +4,7 @@
         @include('website.partials.logo')
         <nav class="hidden items-center gap-6 font-semibold lg:flex" aria-label="{{ __('Main') }}">@include('website.partials.nav', ['class' => 'ws-navlink'])</nav>
         <div class="flex items-center gap-2">
+            \@include('website.partials.mode-switch', ['class' => 'hidden md:inline-flex'])
             <a href="{{ route('tenant.site.menu') }}" class="ws-cart-pill" data-cart-target aria-label="{{ __('Cart') }}"><x-ui.icon name="shopping-bag" class="size-5" /><span data-cart-count>{{ $cart->count() }}</span></a>
             <a href="{{ route('tenant.site.menu') }}" class="ws-btn ws-btn-solid hidden sm:inline-flex">{{ __('Order') }}</a>
             <button type="button" class="grid size-11 place-items-center rounded-full lg:hidden" @click="open = !open" :aria-expanded="open.toString()" aria-controls="ws-mobile-nav" aria-label="{{ __('Menu') }}"><x-ui.icon name="menu" class="size-6" /></button>

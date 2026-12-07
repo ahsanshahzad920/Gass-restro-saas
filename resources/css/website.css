@@ -8,6 +8,19 @@
     font-family: var(--ws-font-body);
     font-weight: var(--ws-body-weight, 400);
 }
+
+/* Shared app components (btn, panel, input) on menu, checkout, account and sign-in pages: the theme already
+   prints the colour and font tokens (Website::css); these give them its corners and heading font too. */
+.ws {
+    --radius-card: var(--ws-radius-lg, var(--ws-radius));
+}
+.ws .btn,
+.ws .input {
+    border-radius: var(--ws-radius-md, var(--ws-radius));
+}
+.ws .font-display {
+    font-family: var(--ws-font-heading);
+}
 .ws :where(h1, h2, h3, .ws-h) {
     color: var(--ws-heading);
     font-family: var(--ws-font-heading);

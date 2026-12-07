@@ -265,10 +265,16 @@ final class Website
     }
 
     /**
-     * The themed "not found" page for a restaurant whose website is on; null leaves the default page.
+     * The restaurant-branded "not found" page; null leaves the default page.
      * Unknown addresses never reach tenancy middleware, so the host is resolved here.
      */
     public static function notFound(Request $request): ?Response
+    {
+        return self::errorPage($request, 404);
+    }
+
+    /** The restaurant-branded error page (404 or 500) in the active theme; null leaves the default page. */
+    public static function errorPage(Request $request, int $status): ?Response
     {
         if ($request->expectsJson() || $request->is('api/*', 'manage/*', 'livewire*')) {
             return null;
@@ -281,16 +287,15 @@ final class Website
         }
 
         try {
-            return $tenant->run(function () use ($request): ?Response {
+            return $tenant->run(function () use ($request, $status): ?Response {
                 $website = app(self::class);
-                $site = TenantSite::query()->first();
-                if ($site === null || ! $site->is_published) {
-                    return null;
-                }
+                $site = $website->site();
                 app()->setLocale(is_string($l = $request->hasSession() ? $request->session()->get('site.locale') : null) ? $l : app()->getLocale());
                 View::share(['site' => $site, 'theme' => $website->theme($site), 'website' => $website, 'catalog' => app(Catalog::class)]);
 
-                return response()->view('website.pages.404', ['pageTitle' => __('Page not found')], 404);
+                return $status === 404
+                    ? response()->view('website.pages.404', ['pageTitle' => __('Page not found')], 404)
+                    : response()->view('website.pages.error', ['pageTitle' => __('Something went wrong')], $status);
             });
         } catch (\Throwable $e) {
             report($e);
