@@ -50,8 +50,8 @@ class TenantSite extends Model implements HasMedia
     public function registerMediaConversions(?Media $media = null): void
     {
         // WebP, resized, with responsive sizes (srcset) for every upload.
-        $this->addMediaConversion('web')->performOnCollections('hero', 'about_image', 'flex_bg')->nonQueued()->format('webp')->width(1920)->withResponsiveImages();
-        $this->addMediaConversion('card')->performOnCollections('hero_images', 'about_cards', 'hero_floats')->nonQueued()->format('webp')->width(720)->withResponsiveImages();
+        $this->addMediaConversion('web')->withResponsiveImages()->performOnCollections('hero', 'about_image', 'flex_bg')->nonQueued()->format('webp')->width(1920);
+        $this->addMediaConversion('card')->withResponsiveImages()->performOnCollections('hero_images', 'about_cards', 'hero_floats')->nonQueued()->format('webp')->width(720);
     }
 
     public function registerMediaCollections(): void

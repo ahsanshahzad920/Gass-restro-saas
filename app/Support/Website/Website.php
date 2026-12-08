@@ -147,11 +147,11 @@ final class Website
         foreach (['link', 'link2'] as $field) {
             $out[$field] = is_string($row[$field] ?? null) ? trim($row[$field]) : '';
         }
-        $out['features'] = array_values(array_map(fn (array $f): array => [
+        $out['features'] = array_map(fn (array $f): array => [
             'icon' => is_string($f['icon'] ?? null) && $f['icon'] !== '' ? $f['icon'] : 'sparkles',
             'title' => $texts($f['title'] ?? []),
             'text' => $texts($f['text'] ?? []),
-        ], array_slice(array_values(array_filter((array) ($row['features'] ?? []), is_array(...))), 0, 3)));
+        ], array_slice(array_values(array_filter((array) ($row['features'] ?? []), is_array(...))), 0, 3));
 
         return $out;
     }
@@ -189,7 +189,7 @@ final class Website
     /** @param array<string, string> $texts */
     public static function pick(array $texts): ?string
     {
-        return $texts[app()->getLocale()] ?? $texts[(string) (tenant()?->locale ?? 'en')] ?? null;
+        return $texts[app()->getLocale()] ?? $texts[(string) (tenant()->locale ?? 'en')] ?? null;
     }
 
     /** A section's button link, else the fallback URL. */
