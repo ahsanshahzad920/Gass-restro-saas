@@ -20,7 +20,7 @@ it('OnlineMenus: owner opens the screen, others get 404, the public address and 
         return [DiningTable::query()->create(['branch_id' => Branch::query()->value('id'), 'name' => 'T1', 'seats' => 2])];
     });
 
-    $this->get(site($tenant, 'menu/all-day'))->assertOk();
+    $this->get(site($tenant, 'menu/all-day'))->assertRedirect(site($tenant, 'menu')); // the default online menu lives at /menu
     $this->get(site($tenant, 'menu/theirs'))->assertNotFound();
-    $this->get(site($tenant, 't/'.$table->qr_token))->assertRedirectContains('menu/all-day?table='.$table->qr_token);
+    $this->get(site($tenant, 't/'.$table->qr_token))->assertRedirectContains('menu?table='.$table->qr_token);
 });

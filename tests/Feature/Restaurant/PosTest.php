@@ -28,7 +28,7 @@ it('Pos: owner opens every screen, other restaurants stay hidden, the table QR p
     $tenant = withAllModules(restaurant());
 
     moduleSmoke($tenant, $other, ['registers', 'register-sessions', 'cash-movements', 'pos', 'kds'], $foreign);
-    $this->get(site($tenant, 'order'))->assertOk();
+    $this->get(site($tenant, 'menu'))->assertOk();
 });
 
 it('Pos: sells a dish from the three-column screen, sends it and takes cash', function (): void {

@@ -38,7 +38,7 @@ it('shows the home page in each of the three themes, with the shared content', f
 
     foreach (['heritage', 'dessert', 'fastfood'] as $key) {
         $tenant->run(fn () => TenantSite::query()->first()?->update(['theme_key' => $key]));
-        $this->get(site($tenant))->assertOk()->assertSee('ws-theme-'.$key, false)->assertSee('Suya skewer')->assertSee('"@type":"Restaurant"', false);
+        $this->get(site($tenant))->assertOk()->assertSee('ws-theme-'.$key, false)->assertSee('Suya skewer')->assertSee('"@type":["Restaurant"', false);
     }
 });
 

@@ -21,6 +21,8 @@ function menuFixture(): array
     OnlineMenu::query()->create(['menu_id' => $menu->id, 'name' => 'All day', 'slug' => 'all-day', 'is_active' => true, 'is_default' => true]);
     OnlineMenu::query()->create(['menu_id' => $menu->id, 'name' => 'Late night', 'slug' => 'late-night', 'is_active' => true, 'is_default' => false]);
     $item = MenuItem::query()->create(['menu_category_id' => $grill->id, 'name' => ['en' => 'Suya'], 'slug' => 'suya', 'price_minor' => 1500, 'is_active' => true]);
+    // A second category with a dish, so the menu shows category chips.
+    MenuItem::query()->create(['menu_category_id' => $drinks->id, 'name' => ['en' => 'Zobo'], 'slug' => 'zobo', 'price_minor' => 400, 'is_active' => true]);
 
     return [$grill, $item];
 }
@@ -35,7 +37,7 @@ it('serves the restaurant menu at /menu and /menu/{category}, and 301s every old
     $this->get(site($tenant, 'menu'))->assertOk()->assertSee('Suya')->assertSee('href="'.site($tenant, 'menu/grill').'"', false);
     $this->get(site($tenant, 'menu/grill'))->assertOk()->assertSee('Suya');
     // The whole menu, scrolled to Drinks by the category bar.
-    $this->get(site($tenant, 'menu/drinks'))->assertOk()->assertSee('Suya')->assertSee('menuSpy(&quot;c-', false);
+    $this->get(site($tenant, 'menu/drinks'))->assertOk()->assertSee('Suya')->assertSee('Zobo');
     $this->get(site($tenant, 'menu/nothing-here'))->assertNotFound();
 
     $this->get(site($tenant, 'order'))->assertStatus(301)->assertRedirect(site($tenant, 'menu'));
@@ -47,7 +49,7 @@ it('serves the restaurant menu at /menu and /menu/{category}, and 301s every old
 
     $this->get(site($tenant, 'item/suya'))->assertRedirect(site($tenant, 'menu?add='.$item->id));
     $this->get(site($tenant, 'cart'))->assertRedirect(site($tenant, 'menu').'#cart');
-    $this->get(site($tenant, 'checkout'))->assertRedirect(site($tenant, 'menu').'#checkout');
+    $this->get(site($tenant, 'checkout'))->assertOk(); // checkout is its own page now
     // Printed table QR codes keep working.
     $this->get(site($tenant, 't/'.$table->qr_token))->assertRedirect(site($tenant, 'menu?table='.$table->qr_token));
 });

@@ -63,7 +63,8 @@ it('orders online: add, options sheet, quantity, voucher, place, confirmation, b
         ->assertSet('cart', []);
 
     $order = Order::query()->with('items')->latest('id')->firstOrFail();
-    $this->get(route('tenant.site.order', $order->reference))->assertOk()->assertSee(__('Thank you! We have your order'));
+    tenancy()->end();
+    $this->get(site($tenant, 'order/'.$order->reference))->assertOk()->assertSee(__('Thank you! We have your order'));
     expect($order->items)->toHaveCount(2)
         ->and($order->customer_name)->toBe('Ada')
         ->and($order->status)->toBe(OrderStatus::New)
