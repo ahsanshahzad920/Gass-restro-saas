@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Filament\Restaurant\Pages\WebsiteAppearance;
 use App\Filament\Restaurant\Pages\WebsiteSections;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
@@ -58,4 +59,15 @@ it('uploads section images as WebP with responsive sizes and keeps at most the a
     $media = TenantSite::query()->firstOrFail()->getMedia('hero_floats');
     expect($media)->toHaveCount(2)->and($media->first()->hasGeneratedConversion('card'))->toBeTrue()
         ->and($media->first()->getUrl('card'))->toEndWith('.webp');
+});
+
+it('switches the theme through a Filament confirmation modal, not a browser confirm()', function (): void {
+    $tenant = dessertSite();
+    inPanel($tenant);
+
+    Livewire::test(WebsiteAppearance::class)
+        ->assertDontSeeHtml('wire:confirm')
+        ->callAction('activateTheme', arguments: ['theme' => 'heritage'])->assertHasNoActionErrors();
+
+    expect(TenantSite::query()->value('theme_key'))->toBe('heritage');
 });

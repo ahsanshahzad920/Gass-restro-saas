@@ -27,7 +27,7 @@
                         <div class="flex flex-wrap gap-2">
                             <a href="{{ $this->previewLink($key) }}" target="_blank" rel="noopener" class="btn btn-quiet">{{ __('Preview') }}</a>
                             @if ($key !== $active)
-                                <x-filament::button wire:click="activate('{{ $key }}')" wire:confirm="{{ __('Switch the website to :name? Your content is kept.', ['name' => $theme->name]) }}">{{ __('Activate') }}</x-filament::button>
+                                {{ ($this->activateThemeAction)(['theme' => $key]) }}
                             @endif
                         </div>
                     </div>
@@ -40,7 +40,7 @@
         {{ $this->form }}
         <div class="flex flex-wrap gap-3">
             <x-filament::button type="submit">{{ __('Save') }}</x-filament::button>
-            <x-filament::button color="gray" wire:click="resetBranding" wire:confirm="{{ __('Use the theme’s own colours and fonts again?') }}">{{ __('Reset to theme defaults') }}</x-filament::button>
+            {{ $this->resetBrandingAction }}
         </div>
     </form>
 </x-filament-panels::page>

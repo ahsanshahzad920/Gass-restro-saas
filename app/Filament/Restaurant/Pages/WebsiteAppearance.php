@@ -10,6 +10,7 @@ use App\Support\Website\Theme;
 use App\Support\Website\ThemeRegistry;
 use App\Support\Website\Website;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
@@ -85,6 +86,23 @@ class WebsiteAppearance extends Page
     public function previewLink(string $key): string
     {
         return app(Website::class)->previewLink(tenant(), app(ThemeRegistry::class)->get($key));
+    }
+
+    /** "Activate" on a theme card: a Filament confirmation modal (no browser confirm()). */
+    public function activateThemeAction(): Action
+    {
+        return Action::make('activateTheme')->label(__('Activate'))->requiresConfirmation()->icon('lucide-check')
+            ->modalHeading(fn (array $arguments): string => __('Switch the website to :name?', ['name' => __(app(ThemeRegistry::class)->find((string) ($arguments['theme'] ?? ''))?->name ?? '')]))
+            ->modalDescription(__('Your content, photos and settings are kept. You can switch back at any time.'))
+            ->modalSubmitActionLabel(__('Activate'))
+            ->action(fn (array $arguments) => $this->activate((string) ($arguments['theme'] ?? '')));
+    }
+
+    public function resetBrandingAction(): Action
+    {
+        return Action::make('resetBranding')->label(__('Reset to theme defaults'))->color('gray')->requiresConfirmation()
+            ->modalHeading(__('Use the theme’s own colours and fonts again?'))->modalSubmitActionLabel(__('Reset'))
+            ->action(fn () => $this->resetBranding());
     }
 
     public function activate(string $key): void
