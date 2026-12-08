@@ -7,25 +7,42 @@
     }
     $collage = $collage->unique('src')->values();
     $rating = (float) $website->setting('google_rating', $site);
+    // Optional big platter photo (Sections › Hero › Main image, 1920×900): replaces the collage, fades into the page.
+    $main = $website->images('hero', 'web', $site)[0] ?? null;
+    $slides = collect([[
+        'title' => $website->heading('hero', $website->copy('hero_headline', $site), 'heading', $site),
+        'text' => $website->heading('hero', $website->copy('hero_subtext', $site), 'text', $site),
+        'link' => $website->link('hero', route('tenant.site.menu'), 'link', $site), 'label' => $website->heading('hero', __('Order Now'), 'button', $site),
+    ]])->merge(\App\Models\SiteBlock::query()->shown('hero')->limit(5)->get()->map(fn ($b) => ['title' => $b->title, 'text' => $b->subtitle ?: $b->body, 'link' => $b->link ?: route('tenant.site.menu'), 'label' => $b->link_label ?: __('Order Now')]))->values();
 @endphp
 @push('website-head')
     @foreach ($collage->take(3) as $img)<link rel="preload" as="image" href="{{ $img['src'] }}">@endforeach
 @endpush
-<section class="hx-hero" aria-labelledby="hero-title">
+<section class="hx-hero" aria-labelledby="hero-title" x-data="{ i: 0, n: {{ $slides->count() }}, init() { if (this.n > 1 && ! matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(() => this.i = (this.i + 1) % this.n, 7000) } }">
     <div class="hx-container hx-hero-grid">
         <div class="hx-hero-copy">
-            <h1 id="hero-title" class="hx-h1">{{ $website->copy('hero_headline', $site) }}</h1>
-            <p class="hx-hero-text">{{ $website->copy('hero_subtext', $site) }}</p>
-            <div class="mt-8 flex flex-wrap gap-3">
-                <a href="{{ route('tenant.site.menu') }}" class="hx-btn">{{ __('Order Now') }}</a>
-                @if (\App\Filament\Restaurant\RestaurantResource::moduleOn('reservations'))<a href="{{ route('tenant.site.reservations') }}" class="hx-btn hx-btn-outline">{{ __('Book a Table') }}</a>@endif
-            </div>
+            @foreach ($slides as $k => $slide)
+                <div @if ($k > 0) x-cloak @endif x-show="i === {{ $k }}" x-transition.opacity.duration.500ms>
+                    @if ($k === 0)<h1 id="hero-title" class="hx-h1">{{ $slide['title'] }}</h1>@else<p class="hx-h1" role="heading" aria-level="2">{{ $slide['title'] }}</p>@endif
+                    @if ($slide['text'])<p class="hx-hero-text">{{ $slide['text'] }}</p>@endif
+                    <div class="mt-8 flex flex-wrap gap-3">
+                        <a href="{{ $slide['link'] }}" class="hx-btn">{{ $slide['label'] }}</a>
+                        @if (\App\Filament\Restaurant\RestaurantResource::moduleOn('reservations'))<a href="{{ $website->link('hero', route('tenant.site.reservations'), 'link2', $site) }}" class="hx-btn hx-btn-outline">{{ $website->heading('hero', __('Book a Table'), 'button2', $site) }}</a>@endif
+                    </div>
+                </div>
+            @endforeach
+            @if ($slides->count() > 1)
+                <div class="hx-dots justify-start" role="group" aria-label="{{ __('Slides') }}">@foreach ($slides as $k => $slide)<button type="button" class="hx-dot" :class="i === {{ $k }} && 'is-active'" @click="i = {{ $k }}" aria-label="{{ __('Go to slide :n', ['n' => $k + 1]) }}"></button>@endforeach</div>
+            @endif
             <ul class="hx-hero-facts">
                 @if ($rating > 0)<li><x-ui.icon name="star" class="size-4 fill-current text-[var(--hx-brand)]" /><strong>{{ number_format($rating, 1) }}</strong> {{ __('Google') }}</li>@endif
                 @if ($catalog->items()->contains('is_halal', true))<li><x-ui.icon name="badge-check" class="size-4 text-[var(--hx-brand)]" />{{ __('Halal') }}</li>@endif
                 <li><x-ui.icon name="clock" class="size-4 text-[var(--hx-brand)]" />{{ __('Pickup :n min', ['n' => $website->setting('pickup_minutes', $site) ?? 20]) }}</li>
             </ul>
         </div>
+        @if ($main)
+        <div class="hx-hero-photo" aria-hidden="true"><img src="{{ $main['src'] }}" @if ($main['srcset']) srcset="{{ $main['srcset'] }}" sizes="(min-width: 1024px) 55vw, 100vw" @endif alt="" width="1200" height="900" fetchpriority="high" decoding="async"></div>
+        @else
         <div class="hx-hero-art" aria-hidden="true">
             <svg class="hx-blob" viewBox="0 0 600 560" preserveAspectRatio="xMidYMid meet">
                 <defs><pattern id="hx-mandala" width="90" height="90" patternUnits="userSpaceOnUse"><g fill="none" stroke="#fff" stroke-width="1.2"><circle cx="45" cy="45" r="30" /><circle cx="45" cy="45" r="18" /><path d="M45 5v80M5 45h80M17 17l56 56M73 17L17 73" /></g></pattern></defs>
@@ -38,5 +55,6 @@
                 @endforeach
             </div>
         </div>
+        @endif
     </div>
 </section>

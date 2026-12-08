@@ -2,6 +2,9 @@
      card with a live countdown and a copy-the-code chip, next to a slider of discounted dishes. --}}
 @php
     $offer = \App\Models\SiteBlock::query()->shown('promo')->with('media')->get()->first(fn ($p) => ! $p->ends_at?->isPast());
+    if (! $offer && ($website->sectionRow('promo_banners', $site)['heading'] ?? []) !== []) {
+        $offer = new \App\Models\SiteBlock(['title' => $website->heading('promo_banners', __('Explore our menu and get 20% discount'), 'heading', $site), 'subtitle' => $website->heading('promo_banners', '', 'text', $site), 'link' => $website->link('promo_banners', '', 'link', $site), 'link_label' => $website->heading('promo_banners', '', 'button', $site), 'meta' => ['badge' => $website->heading('promo_banners', __('We provide regular deals and offers'), 'subheading', $site)]]);
+    }
     $sale = $catalog->items()->filter(fn ($i) => (int) $i->compare_at_minor > $i->price_minor)->values();
 @endphp
 @if ($offer)

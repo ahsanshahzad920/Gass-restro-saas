@@ -2,7 +2,7 @@
     "name": "Spice & Heritage",
     "description": "Bright orange and white for desi and heritage kitchens: a dish collage on an orange blob, flower-framed categories, arch-framed product cards, a deals band, a filterable featured grid and a set-meal price band.",
     "preview": "preview.png",
-    "sections": ["top_bar", "header", "hero", "categories", "about", "featured_slider", "promo_banners", "product_tabs", "price_list", "testimonials", "blog", "footer"],
+    "sections": ["top_bar", "header", "hero", "categories", "about", "featured_slider", "promo_banners", "product_tabs", "spotlight", "testimonials", "blog", "price_list", "footer"],
     "defaults": {
         "primary": "#EA580C",
         "accent": "#F97316",
