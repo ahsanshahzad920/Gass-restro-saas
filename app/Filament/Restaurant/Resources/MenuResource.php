@@ -54,21 +54,22 @@ class MenuResource extends RestaurantResource
         $days = [1 => __('Mon'), 2 => __('Tue'), 3 => __('Wed'), 4 => __('Thu'), 5 => __('Fri'), 6 => __('Sat'), 7 => __('Sun')];
 
         return $schema->components([
-            Section::make(__('Menu'))->columns(3)->schema([
+            Section::make(__('Menu'))->columns(3)->columnSpanFull()->schema([
                 Translatable::fields('name', 'Name'),
                 Translatable::fields('description', 'Description', textarea: true, required: false),
                 Toggle::make('is_online')->label(__('Online and table QR'))->default(true),
                 Toggle::make('is_pos')->label(__('On the POS'))->default(true),
                 Toggle::make('is_active')->label(__('Active'))->default(true),
             ]),
-            Section::make(__('Where and when'))->columns(2)->schema([
+            Section::make(__('Where and when'))->columns(2)->columnSpanFull()->schema([
                 CheckboxList::make('branches')->label(__('Branches'))->relationship('branches', 'name')
                     ->helperText(__('None ticked means every branch.')),
                 CheckboxList::make('categories')->label(__('Categories'))->relationship('categories', 'name')->columns(2)->searchable(),
                 Repeater::make('hours')->label(__('Opening hours'))->relationship('hours')->columnSpanFull()->defaultItems(0)
                     ->helperText(__('No hours means the menu is available all day. Hours ending before they start run past midnight.'))
                     ->schema([
-                        CheckboxList::make('weekdays')->label(__('Days'))->options($days)->columns(7)->required()->columnSpanFull(),
+                        CheckboxList::make('weekdays')->label(__('Days'))->options($days)->required()->columnSpanFull()
+                            ->columns(['default' => 4, 'md' => 7])->gridDirection('row'),
                         TimePicker::make('starts_at')->label(__('From'))->seconds(false)->required(),
                         TimePicker::make('ends_at')->label(__('Until'))->seconds(false)->required(),
                     ])->columns(2),
