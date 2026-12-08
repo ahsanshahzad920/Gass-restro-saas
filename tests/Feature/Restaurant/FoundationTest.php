@@ -219,3 +219,21 @@ it('warns on the page and in the owner bell when Firebase push has no service-ac
 
     expect($tenant->owner->fresh()->notifications()->get()->pluck('data.title'))->toContain('Push is off – upload a service account file');
 });
+
+it('keeps time-only fields as typed in a non-UTC restaurant and defaults a new branch to the restaurant country', function (): void {
+    $tenant = restaurant();
+    $tenant->forceFill(['country_code' => 'US', 'timezone' => 'America/New_York'])->save();
+    $tenant->run(fn () => Branch::query()->update(['timezone' => 'America/New_York']));
+    inPanel($tenant);
+    \Filament\Support\Facades\FilamentTimezone::set('America/New_York'); // what the back-office middleware does for this restaurant
+
+    Livewire::test(ManageBranches::class)
+        ->mountAction('create')->assertActionDataSet(['country_code' => 'US'])
+        ->setActionData(['name' => 'Brooklyn', 'slug' => 'brooklyn', 'business_day_cutoff' => '04:00', 'is_active' => true])
+        ->callMountedAction()->assertHasNoActionErrors();
+
+    $branch = Branch::query()->where('slug', 'brooklyn')->firstOrFail();
+    expect($branch->business_day_cutoff)->toBe('04:00:00')->and($branch->country_code)->toBe('US');
+
+    Livewire::test(ManageBranches::class)->mountTableAction('edit', $branch)->assertTableActionDataSet(fn (array $data): bool => str_starts_with((string) $data['business_day_cutoff'], '04:00'));
+});

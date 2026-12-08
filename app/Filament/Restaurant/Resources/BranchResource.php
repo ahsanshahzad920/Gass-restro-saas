@@ -96,7 +96,7 @@ class BranchResource extends RestaurantResource
                     ->description(fn (Branch $record): ?string => $record->is_default ? __('Main branch') : null),
                 TextColumn::make('city')->label(__('City'))->placeholder('—')->toggleable(),
                 TextColumn::make('timezone')->label(__('Timezone'))->placeholder(__('Restaurant timezone'))->toggleable(),
-                TextColumn::make('business_day_cutoff')->label(__('Day ends'))->time('H:i'),
+                TextColumn::make('business_day_cutoff')->label(__('Day ends'))->time('H:i', timezone: 'UTC'),
                 IconColumn::make('is_active')->label(__('Open'))->boolean(),
             ])
             ->filters([TernaryFilter::make('is_active')->label(__('Open'))])

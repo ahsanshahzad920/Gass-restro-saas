@@ -94,6 +94,8 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Time-only fields (opening hours, business day end, booking windows) are wall-clock times: never convert them between timezones.
+        \Filament\Forms\Components\TimePicker::configureUsing(fn (\Filament\Forms\Components\TimePicker $picker) => $picker->timezone('UTC'));
         // Website themes: each folder under resources/themes becomes a view namespace theme-{key}.
         $this->app->make(ThemeRegistry::class)->all();
         Event::subscribe(RecordAuthEvents::class);
