@@ -1,6 +1,6 @@
 @php
     $branch = $catalog->branch();
-    $hours = $branch ? \App\Models\OpeningHour::query()->where('branch_id', $branch->id)->orderBy('weekday')->orderBy('opens_at')->get()->groupBy('weekday') : collect();
+    $hours = $branch ? \App\Support\Website\Hours::week($branch) : collect();
     $days = [1 => __('Monday'), 2 => __('Tuesday'), 3 => __('Wednesday'), 4 => __('Thursday'), 5 => __('Friday'), 6 => __('Saturday'), 7 => __('Sunday')];
     $footerPages = \App\Models\TenantPage::query()->where('is_published', true)->where('show_in_footer', true)->orderBy('sort')->get();
 @endphp

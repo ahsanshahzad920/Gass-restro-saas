@@ -6,7 +6,6 @@ namespace App\Support\Website;
 
 use App\Filament\Restaurant\RestaurantResource;
 use App\Models\MenuItem;
-use App\Models\OpeningHour;
 use App\Support\Money\Money;
 use App\Support\Money\MoneyFormat;
 use App\Support\Seo\OgImage;
@@ -27,7 +26,7 @@ final readonly class Seo
         $site = $this->website->site();
         $branch = $this->catalog->branch();
         $days = [1 => 'Monday', 2 => 'Tuesday', 3 => 'Wednesday', 4 => 'Thursday', 5 => 'Friday', 6 => 'Saturday', 7 => 'Sunday'];
-        $hours = $branch === null ? [] : OpeningHour::query()->where('branch_id', $branch->id)->get()->map(fn (OpeningHour $h): array => [
+        $hours = $branch === null ? [] : Hours::week($branch)->flatten(1)->map(fn (object $h): array => [
             '@type' => 'OpeningHoursSpecification', 'dayOfWeek' => $days[$h->weekday] ?? 'Monday', 'opens' => substr($h->opens_at, 0, 5), 'closes' => substr($h->closes_at, 0, 5),
         ])->all();
         $currency = $tenant?->currency_code;

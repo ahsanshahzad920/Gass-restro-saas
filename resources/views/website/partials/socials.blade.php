@@ -1,5 +1,5 @@
-{{-- Social links from the site settings. Generic icons, no third-party logos. --}}
-@php($icons = ['facebook' => 'thumbs-up', 'instagram' => 'camera', 'youtube' => 'play', 'tiktok' => 'music', 'x' => 'at-sign'])
+{{-- Social links from the site settings: our own simple line glyphs for each network. --}}
+@php($icons = ['facebook' => 'social-facebook', 'instagram' => 'social-instagram', 'youtube' => 'social-youtube', 'tiktok' => 'music', 'x' => 'social-x'])
 @if ($links = array_filter((array) ($site->social_links ?? []), fn ($url) => is_string($url) && str_starts_with($url, 'https://')))
     <ul class="flex items-center gap-2" aria-label="{{ __('Social media') }}">
         @foreach ($links as $network => $url)
