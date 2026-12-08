@@ -26,7 +26,7 @@ final class Website
 
     public const array SECTIONS = [
         'promo_strip', 'top_bar', 'header', 'hero', 'reorder', 'signature', 'flavour_week', 'combos', 'categories', 'quick_menu', 'menu_grid',
-        'build_your_own', 'about', 'story', 'featured_slider', 'promo_banners', 'product_slider', 'product_tabs', 'price_list', 'special_offers',
+        'build_your_own', 'about', 'story', 'featured_slider', 'promo_banners', 'product_slider', 'product_tabs', 'price_list', 'special_offers', 'spotlight',
         'catering', 'marquee', 'team', 'testimonials', 'reviews', 'social_wall', 'blog', 'reservation_map', 'location_hours', 'newsletter', 'footer',
     ];
 
@@ -61,6 +61,8 @@ final class Website
         'flavour_item_id', 'flavour_label', 'combo_category_id', 'byo_item_id',
         // Heritage layout
         'about_title', 'about_text', 'about_card_1', 'about_card_2', 'about_card_3', 'footer_about', 'promo_bar_text', 'sale_title',
+        // Website › Sections pickers: comma-separated menu item ids (empty special_items = automatic).
+        'spotlight_items', 'special_items',
     ];
 
     public function __construct(private readonly ThemeRegistry $themes) {}
@@ -114,21 +116,44 @@ final class Website
         $saved = [];
         foreach ((array) (($site ?? $this->site())->sections ?? []) as $row) {
             if (is_array($row) && in_array($row['key'] ?? null, self::SECTIONS, true)) {
-                $saved[$row['key']] = [
-                    'key' => (string) $row['key'],
-                    'visible' => (bool) ($row['visible'] ?? true),
-                    'heading' => array_filter((array) ($row['heading'] ?? []), is_string(...)),
-                    'subheading' => array_filter((array) ($row['subheading'] ?? []), is_string(...)),
-                ];
+                $saved[$row['key']] = self::row((string) $row['key'], $row);
             }
         }
 
         $theme = app(ThemeRegistry::class)->get(($site ?? $this->site())->theme_key);
         foreach ([...$theme->sections, ...self::SECTIONS] as $key) {
-            $saved[$key] ??= ['key' => $key, 'visible' => true, 'heading' => [], 'subheading' => []];
+            $saved[$key] ??= self::row($key, []);
         }
 
         return array_values($saved);
+    }
+
+    /** Text fields of a section row, one value per language. */
+    public const array ROW_TEXTS = ['heading', 'subheading', 'text', 'button', 'button2'];
+
+    /**
+     * One section row, cleaned: texts per language, two button links, up to 3 feature cards.
+     *
+     * @param  array<string, mixed>  $row
+     * @return array<string, mixed>
+     */
+    public static function row(string $key, array $row): array
+    {
+        $texts = fn (mixed $v): array => array_filter((array) $v, fn ($t): bool => is_string($t) && trim($t) !== '');
+        $out = ['key' => $key, 'visible' => (bool) ($row['visible'] ?? true)];
+        foreach (self::ROW_TEXTS as $field) {
+            $out[$field] = $texts($row[$field] ?? []);
+        }
+        foreach (['link', 'link2'] as $field) {
+            $out[$field] = is_string($row[$field] ?? null) ? trim($row[$field]) : '';
+        }
+        $out['features'] = array_values(array_map(fn (array $f): array => [
+            'icon' => is_string($f['icon'] ?? null) && $f['icon'] !== '' ? $f['icon'] : 'sparkles',
+            'title' => $texts($f['title'] ?? []),
+            'text' => $texts($f['text'] ?? []),
+        ], array_slice(array_values(array_filter((array) ($row['features'] ?? []), is_array(...))), 0, 3)));
+
+        return $out;
     }
 
     /**
@@ -155,18 +180,68 @@ final class Website
         return false;
     }
 
-    /** A section's own heading in the current language, else the theme's wording. */
+    /** A section's own heading (or text, button label) in the current language, else the theme's wording. */
     public function heading(string $section, string $fallback, string $field = 'heading', ?TenantSite $site = null): string
     {
-        foreach ($this->sectionRows($site) as $row) {
-            if ($row['key'] === $section) {
-                $texts = $row[$field === 'subheading' ? 'subheading' : 'heading'];
+        return self::pick((array) ($this->sectionRow($section, $site)[in_array($field, self::ROW_TEXTS, true) ? $field : 'heading'] ?? [])) ?? $fallback;
+    }
 
-                return $texts[app()->getLocale()] ?? $texts[(string) (tenant()->locale ?? 'en')] ?? $fallback;
+    /** @param array<string, string> $texts */
+    public static function pick(array $texts): ?string
+    {
+        return $texts[app()->getLocale()] ?? $texts[(string) (tenant()?->locale ?? 'en')] ?? null;
+    }
+
+    /** A section's button link, else the fallback URL. */
+    public function link(string $section, string $fallback, string $field = 'link', ?TenantSite $site = null): string
+    {
+        $link = (string) ($this->sectionRow($section, $site)[$field] ?? '');
+
+        return $link !== '' ? $link : $fallback;
+    }
+
+    /**
+     * Feature cards of a section (About): icon, title, text; the theme's defaults when none are saved.
+     *
+     * @param  list<array{icon: string, title: string, text: string}>  $defaults
+     * @return list<array{icon: string, title: string, text: string}>
+     */
+    public function features(string $section, array $defaults, ?TenantSite $site = null): array
+    {
+        $saved = [];
+        foreach ((array) ($this->sectionRow($section, $site)['features'] ?? []) as $f) {
+            if (($title = self::pick($f['title'])) !== null) {
+                $saved[] = ['icon' => $f['icon'], 'title' => $title, 'text' => (string) self::pick($f['text'])];
             }
         }
 
-        return $fallback;
+        return $saved !== [] ? $saved : $defaults;
+    }
+
+    /**
+     * Images uploaded in Website › Sections (WebP, resized, with responsive sizes).
+     *
+     * @return list<array{src: string, srcset: string, alt: string}>
+     */
+    public function images(string $collection, string $conversion = 'card', ?TenantSite $site = null): array
+    {
+        return ($site ?? $this->site())->getMedia($collection)->map(fn ($m): array => [
+            'src' => $m->hasGeneratedConversion($conversion) ? $m->getUrl($conversion) : $m->getUrl(),
+            'srcset' => $m->hasGeneratedConversion($conversion) ? (string) $m->getSrcset($conversion) : '',
+            'alt' => (string) ($m->getCustomProperty('alt') ?: ''),
+        ])->values()->all();
+    }
+
+    /** @return array<string, mixed> */
+    public function sectionRow(string $section, ?TenantSite $site = null): array
+    {
+        foreach ($this->sectionRows($site) as $row) {
+            if ($row['key'] === $section) {
+                return $row;
+            }
+        }
+
+        return [];
     }
 
     /** Colours a restaurant can change in Website › Appearance; the rest stays with the theme. */

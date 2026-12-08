@@ -59,6 +59,32 @@ final class Catalog
         return ($offers->isEmpty() ? $this->featured($limit) : $offers)->take($limit)->values();
     }
 
+    /**
+     * Items the owner picked in Website › Sections (comma-separated ids, kept in that order); else the fallback.
+     *
+     * @param  Collection<int, MenuItem>  $fallback
+     * @return Collection<int, MenuItem>
+     */
+    public function picked(?string $ids, Collection $fallback): Collection
+    {
+        $picked = collect(explode(',', (string) $ids))->map(fn ($id) => (int) trim($id))->filter()->unique()
+            ->map(fn (int $id): ?MenuItem => $this->items()->firstWhere('id', $id))->filter()->values();
+
+        return $picked->isNotEmpty() ? $picked : $fallback;
+    }
+
+    /**
+     * Automatic picks: real bestsellers first, then featured dishes.
+     *
+     * @return Collection<int, MenuItem>
+     */
+    public function popular(int $limit = 8): Collection
+    {
+        $best = collect($this->bestsellers())->map(fn (int $id): ?MenuItem => $this->items()->firstWhere('id', $id))->filter();
+
+        return $best->merge($this->featured($limit))->unique('id')->take($limit)->values();
+    }
+
     /** @return Collection<int, MenuItem> */
     public function inCategory(int $categoryId, int $limit = 8): Collection
     {

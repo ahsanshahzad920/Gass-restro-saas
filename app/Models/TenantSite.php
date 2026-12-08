@@ -49,15 +49,17 @@ class TenantSite extends Model implements HasMedia
 
     public function registerMediaConversions(?Media $media = null): void
     {
-        $this->addMediaConversion('web')->performOnCollections('hero', 'about_image', 'flex_bg')->nonQueued()->format('webp')->width(1600);
-        $this->addMediaConversion('card')->performOnCollections('hero_images', 'about_cards')->nonQueued()->format('webp')->width(720);
+        // WebP, resized, with responsive sizes (srcset) for every upload.
+        $this->addMediaConversion('web')->performOnCollections('hero', 'about_image', 'flex_bg')->nonQueued()->format('webp')->width(1920)->withResponsiveImages();
+        $this->addMediaConversion('card')->performOnCollections('hero_images', 'about_cards', 'hero_floats')->nonQueued()->format('webp')->width(720)->withResponsiveImages();
     }
 
     public function registerMediaCollections(): void
     {
         $this->addMediaCollection('logo')->singleFile()->acceptsMimeTypes(['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml']);
         // Heritage layout images: hero collage (up to 6), about photo, about cards (3), offer image, set-meal band.
-        foreach (['hero_images', 'about_cards'] as $many) {
+        // hero_floats: the Dessert hero's floating desserts (up to 4, transparent PNG/WebP).
+        foreach (['hero_images', 'about_cards', 'hero_floats'] as $many) {
             $this->addMediaCollection($many)->acceptsMimeTypes(['image/png', 'image/jpeg', 'image/webp']);
         }
         foreach (['about_image', 'flex_bg'] as $one) {
