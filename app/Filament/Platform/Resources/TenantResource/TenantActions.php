@@ -94,8 +94,8 @@ final class TenantActions
                 ->visible(fn (Tenant $record): bool => ! $record->trashed())
                 ->modalDescription(__('You will see the back office as the owner sees it. Everything you do is logged under your name.'))
                 ->schema([
-                    // Not a login form: the reason must never be autofilled with a saved username, and the password field starts empty.
-                    TextInput::make('reason')->label(__('Reason (logged)'))->required()->minLength(5)->maxLength(255)
+                    // Not a login form: a textarea is never autofilled with a saved username (browsers ignore autocomplete=off on a text input next to a password).
+                    Textarea::make('reason')->rows(2)->label(__('Reason (logged)'))->required()->minLength(5)->maxLength(255)
                         ->autocomplete('off')->extraInputAttributes(['name' => 'impersonation_reason', 'id' => 'impersonation-reason', ...Autofill::IGNORE], merge: true),
                     TextInput::make('password')->label(__('Your password'))->password()->required()->default(null)
                         ->autocomplete('current-password')->extraInputAttributes(['name' => 'impersonation_password_confirm', ...Autofill::IGNORE], merge: true)
