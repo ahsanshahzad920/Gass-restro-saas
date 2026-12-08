@@ -275,3 +275,5 @@
 .dz-scallop svg.dz-img, .dz-post svg.dz-post-img { visibility: hidden; }
 .dz-scallop, .dz-post:has(svg.dz-post-img) { background: var(--dz-surface-2) var(--dz-doodles) center / 160px; }
 .dz-post:has(svg.dz-post-img) .dz-post-body { background: var(--dz-surface); }
+.ws-dessert .dz-drip-footer + .sf { margin-block-start: 0; }
+.ws-dessert .dz-drip-footer + .sf { border-block-start: 0; }
