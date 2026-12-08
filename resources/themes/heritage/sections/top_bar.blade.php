@@ -2,10 +2,10 @@
 <div class="hx-topbar">
     <div class="hx-container flex h-10 items-center justify-between gap-4">
         <p class="hidden items-center gap-4 md:flex">
-            <span class="inline-flex items-center gap-1.5"><x-ui.icon name="clock" class="size-4" />{{ __('Fast pickup in :n min', ['n' => $website->setting('pickup_minutes', $site) ?? 20]) }}</span>
+            <span class="inline-flex items-center gap-1.5"><x-ui.icon name="clock" class="size-4" />{{ $website->setting('delivery_note', $site) ?? __('Fast pickup in :n min', ['n' => $website->setting('pickup_minutes', $site) ?? 20]) }}</span>
             @if ($email = $website->setting('email', $site))<a href="mailto:{{ $email }}" class="inline-flex items-center gap-1.5 hover:underline"><x-ui.icon name="mail" class="size-4" />{{ $email }}</a>@endif
         </p>
-        <p class="mx-auto truncate font-semibold md:mx-0">{{ $website->setting('promo_bar_text', $site) ?? $website->setting('promo_text', $site) ?? __('Order online for pickup or delivery') }}</p>
+        <p class="mx-auto truncate font-semibold md:mx-0">{{ $website->heading('top_bar', $website->setting('promo_bar_text', $site) ?? $website->setting('promo_text', $site) ?? __('Order online for pickup or delivery'), 'text', $site) }}</p>
         <div class="hidden items-center gap-4 md:flex">
             @if (count($languages) > 1)
                 <label class="inline-flex items-center gap-1"><x-ui.icon name="languages" class="size-4" /><span class="sr-only">{{ __('Language') }}</span>

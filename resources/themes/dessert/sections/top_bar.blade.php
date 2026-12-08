@@ -1,7 +1,7 @@
 {{-- Top bar: announcement (Sections › Top bar › Text), support email, coupon line (Sections › Top bar › Small text). --}}
 @php
-    $note = $website->heading('top_bar', $website->setting('promo_bar_text', $site) ?? $website->setting('delivery_note', $site) ?? '', 'text', $site);
-    $coupon = $website->heading('top_bar', '', 'subheading', $site);
+    $note = $website->heading('top_bar', $website->setting('delivery_note', $site) ?? $website->setting('promo_bar_text', $site) ?? '', 'text', $site);
+    $coupon = $website->heading('top_bar', $website->setting('promo_text', $site) ?? '', 'subheading', $site);
     $email = $website->setting('email', $site);
 @endphp
 @if ($note !== '' || $coupon !== '' || $email)
