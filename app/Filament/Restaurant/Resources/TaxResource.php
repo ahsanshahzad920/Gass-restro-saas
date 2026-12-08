@@ -48,7 +48,7 @@ class TaxResource extends RestaurantResource
         return $schema->columns(2)->components([
             TextInput::make('name')->label(__('Name'))->required()->maxLength(60)->placeholder('GST'),
             TextInput::make('rate')->label(__('Rate'))->numeric()->required()->minValue(0)->maxValue(100)->step('0.0001')->suffix('%'),
-            Toggle::make('is_inclusive')->label(__('Included in menu prices'))->default(true)
+            Toggle::make('is_inclusive')->label(__('Included in menu prices'))->default(fn (): bool => \App\Models\Tax::inclusiveByDefault(tenant()?->country_code))
                 ->helperText(__('On for Australian GST. Off when tax is added at the till.')),
             Toggle::make('is_default')->label(__('Apply to new menu items')),
             Toggle::make('is_active')->label(__('Active'))->default(true),

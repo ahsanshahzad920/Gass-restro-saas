@@ -237,3 +237,12 @@ it('keeps time-only fields as typed in a non-UTC restaurant and defaults a new b
 
     Livewire::test(ManageBranches::class)->mountTableAction('edit', $branch)->assertTableActionDataSet(fn (array $data): bool => str_starts_with((string) $data['business_day_cutoff'], '04:00'));
 });
+
+it('defaults a new tax to tax-exclusive prices in the US and Canada, inclusive elsewhere', function (): void {
+    $tenant = restaurant();
+    inPanel($tenant);
+    Livewire::test(ManageTaxes::class)->mountAction('create')->assertActionDataSet(['is_inclusive' => true]);
+
+    $tenant->forceFill(['country_code' => 'US'])->save();
+    Livewire::test(ManageTaxes::class)->mountAction('create')->assertActionDataSet(['is_inclusive' => false]);
+});

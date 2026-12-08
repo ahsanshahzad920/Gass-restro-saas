@@ -53,4 +53,10 @@ class Tax extends Model
     {
         return LogOptions::defaults()->useLogName('taxes')->logFillable()->logOnlyDirty()->dontLogEmptyChanges();
     }
+
+    /** Prices are shown before tax in the US and Canada; elsewhere (AU, NZ, UK, EU…) menu prices include it. */
+    public static function inclusiveByDefault(?string $country): bool
+    {
+        return ! in_array(strtoupper((string) $country), ['US', 'CA'], true);
+    }
 }
