@@ -15,7 +15,6 @@ use App\Enums\PaymentGateway as Key;
 use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\DiningTable;
-use App\Models\OpeningHour;
 use App\Models\Order;
 use App\Models\Tenant;
 use App\Support\Branches\BusinessDay;
@@ -26,6 +25,7 @@ use App\Support\Modules\TenantModules;
 use App\Support\Money\MoneyFormat;
 use App\Support\Payments\PaymentException;
 use App\Support\Payments\RestaurantPayments;
+use App\Support\Website\Hours;
 use App\Support\Website\SiteCart;
 use App\Support\Website\Website;
 use Carbon\CarbonImmutable;
@@ -95,6 +95,7 @@ class CheckoutPage extends Component
         }
         $this->cart = app(SiteCart::class)->lines();
         $this->pay = $this->methods()[0] ?? '';
+        $this->pickWhen();
         // Back from the tracker's "Pay now": continue the card payment of an order that waits for it.
         $resume = $this->payingOrder !== null ? $this->resumable($this->payingOrder) : null;
         $this->payingOrder = $resume?->reference;
@@ -203,7 +204,7 @@ class CheckoutPage extends Component
     /** Delivery by Uber Direct: offered only when connected, the branch has an address and online payment is set up. */
     public function deliveryAvailable(): bool
     {
-        return $this->diningTable() === null && app(UberDirect::class)->unavailableReason($this->branch()) === null;
+        return $this->diningTable() === null && $this->openNow() && app(UberDirect::class)->unavailableReason($this->branch()) === null;
     }
 
     public function deliveryFee(): int
@@ -216,6 +217,7 @@ class CheckoutPage extends Component
         $this->mode = $this->mode === 'delivery' && $this->deliveryAvailable() ? 'delivery' : 'pickup';
         $this->quote = null;
         $this->when = 'asap';
+        $this->pickWhen();
         if (! in_array($this->pay, $this->methods(), true)) {
             $this->pay = $this->methods()[0] ?? '';
         }
@@ -250,29 +252,57 @@ class CheckoutPage extends Component
             && ($this->quote['expires'] === null || CarbonImmutable::parse((string) $this->quote['expires'])->isFuture());
     }
 
+    /** Open now (or no hours set): "As soon as possible" is offered only then. */
+    public function openNow(): bool
+    {
+        return Hours::openNow($this->branch());
+    }
+
     /**
-     * Pickup times for later today, every 15 minutes inside today's opening hours, from now + preparation time.
+     * Pickup times every 15 minutes, from now + preparation time, on the first opening period that is
+     * still ahead (tonight's late hours count as today). Closed now: the next opening day's times.
      *
-     * @return Collection<string, string> "18:30" => "6:30 pm"
+     * @return Collection<string, string> "2026-12-08 18:30" => "6:30 pm" (another day: "Tue 6:30 pm")
      */
     public function slots(): Collection
     {
         $branch = $this->branch();
+        $week = Hours::week($branch);
+        if ($week->isEmpty()) {
+            return collect();
+        }
         $tz = BusinessDay::timezone($branch);
         $prep = (int) (app(Website::class)->setting('pickup_minutes', app(Website::class)->site()) ?? 20);
         $now = CarbonImmutable::now($tz);
         $from = $now->addMinutes($prep + 15 - ($now->minute + $prep) % 15)->second(0);
-        $slots = collect();
-        foreach (OpeningHour::query()->where('branch_id', $branch->id)->where('weekday', $now->isoWeekday())->orderBy('opens_at')->get() as $hour) {
-            $open = $now->setTimeFromTimeString(substr((string) $hour->opens_at, 0, 5));
-            $close = $now->setTimeFromTimeString(substr((string) $hour->closes_at, 0, 5));
-            $close = $close->lessThanOrEqualTo($open) ? $now->endOfDay() : $close;
-            for ($t = $from->greaterThan($open) ? $from : $open->addMinutes($prep); $t->lessThan($close) && $slots->count() < 48; $t = $t->addMinutes(15)) {
-                $slots->put($t->format('H:i'), $t->format(app()->getLocale() === 'en' ? 'g:i a' : 'H:i'));
+        $time = app()->getLocale() === 'en' ? 'g:i a' : 'H:i';
+
+        // From yesterday (its hours may run past midnight) to a week ahead; the first period with times left wins.
+        for ($d = -1; $d < 8; $d++) {
+            $day = $now->startOfDay()->addDays($d);
+            $slots = collect();
+            foreach ($week->get($day->isoWeekday(), collect()) as $hour) {
+                $open = $day->setTimeFromTimeString(substr($hour->opens_at, 0, 5));
+                $close = $day->setTimeFromTimeString(substr($hour->closes_at, 0, 5));
+                $close = $close->lessThanOrEqualTo($open) ? $close->addDay() : $close;
+                for ($t = $from->greaterThan($open) ? $from : $open->addMinutes($prep); $t->lessThan($close) && $slots->count() < 64; $t = $t->addMinutes(15)) {
+                    $slots->put($t->format('Y-m-d H:i'), $t->isSameDay($now) ? $t->format($time) : $t->isoFormat('ddd').' '.$t->format($time));
+                }
+            }
+            if ($slots->isNotEmpty()) {
+                return $slots->sortKeys();
             }
         }
 
-        return $slots;
+        return collect();
+    }
+
+    /** Closed now: the first time slot replaces "As soon as possible". */
+    private function pickWhen(): void
+    {
+        if ($this->when === 'asap' && ! $this->openNow()) {
+            $this->when = (string) ($this->slots()->keys()->first() ?? 'asap');
+        }
     }
 
     /** Validates the form and creates the order. Online payments start "Awaiting payment" (not on the KDS). */
@@ -285,7 +315,7 @@ class CheckoutPage extends Component
             'phone' => [$table ? 'nullable' : 'required', 'string', 'max:32', 'regex:/^[0-9+()\s.-]{6,32}$/'],
             'email' => ['nullable', 'email', 'max:120'],
             'notes' => ['nullable', 'string', 'max:200'],
-            'when' => ['required', 'string', 'in:asap,'.$slots->keys()->implode(',')],
+            'when' => ['required', 'string', 'in:'.($this->openNow() ? 'asap,' : '').$slots->keys()->implode(',')],
             'pay' => ['required', 'in:'.implode(',', $this->methods())],
         ], ['phone.regex' => __('Please enter a valid phone number.'), 'when.in' => __('Please choose a time from the list.'), 'pay.*' => __('Please choose how to pay.')]);
 
@@ -312,7 +342,7 @@ class CheckoutPage extends Component
         RateLimiter::hit($key, 600);
 
         $scheduled = $this->when === 'asap' ? null
-            : CarbonImmutable::now(BusinessDay::timezone($this->branch()))->setTimeFromTimeString($this->when)->utc();
+            : CarbonImmutable::createFromFormat('Y-m-d H:i', $this->when, BusinessDay::timezone($this->branch()))->utc();
 
         $order = app(PlaceOrder::class)->handle($this->branch(), $this->type(), $table ? OrderChannel::TableQr : OrderChannel::Website,
             array_map(fn ($l) => ['menu_item_id' => $l['item'], 'variation_id' => $l['variation'], 'quantity' => $l['quantity'], 'addons' => $l['addons'], 'notes' => ($l['note'] ?? '') !== '' ? $l['note'] : null], $this->cart),

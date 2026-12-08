@@ -101,3 +101,4 @@ label.co-mode:focus-within { outline: 2px solid var(--ws-accent); outline-offset
 .ac-change { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .6rem; align-items: end; margin-block-start: .75rem; }
 .ac-change label { display: grid; gap: .25rem; font-size: .85rem; font-weight: 600; }
 .cd-edit { min-block-size: 2.75rem; padding-inline: .6rem; font-weight: 700; font-size: .9rem; color: var(--ws-accent); text-decoration: underline; }
+.co-closed { align-items: center; color: var(--color-danger-ink, #b42318); display: inline-flex; font-weight: 600; gap: .4rem; }

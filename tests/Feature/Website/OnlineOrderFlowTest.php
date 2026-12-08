@@ -9,12 +9,15 @@ use App\Livewire\Site\CheckoutPage;
 use App\Livewire\Site\OnlineOrderPage;
 use App\Models\Addon;
 use App\Models\AddonGroup;
+use App\Models\Branch;
 use App\Models\Coupon;
 use App\Models\Menu;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\MenuItemVariation;
+use App\Models\OpeningHour;
 use App\Models\Order;
+use Carbon\CarbonImmutable;
 use Livewire\Livewire;
 
 // Regression: a public $add property shadowed add(), so "$wire.add is not a function" and nothing reached the cart.
@@ -88,9 +91,9 @@ it('opens the item sheet from ?add= (and /item/{slug}) on arrival', function ():
 it('offers later-today pickup times inside opening hours and saves the chosen one', function (): void {
     $tenant = withAllModules(restaurant());
     tenancy()->initialize($tenant);
-    $branch = App\Models\Branch::query()->where('is_default', true)->firstOrFail();
+    $branch = Branch::query()->where('is_default', true)->firstOrFail();
     $branch->forceFill(['timezone' => 'Australia/Melbourne'])->save();
-    Carbon\CarbonImmutable::setTestNow(Carbon\CarbonImmutable::parse('2026-12-08 12:02', 'Australia/Melbourne'));
+    CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-08 12:02', 'Australia/Melbourne'));
     $category = MenuCategory::query()->create(['name' => ['en' => 'Grill'], 'is_active' => true]);
     $dish = MenuItem::query()->create(['menu_category_id' => $category->id, 'name' => ['en' => 'Suya'], 'price_minor' => 1500, 'is_active' => true]);
     $line = ['item' => $dish->id, 'name' => 'Suya', 'variation' => null, 'addons' => [], 'quantity' => 1, 'unit' => 1500, 'note' => ''];
@@ -98,13 +101,36 @@ it('offers later-today pickup times inside opening hours and saves the chosen on
     // No opening hours: only "As soon as possible".
     expect(Livewire::test(CheckoutPage::class)->instance()->slots())->toBeEmpty();
 
-    App\Models\OpeningHour::query()->create(['branch_id' => $branch->id, 'weekday' => 2, 'opens_at' => '11:00', 'closes_at' => '15:00']);
+    OpeningHour::query()->create(['branch_id' => $branch->id, 'weekday' => 2, 'opens_at' => '11:00', 'closes_at' => '15:00']);
     $slots = Livewire::test(CheckoutPage::class)->instance()->slots();
-    expect($slots->keys()->first())->toBe('12:30')->and($slots->keys()->last())->toBe('14:45');
+    expect($slots->keys()->first())->toBe('2026-12-08 12:30')->and($slots->keys()->last())->toBe('2026-12-08 14:45');
 
     Livewire::test(CheckoutPage::class)->set('cart', [$line])->set('name', 'Ada')->set('phone', '+61 400 000 000')
-        ->set('when', '23:00')->call('place')->assertHasErrors(['when'])
-        ->set('when', '13:15')->call('place')->assertHasNoErrors();
+        ->set('when', '2026-12-08 23:00')->call('place')->assertHasErrors(['when'])
+        ->set('when', '2026-12-08 13:15')->call('place')->assertHasNoErrors();
     expect(Order::query()->latest('id')->firstOrFail()->scheduled_for?->setTimezone('Australia/Melbourne')->format('H:i'))->toBe('13:15');
-    Carbon\CarbonImmutable::setTestNow();
+    CarbonImmutable::setTestNow();
+});
+
+it('when closed, offers the next opening times from the menu hours and blocks "as soon as possible"', function (): void {
+    $tenant = withAllModules(restaurant());
+    tenancy()->initialize($tenant);
+    Branch::query()->update(['timezone' => 'America/New_York']);
+    // 4 am on Tuesday in New York; the only hours are the online menu's, 12 pm – 2 am every day.
+    CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-08 04:00', 'America/New_York'));
+    $category = MenuCategory::query()->create(['name' => ['en' => 'Grill'], 'is_active' => true]);
+    $menu = Menu::query()->create(['name' => ['en' => 'All day'], 'is_active' => true, 'is_online' => true]);
+    $menu->categories()->sync([$category->id]);
+    $menu->hours()->create(['weekdays' => [1, 2, 3, 4, 5, 6, 7], 'starts_at' => '12:00', 'ends_at' => '02:00']);
+    $dish = MenuItem::query()->create(['menu_category_id' => $category->id, 'name' => ['en' => 'Suya'], 'price_minor' => 1500, 'is_active' => true]);
+    $line = ['item' => $dish->id, 'name' => 'Suya', 'variation' => null, 'addons' => [], 'quantity' => 1, 'unit' => 1500, 'note' => ''];
+
+    $page = Livewire::test(CheckoutPage::class)->set('cart', [$line]);
+    expect($page->instance()->openNow())->toBeFalse()
+        ->and($page->instance()->slots()->keys()->first())->toBe('2026-12-08 12:20') // opens 12:00 + 20 min preparation
+        ->and($page->get('when'))->toBe('2026-12-08 12:20');
+    $page->assertSee(__('Closed now — order for later'))->assertDontSee(__('As soon as possible (~:n min)', ['n' => 20]));
+
+    $page->set('name', 'Ada')->set('phone', '+1 212 555 0100')->set('when', 'asap')->call('place')->assertHasErrors(['when']);
+    CarbonImmutable::setTestNow();
 });

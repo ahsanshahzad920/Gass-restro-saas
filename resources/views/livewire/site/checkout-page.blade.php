@@ -86,13 +86,18 @@
                             @endif
                         @else
                         @if ($hours['label'] !== '')<p class="co-hint">{{ $hours['label'] }}</p>@endif
+                        @php
+                            $open = $this->openNow();
+                            $laterToday = $slots->isNotEmpty() && str_starts_with((string) $slots->keys()->first(), now(\App\Support\Branches\BusinessDay::timezone($this->branch()))->toDateString());
+                        @endphp
+                        @unless ($open)<p class="co-hint co-closed" role="status"><x-ui.icon name="clock" class="size-4" />{{ __('Closed now — order for later') }}</p>@endunless
                         <fieldset class="co-when">
                             <legend class="co-label">{{ __('Pickup time') }}</legend>
-                            <label @class(['co-pill', 'is-on' => $when === 'asap'])><input type="radio" class="sr-only" wire:model.live="when" value="asap">{{ __('As soon as possible (~:n min)', ['n' => $prep]) }}</label>
+                            @if ($open)<label @class(['co-pill', 'is-on' => $when === 'asap'])><input type="radio" class="sr-only" wire:model.live="when" value="asap">{{ __('As soon as possible (~:n min)', ['n' => $prep]) }}</label>@endif
                             @if ($slots->isNotEmpty())
-                                <label @class(['co-pill co-slot', 'is-on' => $when !== 'asap'])><span>{{ __('Later today') }}</span>
+                                <label @class(['co-pill co-slot', 'is-on' => $when !== 'asap'])><span>{{ $laterToday ? __('Later today') : __('Next opening') }}</span>
                                     <select wire:model.live="when" class="input" aria-label="{{ __('Pickup time') }}">
-                                        <option value="asap">{{ __('Choose a time') }}</option>
+                                        @if ($open)<option value="asap">{{ __('Choose a time') }}</option>@endif
                                         @foreach ($slots as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach
                                     </select></label>
                             @endif
