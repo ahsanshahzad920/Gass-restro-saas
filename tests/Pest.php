@@ -15,7 +15,6 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Support\Modules\ModuleRegistry;
 use App\Support\Modules\TenantModules;
-use Database\Seeders\DatabaseSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -31,7 +30,6 @@ pest()->extend(TestCase::class)->use(RefreshDatabase::class)->in('Feature');
 
 pest()->beforeEach(function (): void {
     $this->withoutVite();
-    $this->seed(DatabaseSeeder::class);
 })->in('Feature/Access', 'Feature/Domains', 'Feature/Tenants', 'Feature/Restaurant', 'Feature/Website', 'Feature/Payments');
 
 afterEach(function (): void {
