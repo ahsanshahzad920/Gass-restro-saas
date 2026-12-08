@@ -70,7 +70,8 @@ class BranchResource extends RestaurantResource
                 TextInput::make('city')->label(__('City'))->maxLength(96),
                 TextInput::make('region')->label(__('State or region'))->maxLength(96),
                 TextInput::make('postal_code')->label(__('Postcode'))->maxLength(24),
-                TextInput::make('country_code')->label(__('Country code'))->length(2)->placeholder('AU'),
+                TextInput::make('country_code')->label(__('Country code'))->length(2)
+                    ->default(fn (): ?string => tenant()?->country_code)->placeholder(fn (): string => (string) (tenant()?->country_code ?: 'AU')),
             ]),
             Section::make(__('Trading day'))->columns(2)->schema([
                 Select::make('timezone')->label(__('Timezone'))->searchable()
