@@ -395,3 +395,11 @@ img.hc-plate { animation-iteration-count: 3; }
 @media (min-width: 900px) { .hx-spot-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .hx-spot .hc-name { font-size: 22px; }
 .hx-spot .hc-desc { -webkit-line-clamp: 3; }
+
+/* Hero with no image and no dish photos: quiet line-art on the theme pattern */
+.hx-hero-empty { align-items: center; aspect-ratio: 1; background: radial-gradient(circle, #fff 0 55%, transparent 56%), repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--hx-brand) 7%, transparent) 0 10deg, transparent 10deg 20deg); border-radius: 999px; color: color-mix(in srgb, var(--hx-brand) 45%, #fff); display: grid; justify-self: center; max-width: 30rem; padding: 12%; width: 100%; }
+.hx-hero-empty svg { height: auto; width: 100%; }
+@media (max-width: 1023px) { .hx-hero-empty { max-width: 18rem; margin-bottom: 2rem; } }
+/* Category without a photo: its initial */
+.hx-cat-initial { align-items: center; aspect-ratio: 1; background: #fff; border-radius: 999px; color: var(--hx-brand); display: grid; font-family: 'Merriweather', serif; font-size: 2.4rem; font-weight: 700; justify-items: center; width: 64%; }
+.hx-cat:hover .hx-cat-initial { color: #c2410c; }

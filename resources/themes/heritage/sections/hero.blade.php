@@ -42,6 +42,10 @@
         </div>
         @if ($main)
         <div class="hx-hero-photo" aria-hidden="true"><img src="{{ $main['src'] }}" @if ($main['srcset']) srcset="{{ $main['srcset'] }}" sizes="(min-width: 1024px) 55vw, 100vw" @endif alt="" width="1200" height="900" fetchpriority="high" decoding="async"></div>
+        @elseif ($collage->isEmpty())
+        <div class="hx-hero-empty" aria-hidden="true">
+            <svg viewBox="0 0 400 400" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="200" cy="210" r="130" /><circle cx="200" cy="210" r="96" stroke-dasharray="2 10" /><path d="M168 70c-10 14 10 22 0 36M200 62c-10 14 10 22 0 36M232 70c-10 14 10 22 0 36" /><path d="M40 150v120M30 150v34c0 8 20 8 20 0v-34M360 150c-16 18-16 52 0 60v60" /></g></svg>
+        </div>
         @else
         <div class="hx-hero-art" aria-hidden="true">
             <svg class="hx-blob" viewBox="0 0 600 560" preserveAspectRatio="xMidYMid meet">
