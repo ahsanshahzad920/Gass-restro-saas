@@ -111,3 +111,14 @@ it('gives every page a preview image and its own description, and fills JSON-LD 
         ->assertSee('"GeoCoordinates"', false)->assertSee('"OpeningHoursSpecification"', false)->assertSee('"image":', false);
     $this->get(central())->assertSee('name="description"', false)->assertSee('property="og:image"', false);
 });
+
+it('keeps an unpublished site open but noindex on every page, menu included', function (): void {
+    $tenant = withAllModules(restaurant());
+    $tenant->run(fn () => \App\Models\TenantSite::query()->update(['is_published' => false]));
+
+    foreach (['', 'about', 'menu', 'reservations'] as $page) {
+        $this->get(site($tenant, $page))->assertOk()->assertSee('<meta name="robots" content="noindex">', false);
+    }
+    $tenant->run(fn () => \App\Models\TenantSite::query()->update(['is_published' => true]));
+    $this->get(site($tenant, 'menu'))->assertOk()->assertDontSee('<meta name="robots" content="noindex">', false);
+});

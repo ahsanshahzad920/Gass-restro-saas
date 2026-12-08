@@ -23,7 +23,8 @@
     <meta name="twitter:image" content="{{ $previewImage }}">
 @endif
 <meta name="twitter:card" content="summary_large_image">
-@if ($website->previewing() || request()->routeIs('tenant.site.checkout', 'tenant.site.order'))
+{{-- Unpublished site: still open to everyone with the link, but no page (menu and ordering included) is indexed. --}}
+@if ($website->previewing() || ! $site->is_published || request()->routeIs('tenant.site.checkout', 'tenant.site.order'))
     <meta name="robots" content="noindex">
 @endif
 <link rel="icon" href="{{ $favicon ?: asset('brand/icon.svg') }}">

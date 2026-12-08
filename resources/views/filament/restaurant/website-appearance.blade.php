@@ -9,7 +9,7 @@
                     {{ __('Your website is on:') }} <a href="{{ tenant()->url() }}" target="_blank" rel="noopener" class="font-semibold underline">{{ tenant()->url() }}</a>
                 @else
                     {{-- Unpublished: visitors still see the site, but search engines are kept away until it is published. --}}
-                    {{ __('Your website is live but hidden from search engines:') }} <a href="{{ tenant()->url() }}" target="_blank" rel="noopener" class="font-semibold underline">{{ tenant()->url() }}</a>.
+                    {{ __('Your website is open to anyone with the link (full site, menu and ordering) but hidden from search engines:') }} <a href="{{ tenant()->url() }}" target="_blank" rel="noopener" class="font-semibold underline">{{ tenant()->url() }}</a>.
                     {{ __('Publish it in Website settings to let Google list it.') }}
                 @endif
             </p>
