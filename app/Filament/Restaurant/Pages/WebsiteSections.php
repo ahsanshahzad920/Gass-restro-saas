@@ -173,21 +173,53 @@ class WebsiteSections extends Page
     }
 
     /**
-     * Where each section's content is edited.
+     * Sections whose content is a list kept elsewhere: [url, link label].
      *
-     * @return array<string, string>
+     * @return array<string, array{0: string, 1: string}>
      */
     public function contentLinks(): array
     {
         $panel = fn (string $page): string => url('manage/'.tenant()?->slug.'/'.$page);
 
         return [
-            'hero' => $panel('website/hero-slides'), 'promo_banners' => $panel('website/promo-banners'), 'testimonials' => $panel('website/testimonials'),
-            'team' => $panel('website/team'), 'blog' => $panel('website/posts'), 'about' => $panel('website/settings'), 'top_bar' => $panel('website/settings'),
-            'footer' => $panel('website/settings'), 'reservation_map' => $panel('reservation-settings'),
-            'categories' => $panel('categories'), 'featured_slider' => $panel('menu-items'), 'product_slider' => $panel('menu-items'), 'product_tabs' => $panel('categories'),
-            'price_list' => $panel('menu-items'), 'special_offers' => $panel('menu-items'), 'newsletter' => $panel('website/subscribers'),
+            'hero' => [$panel('website/hero-slides'), __('Manage slides →')],
+            'promo_banners' => [$panel('website/promo-banners'), __('Manage banners →')],
+            'testimonials' => [$panel('website/testimonials'), __('Manage testimonials →')],
+            'blog' => [$panel('website/posts'), __('Manage posts →')],
+            'team' => [$panel('website/team'), __('Manage team →')],
+            'categories' => [$panel('categories'), __('Manage categories →')],
         ];
+    }
+
+    /**
+     * What the live site shows when a field is left empty: the active theme's own wording.
+     *
+     * @return array<string, string>
+     */
+    public function defaults(string $key): array
+    {
+        $website = app(Website::class);
+        $site = $website->site();
+        $dessert = $site->theme_key === 'dessert';
+        $map = [
+            'top_bar' => ['text' => (string) ($website->setting('promo_bar_text', $site) ?? $website->setting('promo_text', $site) ?? __('Order online for pickup or delivery'))],
+            'hero' => ['heading' => $website->copy('hero_headline', $site), 'text' => $website->copy('hero_subtext', $site), 'button' => $dessert ? __('Discover more') : __('Order Now'), 'button2' => $dessert ? __('Book a table') : __('Book a Table'), 'link' => '/menu', 'link2' => '/reservations'],
+            'categories' => ['heading' => $dessert ? __('Featured categories') : __('Featured Food Categories'), 'subheading' => $dessert ? __('Sweet picks') : __('Menu')],
+            'about' => ['heading' => $website->copy('about_title', $site), 'subheading' => $dessert ? __('About us') : __('Our story'), 'text' => $website->copy('about_text', $site), 'button' => __('Read our story'), 'link' => '/about'],
+            'featured_slider' => ['heading' => $dessert ? __('Our special items') : $website->copy('featured_heading', $site), 'subheading' => $dessert ? __('Today’s specials') : __('From our kitchen')],
+            'promo_banners' => ['heading' => __('Explore our menu and get 20% discount'), 'subheading' => __('We provide regular deals and offers')],
+            'product_tabs' => ['heading' => $dessert ? __('Featured items') : __('Our featured dishes'), 'subheading' => $dessert ? __('Fresh from the counter') : __('Most loved'), 'button' => __('View full menu'), 'link' => '/menu'],
+            'spotlight' => ['heading' => $dessert ? __('In the spotlight') : __('Chef’s spotlight'), 'subheading' => __('Flexible prices')],
+            'testimonials' => ['heading' => $dessert ? __('What our guests say') : __('What Our Customers Say'), 'subheading' => $dessert ? __('Testimonials') : __('Reviews')],
+            'blog' => ['heading' => $dessert ? __('Read our blog post') : __('Read Our Blog Post'), 'subheading' => $dessert ? __('From our kitchen') : __('Stories'), 'button' => __('Show all')],
+        ];
+
+        return $map[$key] ?? [];
+    }
+
+    public function hasImage(string $collection): bool
+    {
+        return app(Website::class)->site()->getMedia($collection)->isNotEmpty();
     }
 
     public function supported(string $key): bool

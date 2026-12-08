@@ -9,6 +9,7 @@
         @foreach ($rows as $i => $row)
             @php($key = $row['key'])
             @php($fields = $this->fieldLabels($key))
+            @php($defaults = $this->editing === $key ? $this->defaults($key) : [])
             <li class="panel p-3" data-key="{{ $key }}" x-sort:item wire:key="section-{{ $key }}" @unless ($this->supported($key)) x-show="all" x-cloak @endunless>
                 <div class="flex flex-wrap items-center gap-3">
                     <span x-sort:handle class="grid size-9 cursor-grab place-items-center text-ink-soft" aria-hidden="true"><x-ui.icon name="grip-vertical" class="size-5" /></span>
@@ -20,8 +21,9 @@
                         <span class="pill">{{ __('Not used by this theme') }}</span>
                     @endunless
                     <span class="ms-auto flex items-center gap-1">
-                        @if (isset($links[$key]))<a href="{{ $links[$key] }}" class="btn btn-quiet min-h-9 px-3 text-sm">{{ __('Edit content') }}</a>@endif
-                        <button type="button" class="btn btn-quiet min-h-9 px-3 text-sm" wire:click="$set('editing', '{{ $this->editing === $key ? '' : $key }}')" aria-expanded="{{ $this->editing === $key ? 'true' : 'false' }}">{{ __('Edit') }}</button>
+                        @if ($key === 'hero' && ! $this->hasImage('hero'))<span class="pill">{{ __('Upload a hero image (1920×900)') }}</span>@endif
+                        <button type="button" class="btn btn-quiet min-h-9 px-3 text-sm" wire:click="$set('editing', '{{ $this->editing === $key ? '' : $key }}')" aria-expanded="{{ $this->editing === $key ? 'true' : 'false' }}">{{ __('Edit texts & images') }}</button>
+                        @if (isset($links[$key]))<a href="{{ $links[$key][0] }}" class="btn btn-quiet min-h-9 px-3 text-sm">{{ $links[$key][1] }}</a>@endif
                         <button type="button" class="btn btn-quiet min-h-9 px-2" wire:click="move({{ $i }}, -1)" @disabled($i === 0) aria-label="{{ __('Move :name up', ['name' => $labels[$key] ?? $key]) }}"><x-ui.icon name="chevron-up" class="size-4" /></button>
                         <button type="button" class="btn btn-quiet min-h-9 px-2" wire:click="move({{ $i }}, 1)" @disabled($i === count($rows) - 1) aria-label="{{ __('Move :name down', ['name' => $labels[$key] ?? $key]) }}"><x-ui.icon name="chevron-down" class="size-4" /></button>
                     </span>
@@ -35,18 +37,19 @@
                                 @foreach ($fields as $field => $label)
                                     <label @class(['grid gap-1', 'sm:col-span-2' => $field === 'text'])><span class="text-sm font-medium">{{ $label }}</span>
                                         @if ($field === 'text')
-                                            <textarea class="input min-h-20" maxlength="600" dir="auto" wire:model="rows.{{ $i }}.{{ $field }}.{{ $code }}"></textarea>
+                                            <textarea class="input min-h-20" maxlength="600" dir="auto" placeholder="{{ $defaults[$field] ?? '' }}" wire:model.live.debounce.400ms="rows.{{ $i }}.{{ $field }}.{{ $code }}"></textarea>
                                         @else
-                                            <input type="text" class="input" maxlength="{{ in_array($field, ['button', 'button2'], true) ? 40 : 200 }}" dir="auto" wire:model="rows.{{ $i }}.{{ $field }}.{{ $code }}">
+                                            <input type="text" class="input" maxlength="{{ in_array($field, ['button', 'button2'], true) ? 40 : 200 }}" dir="auto" placeholder="{{ $defaults[$field] ?? '' }}" wire:model.live.debounce.400ms="rows.{{ $i }}.{{ $field }}.{{ $code }}">
                                         @endif
+                                        @if (blank($row[$field][$code] ?? null) && filled($defaults[$field] ?? null))<span class="text-xs text-ink-soft">{{ __('Using theme default') }}</span>@endif
                                     </label>
                                 @endforeach
                             </fieldset>
                         @endforeach
                         @unless ($key === 'top_bar')
                             <div class="grid gap-3 sm:grid-cols-2">
-                                <label class="grid gap-1"><span class="text-sm font-medium">{{ __('Button link') }}</span><input type="text" class="input" maxlength="300" placeholder="/menu" wire:model="rows.{{ $i }}.link"></label>
-                                <label class="grid gap-1"><span class="text-sm font-medium">{{ __('Second button link') }}</span><input type="text" class="input" maxlength="300" placeholder="/reservations" wire:model="rows.{{ $i }}.link2"></label>
+                                <label class="grid gap-1"><span class="text-sm font-medium">{{ __('Button link') }}</span><input type="text" class="input" maxlength="300" placeholder="{{ $defaults['link'] ?? '/menu' }}" wire:model="rows.{{ $i }}.link"></label>
+                                <label class="grid gap-1"><span class="text-sm font-medium">{{ __('Second button link') }}</span><input type="text" class="input" maxlength="300" placeholder="{{ $defaults['link2'] ?? '' }}" wire:model="rows.{{ $i }}.link2"></label>
                             </div>
                         @endunless
 
@@ -75,6 +78,7 @@
                         @foreach ($images[$key] ?? [] as $collection => [$label, $hint, $max])
                             <fieldset class="grid gap-2 border-t border-line pt-3">
                                 <legend class="text-sm font-semibold">{{ __($label) }}</legend>
+                                @if (! $this->hasImage($collection))<p class="text-sm font-medium text-warning-700">{{ __('No image yet: the site shows a neutral placeholder.') }}</p>@endif
                                 <p class="text-sm text-ink-soft">{{ __('Recommended: :size. Up to :n. Saved as WebP, resized, with sizes for phones.', ['size' => $hint, 'n' => $max]) }}</p>
                                 <div class="flex flex-wrap gap-2">
                                     @foreach ($this->media($collection) as $m)
