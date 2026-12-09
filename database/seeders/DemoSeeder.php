@@ -51,6 +51,9 @@ class DemoSeeder extends Seeder
 
         $baobab = $this->restaurant('baobab-table', 'Baobab Table', 'owner@example.com', 'Amara Okafor', 'AUD', 'Australia/Melbourne', 'AU');
         $baobabIsNew = $this->isNew($baobab);
+        // The demo plan first: a new restaurant starts on a starter plan that allows one branch,
+        // and the block below opens a second one.
+        $this->allModules($baobab);
         $baobab->run(function () use ($baobab, $baobabIsNew): void {
             // An existing restaurant keeps its own branch details and settings.
             if ($baobabIsNew) {
@@ -74,7 +77,6 @@ class DemoSeeder extends Seeder
             $this->staff($baobab, 'kitchen@example.com', 'Tunde Bello', TenantRole::Kitchen);
         });
 
-        $this->allModules($baobab);
         $baobab->run(function (): void {
             Demo\CatalogDemo::run();
             Demo\FloorsDemo::run();
