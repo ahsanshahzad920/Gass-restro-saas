@@ -85,9 +85,15 @@
                                         <span class="relative" wire:key="media-{{ $m['id'] }}"><img src="{{ $m['url'] }}" alt="" class="size-24 rounded-lg border border-line object-cover"><button type="button" class="absolute end-1 top-1 grid size-7 place-items-center rounded-full bg-white shadow" wire:click="removeImage({{ $m['id'] }})" wire:confirm="{{ __('Remove this image?') }}" aria-label="{{ __('Remove image') }}"><x-ui.icon name="x" class="size-4" /></button></span>
                                     @endforeach
                                 </div>
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <input type="file" accept="image/png,image/jpeg,image/webp" @if ($max > 1) multiple @endif wire:model="uploads.{{ $collection }}" aria-label="{{ __($label) }}">
-                                    <x-filament::button color="gray" wire:click="upload('{{ $key }}', '{{ $collection }}')" wire:loading.attr="disabled">{{ __('Upload') }}</x-filament::button>
+                                <div class="flex flex-wrap items-center gap-2" wire:key="upload-row-{{ $collection }}">
+                                    {{-- A stable key: without one, Livewire can morph this input away while its
+                                         upload is still in flight, and the upload then fails in the browser. --}}
+                                    <input type="file" wire:key="upload-input-{{ $collection }}"
+                                           accept="image/png,image/jpeg,image/webp,.jpg,.jpeg,.jfif,.png,.webp"
+                                           @if ($max > 1) multiple @endif
+                                           wire:model="uploads.{{ $collection }}" aria-label="{{ __($label) }}">
+                                    <x-filament::button color="gray" wire:click="upload('{{ $key }}', '{{ $collection }}')" wire:loading.attr="disabled" wire:target="upload('{{ $key }}', '{{ $collection }}'), uploads.{{ $collection }}">{{ __('Upload') }}</x-filament::button>
+                                    <span class="text-sm text-ink-soft" wire:loading wire:target="uploads.{{ $collection }}">{{ __('Reading the file…') }}</span>
                                 </div>
                                 @error("uploads.{$collection}")<p class="text-sm text-danger-600">{{ $message }}</p>@enderror
                                 @error("uploads.{$collection}.*")<p class="text-sm text-danger-600">{{ $message }}</p>@enderror
@@ -180,9 +186,11 @@
                                         <button type="button" class="btn btn-quiet" wire:click="removeImage({{ $m['id'] }})" wire:confirm="{{ __('Remove this video?') }}"><x-ui.icon name="trash-2" class="size-4" />{{ __('Remove') }}</button>
                                     </div>
                                 @endforeach
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <input type="file" accept="video/mp4,video/webm" wire:model="uploads.{{ \App\Filament\Restaurant\Pages\WebsiteSections::VIDEO_COLLECTION }}" aria-label="{{ __('Hero background video') }}">
-                                    <x-filament::button color="gray" wire:click="uploadVideo" wire:loading.attr="disabled">{{ __('Upload video') }}</x-filament::button>
+                                <div class="flex flex-wrap items-center gap-2" wire:key="upload-row-video">
+                                    <input type="file" wire:key="upload-input-video" accept="video/mp4,video/webm,.mp4,.webm"
+                                           wire:model="uploads.{{ \App\Filament\Restaurant\Pages\WebsiteSections::VIDEO_COLLECTION }}" aria-label="{{ __('Hero background video') }}">
+                                    <x-filament::button color="gray" wire:click="uploadVideo" wire:loading.attr="disabled" wire:target="uploadVideo, uploads.{{ \App\Filament\Restaurant\Pages\WebsiteSections::VIDEO_COLLECTION }}">{{ __('Upload video') }}</x-filament::button>
+                                    <span class="text-sm text-ink-soft" wire:loading wire:target="uploads.{{ \App\Filament\Restaurant\Pages\WebsiteSections::VIDEO_COLLECTION }}">{{ __('Reading the file…') }}</span>
                                 </div>
                                 @error('uploads.'.\App\Filament\Restaurant\Pages\WebsiteSections::VIDEO_COLLECTION)<p class="text-sm text-danger-600">{{ $message }}</p>@enderror
                             </fieldset>

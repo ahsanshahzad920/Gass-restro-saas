@@ -50,7 +50,12 @@ class WebsiteGalleryResource extends RestaurantResource
     public static function form(Schema $schema): Schema
     {
         return $schema->columns(2)->components([
-            SpatieMediaLibraryFileUpload::make('image')->label(__('Photo'))->collection('image')->image()->maxSize(5120)->imageEditor()->required()->columnSpanFull(),
+            // Most browsers send a .jfif (a JPEG) as application/octet-stream, so an image/* filter
+            // alone turns it away. What the file really is still decides: the media collection only
+            // accepts PNG, JPEG and WebP, read from the file's own content.
+            SpatieMediaLibraryFileUpload::make('image')->label(__('Photo'))->collection('image')
+                ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp', 'application/octet-stream'])
+                ->maxSize(5120)->imageEditor()->required()->columnSpanFull(),
             Translatable::fields('caption', 'Caption', required: false),
             Toggle::make('is_visible')->label(__('Show on the website'))->default(true),
         ]);

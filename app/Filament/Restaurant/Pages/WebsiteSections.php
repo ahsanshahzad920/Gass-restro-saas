@@ -12,9 +12,12 @@ use App\Support\Website\Website;
 use BackedEnum;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
+use Throwable;
 use UnitEnum;
 
 /**
@@ -142,21 +145,90 @@ class WebsiteSections extends Page
         return app(Website::class)->site()->getMedia($collection)->map(fn (Media $m) => ['id' => $m->id, 'url' => $m->getUrl($m->hasGeneratedConversion('card') ? 'card' : ($m->hasGeneratedConversion('web') ? 'web' : '')), 'collection' => $collection])->all();
     }
 
+    /** The picture formats a slot takes, by what the file really is, and the extension each is saved as. */
+    public const array IMAGE_TYPES = [IMAGETYPE_JPEG => 'jpg', IMAGETYPE_PNG => 'png', IMAGETYPE_WEBP => 'webp'];
+
+    public const int IMAGE_MAX_KB = 8192;
+
+    /**
+     * Save the pictures chosen for one slot.
+     *
+     * What a slot hands back depends on how many pictures it takes: a one-picture slot has no
+     * `multiple` on its input, so Livewire gives a single file, not a list. Both are wrapped into a
+     * list here — casting the file object itself to an array would give its properties, and the
+     * first of those is a string, which is what used to break every one-picture slot.
+     *
+     * A file is judged by its content, not by its name or by what the browser called it: Livewire
+     * hands over a temporary `.bin` file, and a .jfif is a JPEG that most browsers send as
+     * application/octet-stream. Nothing is saved unless every chosen file passes.
+     */
     public function upload(string $section, string $collection): void
     {
         abort_unless(static::canAccess() && isset(self::IMAGES[$section][$collection]), 403);
-        $this->validate(["uploads.{$collection}" => ['required'], "uploads.{$collection}.*" => ['image', 'mimes:jpg,jpeg,png,webp', 'max:8192']], [], ["uploads.{$collection}.*" => __('image')]);
-        $site = app(Website::class)->site();
+        $field = "uploads.{$collection}";
+        $this->resetErrorBag($field);
+
         $max = self::IMAGES[$section][$collection][2];
-        foreach (array_slice((array) $this->uploads[$collection], 0, $max) as $file) {
-            $site->addMedia($file->getRealPath())->usingFileName(Str::random(12).'.'.$file->getClientOriginalExtension())->toMediaCollection($collection);
+        $files = array_values(array_filter(
+            Arr::wrap($this->uploads[$collection] ?? []),
+            fn (mixed $file): bool => $file instanceof TemporaryUploadedFile,
+        ));
+
+        if ($files === []) {
+            $this->fail($field, __('Choose a picture first.'));
+
+            return;
         }
+
+        // Every file is checked before any of them is saved, so a bad one cannot leave half a slot.
+        $checked = [];
+        foreach (array_slice($files, 0, $max) as $file) {
+            // getimagesize reads the file's own header, so a .bin or a .jfif is judged on content.
+            $size = @getimagesize($file->getRealPath());
+            $extension = is_array($size) ? (self::IMAGE_TYPES[$size[2]] ?? null) : null;
+            if ($extension === null) {
+                $this->fail($field, __('":name" is not a JPG, PNG or WebP picture.', ['name' => $file->getClientOriginalName()]));
+
+                return;
+            }
+            if ($file->getSize() > self::IMAGE_MAX_KB * 1024) {
+                $this->fail($field, __('":name" is larger than :n MB.', ['name' => $file->getClientOriginalName(), 'n' => (int) (self::IMAGE_MAX_KB / 1024)]));
+
+                return;
+            }
+            $checked[] = [$file, $extension];
+        }
+
+        $site = app(Website::class)->site();
+        try {
+            foreach ($checked as [$file, $extension]) {
+                // Copied under its real extension first: the media library reads the file from disk
+                // to decide what it is, and a `.bin` is not a picture to it.
+                $path = tempnam(sys_get_temp_dir(), 'ws').'.'.$extension;
+                copy($file->getRealPath(), $path);
+                $site->addMedia($path)->usingFileName(Str::random(12).'.'.$extension)->toMediaCollection($collection);
+            }
+        } catch (Throwable $e) {
+            report($e);
+            $this->fail($field, __('The picture could not be saved. Please try again.'));
+
+            return;
+        }
+
         // Keep the newest ones when there are more than the section uses.
         $site->getMedia($collection)->sortByDesc('id')->slice($max)->each->delete();
         $site->touch();
         Website::bump();
         unset($this->uploads[$collection]);
+        $site->refresh();
         Notification::make()->success()->title(__('Image saved'))->send();
+    }
+
+    /** Say why nothing was saved, both beside the slot and as a notification. */
+    private function fail(string $field, string $message): void
+    {
+        $this->addError($field, $message);
+        Notification::make()->danger()->title(__('Nothing was uploaded'))->body($message)->send();
     }
 
     /**
@@ -167,19 +239,45 @@ class WebsiteSections extends Page
     public function uploadVideo(): void
     {
         abort_unless(static::canAccess(), 403);
-        $this->validate(
-            ['uploads.'.self::VIDEO_COLLECTION => ['required', 'file', 'mimetypes:video/mp4,video/webm', 'mimes:mp4,webm', 'max:'.self::VIDEO_MAX_KB]],
-            [],
-            ['uploads.'.self::VIDEO_COLLECTION => __('video')],
-        );
+        $field = 'uploads.'.self::VIDEO_COLLECTION;
+        $this->resetErrorBag($field);
+
+        // Livewire hands over a `.bin`, so the type is read from the file itself, not from its name.
+        $file = Arr::first(Arr::wrap($this->uploads[self::VIDEO_COLLECTION] ?? []), fn (mixed $f): bool => $f instanceof TemporaryUploadedFile);
+        if (! $file instanceof TemporaryUploadedFile) {
+            $this->fail($field, __('Choose a video first.'));
+
+            return;
+        }
+
+        $extension = ['video/mp4' => 'mp4', 'video/webm' => 'webm'][(string) $file->getMimeType()] ?? null;
+        if ($extension === null) {
+            $this->fail($field, __('":name" is not an MP4 or WebM video.', ['name' => $file->getClientOriginalName()]));
+
+            return;
+        }
+        if ($file->getSize() > self::VIDEO_MAX_KB * 1024) {
+            $this->fail($field, __('":name" is larger than :n MB.', ['name' => $file->getClientOriginalName(), 'n' => (int) (self::VIDEO_MAX_KB / 1024)]));
+
+            return;
+        }
+
         $site = app(Website::class)->site();
-        $file = $this->uploads[self::VIDEO_COLLECTION];
-        $site->addMedia($file->getRealPath())
-            ->usingFileName(Str::random(12).'.'.$file->getClientOriginalExtension())
-            ->toMediaCollection(self::VIDEO_COLLECTION);
+        try {
+            $path = tempnam(sys_get_temp_dir(), 'ws').'.'.$extension;
+            copy($file->getRealPath(), $path);
+            $site->addMedia($path)->usingFileName(Str::random(12).'.'.$extension)->toMediaCollection(self::VIDEO_COLLECTION);
+        } catch (Throwable $e) {
+            report($e);
+            $this->fail($field, __('The video could not be saved. Please try again.'));
+
+            return;
+        }
+
         $site->touch();
         Website::bump();
         unset($this->uploads[self::VIDEO_COLLECTION]);
+        $site->refresh();
         Notification::make()->success()->title(__('Video saved'))->send();
     }
 
