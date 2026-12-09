@@ -3,7 +3,7 @@
 
 .sh { position: sticky; inset-block-start: 0; z-index: 50; background: color-mix(in oklab, var(--ws-bg) 94%, transparent);
     border-block-end: 1px solid transparent; transition: background .2s, box-shadow .2s, border-color .2s; }
-.sh.is-scrolled { background: color-mix(in oklab, var(--ws-bg) 82%, transparent); backdrop-filter: saturate(1.4) blur(12px);
+.sh.is-scrolled { background: color-mix(in oklab, var(--ws-bg) 96%, transparent); backdrop-filter: saturate(1.4) blur(14px);
     -webkit-backdrop-filter: saturate(1.4) blur(12px); border-color: var(--color-line); box-shadow: 0 6px 24px rgb(0 0 0 / .08); }
 .sh-row { display: flex; align-items: center; gap: 1rem; min-block-size: 4.5rem; }
 /* The brand gives way before the actions do: a long restaurant name would otherwise push the

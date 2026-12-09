@@ -226,8 +226,10 @@
     width: 3.25rem;
     z-index: 40;
 }
-.ws-whatsapp { background: #1f8f4e; bottom: 1rem; color: #fff; }
-.ws-backtop { background: var(--color-primary); bottom: 5rem; color: var(--color-on-primary); }
+/* Where each floating button sits is set once, in website-shop.css: it is imported above, so a
+   `bottom` here would override even its media queries and stack the buttons on each other. */
+.ws-whatsapp { background: #1f8f4e; color: #fff; }
+.ws-backtop { background: var(--color-primary); color: var(--color-on-primary); }
 /* Compact cookie bar: full width, at most 72 px, small text. */
 .ws-cookie {
     align-items: center;
@@ -251,7 +253,9 @@
 .ws-cookie-btn.is-primary { background: #fff; border-color: #fff; color: #111; }
 .ws-cookie-open .ws-orderbar { bottom: 72px; }
 .ws-cookie-open .ws-concierge-fab, .ws-cookie-open .ws-whatsapp, .ws-cookie-open .ws-backtop { translate: 0 -72px; }
-@media (min-width: 1024px) { .ws-cookie-open .ws-concierge-fab { translate: 0 -64px; } }
+/* Every floating button lifts by the same amount, or the stack closes up on itself while the
+   cookie bar is open. */
+@media (min-width: 1024px) { .ws-cookie-open .ws-concierge-fab { translate: 0 -72px; } }
 
 /* Prose for posts and custom pages */
 .ws-prose { line-height: 1.75; max-width: 70ch; }
