@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" font-family="Segoe UI, Arial, sans-serif" font-size="12">
+  <title>Order flow (technical diagram)</title>
+  <rect width="960" height="520" fill="#ffffff"/>
+  <defs>
+    <marker id="e" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5b6b7a"/></marker>
+  </defs>
+  <text x="480" y="26" text-anchor="middle" font-size="17" font-weight="700" fill="#0f2a3d">Every channel ends in App\Actions\Orders\PlaceOrder::handle()</text>
+  <g fill="#0f2a3d">
+    <rect x="15" y="45" width="215" height="70" rx="10" fill="#e8f1fb" stroke="#4a7fb5"/>
+    <text x="122" y="70" text-anchor="middle" font-weight="700">Website / online menu</text>
+    <text x="122" y="88" text-anchor="middle">OnlineOrderPage::place()</text>
+    <text x="122" y="104" text-anchor="middle">Pickup · channel website</text>
+    <rect x="245" y="45" width="215" height="70" rx="10" fill="#e8f1fb" stroke="#4a7fb5"/>
+    <text x="352" y="70" text-anchor="middle" font-weight="700">Table QR</text>
+    <text x="352" y="88" text-anchor="middle">OnlineOrderPage::place()</text>
+    <text x="352" y="104" text-anchor="middle">DineIn · channel table_qr</text>
+    <rect x="475" y="45" width="215" height="70" rx="10" fill="#e8f1fb" stroke="#4a7fb5"/>
+    <text x="582" y="70" text-anchor="middle" font-weight="700">POS (staff)</text>
+    <text x="582" y="88" text-anchor="middle">Filament Pages\Pos</text>
+    <text x="582" y="104" text-anchor="middle">dine-in/takeaway/delivery/pick-up</text>
+    <rect x="705" y="45" width="240" height="70" rx="10" fill="#e8f1fb" stroke="#4a7fb5"/>
+    <text x="825" y="70" text-anchor="middle" font-weight="700">Uber Eats webhook</text>
+    <text x="825" y="88" text-anchor="middle">DeliveryWebhookController →</text>
+    <text x="825" y="104" text-anchor="middle">Aggregators::receive() · Delivery</text>
+  </g>
+  <g stroke="#5b6b7a" stroke-width="1.5">
+    <line x1="122" y1="115" x2="400" y2="153" marker-end="url(#e)"/>
+    <line x1="352" y1="115" x2="450" y2="153" marker-end="url(#e)"/>
+    <line x1="582" y1="115" x2="510" y2="153" marker-end="url(#e)"/>
+    <line x1="825" y1="115" x2="560" y2="153" marker-end="url(#e)"/>
+  </g>
+  <text x="140" y="146" font-size="11" fill="#5b6b7a">discounts from Pricing::discounts()</text>
+
+  <rect x="200" y="155" width="560" height="150" rx="12" fill="#fff6e5" stroke="#d99a1e"/>
+  <text x="480" y="180" text-anchor="middle" font-weight="700" font-size="14" fill="#5a3d00">PlaceOrder::handle(branch, type, channel, lines, context)</text>
+  <g fill="#5a3d00">
+    <text x="220" y="204">1. idempotency_key already used? return that order</text>
+    <text x="220" y="224">2. price() each line: active, not sold out, branch allowed, size, option min/max</text>
+    <text x="220" y="244">3. allocateDiscount() over lines, TaxEngine::calculate() (inclusive or exclusive)</text>
+    <text x="220" y="264">4. DB transaction: orders, order_items, order_item_addons, order_taxes,</text>
+    <text x="236" y="282">coupon_redemptions, order_status_histories; number, daily_number, reference</text>
+    <text x="220" y="298">5. after commit: OrderPlaced event (broadcast on private branch channel)</text>
+  </g>
+  <line x1="480" y1="305" x2="480" y2="333" stroke="#5b6b7a" stroke-width="1.5" marker-end="url(#e)"/>
+
+  <g fill="#174d31">
+    <rect x="15" y="335" width="220" height="80" rx="10" fill="#f3f7f4" stroke="#2f7a52"/>
+    <text x="125" y="360" text-anchor="middle" font-weight="700">QueuePrintJobs</text>
+    <text x="125" y="378" text-anchor="middle">kitchen tickets on OrderPlaced,</text>
+    <text x="125" y="394" text-anchor="middle">receipts on PaymentCaptured</text>
+    <rect x="250" y="335" width="220" height="80" rx="10" fill="#f3f7f4" stroke="#2f7a52"/>
+    <text x="360" y="360" text-anchor="middle" font-weight="700">KDS (polls every 5 s)</text>
+    <text x="360" y="378" text-anchor="middle">item start / ready, bump</text>
+    <text x="360" y="394" text-anchor="middle">+ in-app staff notification</text>
+    <rect x="485" y="335" width="220" height="80" rx="10" fill="#f3f7f4" stroke="#2f7a52"/>
+    <text x="595" y="360" text-anchor="middle" font-weight="700">ChangeOrderStatus</text>
+    <text x="595" y="378" text-anchor="middle">new → accepted → preparing →</text>
+    <text x="595" y="394" text-anchor="middle">ready → completed / cancelled</text>
+    <rect x="720" y="335" width="225" height="80" rx="10" fill="#f3f7f4" stroke="#2f7a52"/>
+    <text x="832" y="360" text-anchor="middle" font-weight="700">TakePayment</text>
+    <text x="832" y="378" text-anchor="middle">cash, card, gift card, online;</text>
+    <text x="832" y="394" text-anchor="middle">split; refunds with reasons</text>
+  </g>
+  <line x1="595" y1="415" x2="595" y2="443" stroke="#5b6b7a" stroke-width="1.5" marker-end="url(#e)"/>
+  <rect x="200" y="445" width="560" height="60" rx="12" fill="#f1ecfa" stroke="#7a5cb5"/>
+  <text x="480" y="470" text-anchor="middle" font-weight="700" fill="#3b2a5a">On completion / refund</text>
+  <text x="480" y="490" text-anchor="middle" fill="#3b2a5a">DeductStockOnCompletion (inventory) · RewardCompletedOrders (loyalty) · PushDeliveryStatus (Uber Eats)</text>
+</svg>

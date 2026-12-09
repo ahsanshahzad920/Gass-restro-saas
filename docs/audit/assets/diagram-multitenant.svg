@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" font-family="Segoe UI, Arial, sans-serif" font-size="14">
+  <title>Multi-tenant model (conceptual diagram)</title>
+  <rect width="960" height="470" fill="#ffffff"/>
+  <defs>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5b6b7a"/></marker>
+  </defs>
+  <text x="480" y="30" text-anchor="middle" font-size="18" font-weight="700" fill="#0f2a3d">How one request finds the right restaurant</text>
+
+  <g fill="#0f2a3d">
+    <rect x="20" y="60" width="270" height="56" rx="10" fill="#e8f1fb" stroke="#4a7fb5"/>
+    <text x="155" y="84" text-anchor="middle" font-weight="600">burger-place.platform.com</text>
+    <text x="155" y="104" text-anchor="middle" font-size="12">subdomain = restaurant slug</text>
+    <rect x="20" y="130" width="270" height="56" rx="10" fill="#e8f1fb" stroke="#4a7fb5"/>
+    <text x="155" y="154" text-anchor="middle" font-weight="600">www.burgerplace.com</text>
+    <text x="155" y="174" text-anchor="middle" font-size="12">custom domain (must be DNS-verified)</text>
+  </g>
+
+  <rect x="340" y="70" width="280" height="106" rx="12" fill="#fff6e5" stroke="#d99a1e"/>
+  <text x="480" y="98" text-anchor="middle" font-weight="700" fill="#5a3d00">HostResolver::resolve()</text>
+  <text x="480" y="122" text-anchor="middle" font-size="12" fill="#5a3d00">1. ends with .central-domain? look up tenants.slug</text>
+  <text x="480" y="142" text-anchor="middle" font-size="12" fill="#5a3d00">2. otherwise look up domains.domain</text>
+  <text x="480" y="162" text-anchor="middle" font-size="12" fill="#5a3d00">with verified_at set; unknown host = 404</text>
+
+  <rect x="670" y="70" width="270" height="106" rx="12" fill="#f3f7f4" stroke="#2f7a52"/>
+  <text x="805" y="98" text-anchor="middle" font-weight="700" fill="#174d31">tenancy()->initialize()</text>
+  <text x="805" y="122" text-anchor="middle" font-size="12" fill="#174d31">EnsureTenantIsLive (503 if not)</text>
+  <text x="805" y="142" text-anchor="middle" font-size="12" fill="#174d31">every query: WHERE tenant_id = ?</text>
+  <text x="805" y="162" text-anchor="middle" font-size="12" fill="#174d31">no restaurant = exception, not data</text>
+
+  <line x1="290" y1="88" x2="338" y2="110" stroke="#5b6b7a" stroke-width="1.5" marker-end="url(#b)"/>
+  <line x1="290" y1="158" x2="338" y2="138" stroke="#5b6b7a" stroke-width="1.5" marker-end="url(#b)"/>
+  <line x1="620" y1="123" x2="668" y2="123" stroke="#5b6b7a" stroke-width="1.5" marker-end="url(#b)"/>
+
+  <rect x="20" y="215" width="920" height="235" rx="14" fill="#f8f9fb" stroke="#9aa7b4"/>
+  <text x="40" y="242" font-weight="700" fill="#0f2a3d">One shared database: rows are separated by tenant_id</text>
+
+  <g font-size="12">
+    <rect x="40" y="260" width="280" height="170" rx="10" fill="#fff" stroke="#4a7fb5"/>
+    <text x="180" y="284" text-anchor="middle" font-weight="700" fill="#0f2a3d">Restaurant A (tenant_id 1)</text>
+    <text x="60" y="310" fill="#2b3a48">• its own branches and opening hours</text>
+    <text x="60" y="332" fill="#2b3a48">• its own menus, items, prices, options</text>
+    <text x="60" y="354" fill="#2b3a48">• its own customers and accounts</text>
+    <text x="60" y="376" fill="#2b3a48">• its own orders, payments, reports</text>
+    <text x="60" y="398" fill="#2b3a48">• its own website theme and settings</text>
+    <text x="60" y="420" fill="#2b3a48">• its own staff roles and permissions</text>
+
+    <rect x="340" y="260" width="280" height="170" rx="10" fill="#fff" stroke="#d99a1e"/>
+    <text x="480" y="284" text-anchor="middle" font-weight="700" fill="#0f2a3d">Restaurant B (tenant_id 2)</text>
+    <text x="360" y="310" fill="#2b3a48">• same features, separate data</text>
+    <text x="360" y="332" fill="#2b3a48">• modules switched on by its plan</text>
+    <text x="360" y="354" fill="#2b3a48">• a customer account here is not</text>
+    <text x="370" y="372" fill="#2b3a48">an account at Restaurant A</text>
+    <text x="360" y="398" fill="#2b3a48">• cross-restaurant foreign keys are</text>
+    <text x="370" y="416" fill="#2b3a48">impossible: (tenant_id, id) keys</text>
+
+    <rect x="640" y="260" width="280" height="170" rx="10" fill="#fff" stroke="#7a5cb5"/>
+    <text x="780" y="284" text-anchor="middle" font-weight="700" fill="#0f2a3d">Platform-level tables</text>
+    <text x="660" y="310" fill="#2b3a48">• tenants, users, plans, plan prices</text>
+    <text x="660" y="332" fill="#2b3a48">• platform coupons and gateways</text>
+    <text x="660" y="354" fill="#2b3a48">• landing pages, blog, announcements</text>
+    <text x="660" y="376" fill="#2b3a48">• managed only in the Platform panel</text>
+    <text x="660" y="398" fill="#2b3a48">• a user can belong to several</text>
+    <text x="670" y="416" fill="#2b3a48">restaurants via memberships</text>
+  </g>
+</svg>

@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" font-family="Segoe UI, Arial, sans-serif" font-size="13">
+  <title>Customer ordering journey (conceptual diagram)</title>
+  <rect width="960" height="440" fill="#ffffff"/>
+  <defs>
+    <marker id="c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5b6b7a"/></marker>
+  </defs>
+  <text x="480" y="28" text-anchor="middle" font-size="18" font-weight="700" fill="#0f2a3d">Customer journey as built today</text>
+
+  <g font-weight="600" fill="#174d31">
+    <rect x="15" y="55" width="170" height="80" rx="12" fill="#f3f7f4" stroke="#2f7a52"/>
+    <text x="100" y="85" text-anchor="middle">1. Visit website</text>
+    <text x="100" y="105" text-anchor="middle" font-weight="400" font-size="11">or scan table QR code</text>
+    <text x="100" y="121" text-anchor="middle" font-weight="400" font-size="11">(/t/{token})</text>
+
+    <rect x="205" y="55" width="170" height="80" rx="12" fill="#f3f7f4" stroke="#2f7a52"/>
+    <text x="290" y="85" text-anchor="middle">2. Browse menu</text>
+    <text x="290" y="105" text-anchor="middle" font-weight="400" font-size="11">categories, search,</text>
+    <text x="290" y="121" text-anchor="middle" font-weight="400" font-size="11">sold-out shown</text>
+
+    <rect x="395" y="55" width="170" height="80" rx="12" fill="#f3f7f4" stroke="#2f7a52"/>
+    <text x="480" y="85" text-anchor="middle">3. Customise</text>
+    <text x="480" y="105" text-anchor="middle" font-weight="400" font-size="11">size + option groups</text>
+    <text x="480" y="121" text-anchor="middle" font-weight="400" font-size="11">min/max rules enforced</text>
+
+    <rect x="585" y="55" width="170" height="80" rx="12" fill="#f3f7f4" stroke="#2f7a52"/>
+    <text x="670" y="85" text-anchor="middle">4. Cart</text>
+    <text x="670" y="105" text-anchor="middle" font-weight="400" font-size="11">session cart, upsell,</text>
+    <text x="670" y="121" text-anchor="middle" font-weight="400" font-size="11">reorder "your usual"</text>
+
+    <rect x="775" y="55" width="170" height="80" rx="12" fill="#f3f7f4" stroke="#2f7a52"/>
+    <text x="860" y="85" text-anchor="middle">5. Checkout</text>
+    <text x="860" y="105" text-anchor="middle" font-weight="400" font-size="11">name, phone, notes,</text>
+    <text x="860" y="121" text-anchor="middle" font-weight="400" font-size="11">voucher / gift card, tip</text>
+  </g>
+  <g stroke="#5b6b7a" stroke-width="1.5">
+    <line x1="185" y1="95" x2="203" y2="95" marker-end="url(#c)"/>
+    <line x1="375" y1="95" x2="393" y2="95" marker-end="url(#c)"/>
+    <line x1="565" y1="95" x2="583" y2="95" marker-end="url(#c)"/>
+    <line x1="755" y1="95" x2="773" y2="95" marker-end="url(#c)"/>
+    <line x1="860" y1="135" x2="860" y2="173" marker-end="url(#c)"/>
+  </g>
+
+  <g font-weight="600" fill="#174d31">
+    <rect x="775" y="175" width="170" height="80" rx="12" fill="#f3f7f4" stroke="#2f7a52"/>
+    <text x="860" y="205" text-anchor="middle">6. Order placed</text>
+    <text x="860" y="225" text-anchor="middle" font-weight="400" font-size="11">PlaceOrder: server prices,</text>
+    <text x="860" y="241" text-anchor="middle" font-weight="400" font-size="11">tax, discounts, number</text>
+
+    <rect x="585" y="175" width="170" height="80" rx="12" fill="#f3f7f4" stroke="#2f7a52"/>
+    <text x="670" y="205" text-anchor="middle">7. Confirmation</text>
+    <text x="670" y="225" text-anchor="middle" font-weight="400" font-size="11">on-screen order number</text>
+    <text x="670" y="241" text-anchor="middle" font-weight="400" font-size="11">and total</text>
+
+    <rect x="395" y="175" width="170" height="80" rx="12" fill="#f3f7f4" stroke="#2f7a52"/>
+    <text x="480" y="205" text-anchor="middle">8. Kitchen</text>
+    <text x="480" y="225" text-anchor="middle" font-weight="400" font-size="11">KDS + printed ticket,</text>
+    <text x="480" y="241" text-anchor="middle" font-weight="400" font-size="11">staff notified</text>
+
+    <rect x="205" y="175" width="170" height="80" rx="12" fill="#f3f7f4" stroke="#2f7a52"/>
+    <text x="290" y="205" text-anchor="middle">9. Pay</text>
+    <text x="290" y="225" text-anchor="middle" font-weight="400" font-size="11">at counter / table</text>
+    <text x="290" y="241" text-anchor="middle" font-weight="400" font-size="11">(cash, card, gift card)</text>
+
+    <rect x="15" y="175" width="170" height="80" rx="12" fill="#f3f7f4" stroke="#2f7a52"/>
+    <text x="100" y="205" text-anchor="middle">10. Account</text>
+    <text x="100" y="225" text-anchor="middle" font-weight="400" font-size="11">recent orders, status,</text>
+    <text x="100" y="241" text-anchor="middle" font-weight="400" font-size="11">loyalty points</text>
+  </g>
+  <g stroke="#5b6b7a" stroke-width="1.5">
+    <line x1="775" y1="215" x2="757" y2="215" marker-end="url(#c)"/>
+    <line x1="585" y1="215" x2="567" y2="215" marker-end="url(#c)"/>
+    <line x1="395" y1="215" x2="377" y2="215" marker-end="url(#c)"/>
+    <line x1="205" y1="215" x2="187" y2="215" marker-end="url(#c)"/>
+  </g>
+
+  <rect x="15" y="285" width="930" height="140" rx="12" fill="#fff4f2" stroke="#c4553f"/>
+  <text x="35" y="312" font-weight="700" fill="#7a2617">Not available in the website journey today (verified in code)</text>
+  <g font-size="12" fill="#5a2117">
+    <text x="35" y="338">• Delivery orders from the website: the "Delivery" choice links to Uber Eats / DoorDash or says "coming soon".</text>
+    <text x="35" y="360">• Online card payment for food orders: no customer payment gateway is connected to checkout.</text>
+    <text x="35" y="382">• Live order tracking page and customer SMS/email/WhatsApp status updates for food orders.</text>
+    <text x="35" y="404">• Scheduled (future-time) ordering from the website; opening hours are displayed but not enforced at checkout.</text>
+  </g>
+</svg>

@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" font-family="Segoe UI, Arial, sans-serif" font-size="14">
+  <title>System architecture (conceptual diagram)</title>
+  <rect width="960" height="600" fill="#ffffff"/>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5b6b7a"/></marker>
+  </defs>
+  <text x="480" y="30" text-anchor="middle" font-size="18" font-weight="700" fill="#0f2a3d">One Laravel application, one database, many restaurants</text>
+
+  <!-- Users row -->
+  <g font-weight="600" fill="#0f2a3d">
+    <rect x="30" y="55" width="200" height="60" rx="10" fill="#e8f1fb" stroke="#4a7fb5"/>
+    <text x="130" y="82" text-anchor="middle">Guests / customers</text>
+    <text x="130" y="102" text-anchor="middle" font-weight="400" font-size="12">restaurant website, table QR</text>
+    <rect x="260" y="55" width="200" height="60" rx="10" fill="#e8f1fb" stroke="#4a7fb5"/>
+    <text x="360" y="82" text-anchor="middle">Restaurant staff</text>
+    <text x="360" y="102" text-anchor="middle" font-weight="400" font-size="12">back office, POS, KDS</text>
+    <rect x="490" y="55" width="200" height="60" rx="10" fill="#e8f1fb" stroke="#4a7fb5"/>
+    <text x="590" y="82" text-anchor="middle">Platform team</text>
+    <text x="590" y="102" text-anchor="middle" font-weight="400" font-size="12">Platform panel /admin</text>
+    <rect x="720" y="55" width="210" height="60" rx="10" fill="#e8f1fb" stroke="#4a7fb5"/>
+    <text x="825" y="82" text-anchor="middle">External systems</text>
+    <text x="825" y="102" text-anchor="middle" font-weight="400" font-size="12">Stripe, PayPal, Uber Eats, agents</text>
+  </g>
+
+  <!-- Hosts -->
+  <rect x="30" y="145" width="430" height="70" rx="10" fill="#fff6e5" stroke="#d99a1e"/>
+  <text x="245" y="172" text-anchor="middle" font-weight="700" fill="#5a3d00">Restaurant hosts</text>
+  <text x="245" y="194" text-anchor="middle" font-size="12" fill="#5a3d00">{slug}.central-domain  or  verified custom domain</text>
+  <rect x="490" y="145" width="440" height="70" rx="10" fill="#fff6e5" stroke="#d99a1e"/>
+  <text x="710" y="172" text-anchor="middle" font-weight="700" fill="#5a3d00">Central domain</text>
+  <text x="710" y="194" text-anchor="middle" font-size="12" fill="#5a3d00">landing, signup, /manage/{restaurant}, /admin, webhooks</text>
+
+  <line x1="130" y1="115" x2="130" y2="143" stroke="#5b6b7a" stroke-width="1.5" marker-end="url(#a)"/>
+  <line x1="360" y1="115" x2="600" y2="143" stroke="#5b6b7a" stroke-width="1.5" marker-end="url(#a)"/>
+  <line x1="590" y1="115" x2="680" y2="143" stroke="#5b6b7a" stroke-width="1.5" marker-end="url(#a)"/>
+  <line x1="825" y1="115" x2="825" y2="143" stroke="#5b6b7a" stroke-width="1.5" marker-end="url(#a)"/>
+
+  <!-- App box -->
+  <rect x="30" y="245" width="900" height="250" rx="14" fill="#f3f7f4" stroke="#2f7a52" stroke-width="1.5"/>
+  <text x="50" y="272" font-weight="700" fill="#174d31" font-size="15">Laravel 13 application (PHP 8.4)</text>
+
+  <g font-size="12" fill="#174d31">
+    <rect x="50" y="285" width="200" height="95" rx="8" fill="#fff" stroke="#9cc5ae"/>
+    <text x="150" y="306" text-anchor="middle" font-weight="700">Tenancy layer</text>
+    <text x="150" y="326" text-anchor="middle">InitializeTenancyByHost</text>
+    <text x="150" y="344" text-anchor="middle">TenantScope (fail-closed)</text>
+    <text x="150" y="362" text-anchor="middle">composite (tenant_id, id) keys</text>
+
+    <rect x="265" y="285" width="200" height="95" rx="8" fill="#fff" stroke="#9cc5ae"/>
+    <text x="365" y="306" text-anchor="middle" font-weight="700">Customer website</text>
+    <text x="365" y="326" text-anchor="middle">Blade themes + Alpine.js</text>
+    <text x="365" y="344" text-anchor="middle">OnlineOrderPage (Livewire)</text>
+    <text x="365" y="362" text-anchor="middle">SiteCart (session)</text>
+
+    <rect x="480" y="285" width="200" height="95" rx="8" fill="#fff" stroke="#9cc5ae"/>
+    <text x="580" y="306" text-anchor="middle" font-weight="700">Back offices</text>
+    <text x="580" y="326" text-anchor="middle">Filament 5 restaurant panel</text>
+    <text x="580" y="344" text-anchor="middle">POS, KDS, Hub, reports</text>
+    <text x="580" y="362" text-anchor="middle">Filament platform panel</text>
+
+    <rect x="695" y="285" width="215" height="95" rx="8" fill="#fff" stroke="#9cc5ae"/>
+    <text x="802" y="306" text-anchor="middle" font-weight="700">Domain actions</text>
+    <text x="802" y="326" text-anchor="middle">PlaceOrder, ChangeOrderStatus</text>
+    <text x="802" y="344" text-anchor="middle">TakePayment, Pricing</text>
+    <text x="802" y="362" text-anchor="middle">TaxEngine, OrderNumbers</text>
+
+    <rect x="50" y="395" width="420" height="80" rx="8" fill="#fff" stroke="#9cc5ae"/>
+    <text x="260" y="417" text-anchor="middle" font-weight="700">Events and listeners</text>
+    <text x="260" y="437" text-anchor="middle">OrderPlaced, OrderStatusChanged, OrderCompleted, PaymentCaptured</text>
+    <text x="260" y="455" text-anchor="middle">print jobs, stock deduction, loyalty points, delivery status push</text>
+
+    <rect x="490" y="395" width="420" height="80" rx="8" fill="#fff" stroke="#9cc5ae"/>
+    <text x="700" y="417" text-anchor="middle" font-weight="700">Modules (per-plan, per-restaurant toggles)</text>
+    <text x="700" y="437" text-anchor="middle">core, catalog, orders, pos, floors, reservations,</text>
+    <text x="700" y="455" text-anchor="middle">inventory, growth, delivery, reports, website</text>
+  </g>
+
+  <line x1="245" y1="215" x2="245" y2="243" stroke="#5b6b7a" stroke-width="1.5" marker-end="url(#a)"/>
+  <line x1="710" y1="215" x2="710" y2="243" stroke="#5b6b7a" stroke-width="1.5" marker-end="url(#a)"/>
+
+  <!-- Infra -->
+  <g font-size="12" fill="#3b2a5a">
+    <rect x="30" y="520" width="280" height="60" rx="10" fill="#f1ecfa" stroke="#7a5cb5"/>
+    <text x="170" y="545" text-anchor="middle" font-weight="700">MySQL 8 (single database)</text>
+    <text x="170" y="564" text-anchor="middle">every restaurant row carries tenant_id</text>
+    <rect x="340" y="520" width="280" height="60" rx="10" fill="#f1ecfa" stroke="#7a5cb5"/>
+    <text x="480" y="545" text-anchor="middle" font-weight="700">Queue + scheduler</text>
+    <text x="480" y="564" text-anchor="middle">database queue; cron schedule:run</text>
+    <rect x="650" y="520" width="280" height="60" rx="10" fill="#f1ecfa" stroke="#7a5cb5"/>
+    <text x="790" y="545" text-anchor="middle" font-weight="700">Cache + file storage</text>
+    <text x="790" y="564" text-anchor="middle">database cache; per-restaurant media paths</text>
+  </g>
+  <line x1="170" y1="495" x2="170" y2="518" stroke="#5b6b7a" stroke-width="1.5" marker-end="url(#a)"/>
+  <line x1="480" y1="495" x2="480" y2="518" stroke="#5b6b7a" stroke-width="1.5" marker-end="url(#a)"/>
+  <line x1="790" y1="495" x2="790" y2="518" stroke="#5b6b7a" stroke-width="1.5" marker-end="url(#a)"/>
+</svg>
