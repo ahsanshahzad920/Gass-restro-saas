@@ -47,9 +47,11 @@
         </div>
     </div>
     @if ($video)
+        {{-- One button, two icons: CSS shows the one that matches the state theme.js records. --}}
         <button type="button" class="ws-sb-videobtn" data-sb-videobtn aria-pressed="false">
             <span class="sr-only">{{ __('Pause or play the background video') }}</span>
-            <x-ui.icon name="pause" class="size-5" />
+            <x-ui.icon name="pause" class="ws-sb-icon-pause size-5" />
+            <x-ui.icon name="play" class="ws-sb-icon-play size-5" />
         </button>
     @endif
 </section>

@@ -29,7 +29,8 @@ final class SectionItems
     /** The most rows one section keeps. */
     public const int MAX = 24;
 
-    public const array ICONS = ['music', 'mic', 'tv', 'trophy', 'beer', 'party-popper', 'utensils', 'calendar', 'flame', 'star', 'users', 'gift'];
+    /** Icons a row can wear. Every one is in the project's Lucide subset (resources/svg/lucide). */
+    public const array ICONS = ['music', 'megaphone', 'volume-2', 'monitor', 'award', 'ticket', 'utensils', 'calendar', 'flame', 'star', 'users', 'gift'];
 
     /**
      * Clean rows coming from the back office: trimmed texts, real weekdays, 'H:i' times only.

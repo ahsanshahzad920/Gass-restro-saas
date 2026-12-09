@@ -159,3 +159,10 @@
 }
 /* Anchors land below the sticky header and the category tabs. */
 .ws-sportsbar :target { scroll-margin-top: calc(var(--ws-header-h) + 4rem); }
+
+/* The hero video button shows pause while it plays and play while it does not. */
+.ws-sb-videobtn > .ws-sb-icon-play { display: none; }
+[data-sb-video="playing"] .ws-sb-videobtn > .ws-sb-icon-pause { display: block; }
+[data-sb-video="playing"] .ws-sb-videobtn > .ws-sb-icon-play { display: none; }
+:where([data-sb-video="paused"], [data-sb-video="off"]) .ws-sb-videobtn > .ws-sb-icon-pause { display: none; }
+:where([data-sb-video="paused"], [data-sb-video="off"]) .ws-sb-videobtn > .ws-sb-icon-play { display: block; }

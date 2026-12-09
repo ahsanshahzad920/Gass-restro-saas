@@ -27,7 +27,7 @@
                         </div>
                         <p class="mt-3 flex flex-wrap gap-1.5">
                             @if ($item['price'])<span class="ws-sb-num">{{ $item['price'] }}</span>@endif
-                            @if ($when = \App\Support\Website\SectionItems::days($item['days']))<span class="ws-sb-num ws-sb-num-accent">{{ $when }}</span>@endif
+                            <span class="ws-sb-num ws-sb-num-accent">{{ \App\Support\Website\SectionItems::days($item['days']) }}</span>
                             @if ($clock = \App\Support\Website\SectionItems::window($item['start'], $item['end']))<span class="ws-sb-num">{{ $clock }}</span>@endif
                         </p>
                         @if ($item['text'])<p class="mt-3 text-sm">{{ $item['text'] }}</p>@endif

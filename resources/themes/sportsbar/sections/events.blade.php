@@ -24,9 +24,10 @@
                             </span>
                         </div>
                         <h3 class="mt-3 text-2xl font-normal">{{ $item['title'] }}</h3>
-                        @if ($item['when'] || $item['start'])
+                        {{-- Only the chips the owner has actually filled in: no invented "Daily" on a row with no days. --}}
+                        @if ($item['days'] !== [] || $item['start'] !== '')
                             <p class="mt-2 flex flex-wrap gap-1.5">
-                                @if ($when = \App\Support\Website\SectionItems::days($item['days']))<span class="ws-sb-num ws-sb-num-accent">{{ $when }}</span>@endif
+                                @if ($item['days'] !== [])<span class="ws-sb-num ws-sb-num-accent">{{ \App\Support\Website\SectionItems::days($item['days']) }}</span>@endif
                                 @if ($clock = \App\Support\Website\SectionItems::window($item['start'], $item['end']))<span class="ws-sb-num">{{ $clock }}</span>@endif
                             </p>
                         @endif
