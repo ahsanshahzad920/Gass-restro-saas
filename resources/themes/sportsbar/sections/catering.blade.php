@@ -2,9 +2,11 @@
      The form is anonymous on a cached page, so it carries a honeypot instead of a CSRF token and the
      route is throttled; the owner can switch it off and keep the cards. --}}
 @php
+    // The band's own heading comes from `heading`; each card has its own title and text, so nothing
+    // is printed twice.
     $cards = [
-        ['key' => 'party_image', 'title' => $website->heading('catering', __('Book a party'), 'heading', $site), 'text' => $website->heading('catering', '', 'text', $site)],
-        ['key' => 'catering_image', 'title' => $website->heading('catering', __('Catering'), 'button', $site), 'text' => $website->heading('catering', '', 'subheading', $site)],
+        ['key' => 'party_image', 'title' => $website->heading('catering', __('Book a party'), 'button', $site), 'text' => $website->heading('catering', '', 'text', $site)],
+        ['key' => 'catering_image', 'title' => $website->heading('catering', __('Catering'), 'button2', $site), 'text' => $website->heading('catering', '', 'subheading', $site)],
     ];
     $form = $website->flag('enquiry_on', true, $site);
     $types = \App\Http\Controllers\Site\WebsiteFormController::EVENT_TYPES;

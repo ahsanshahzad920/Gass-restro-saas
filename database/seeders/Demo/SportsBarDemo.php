@@ -69,9 +69,9 @@ final class SportsBarDemo
         $rows['catering'] = Website::row('catering', [
             ...$rows['catering'] ?? [],
             'visible' => true,
-            'heading' => ['en' => $get('catering_title') !== '' ? $get('catering_title') : 'Book a party'],
+            'button' => ['en' => $get('catering_title') !== '' ? $get('catering_title') : 'Book a party'],
             'text' => ['en' => $get('catering_text')],
-            'button' => ['en' => 'Catering'],
+            'button2' => ['en' => 'Catering'],
             'subheading' => ['en' => 'We cater all occasions.'],
         ]);
 
@@ -90,9 +90,14 @@ final class SportsBarDemo
             }
         }
 
+        // Clear the saved colour choices, the way "Reset to theme defaults" does. They were picked for
+        // a light theme -- a white background and a dark heading -- and would otherwise survive the
+        // switch and leave the dark theme reading dark-on-white. The owner can re-pick a brand colour
+        // in Website -> Appearance, and it will sit on the theme's dark grounds.
         TenantSite::query()->whereKey($site->id)->update([
             'theme_key' => 'sportsbar',
             'is_published' => true,
+            'branding' => null,
             'sections' => array_values($ordered),
             'settings' => [...$settings, 'hero_video_on' => '1', 'enquiry_on' => '1'],
         ]);

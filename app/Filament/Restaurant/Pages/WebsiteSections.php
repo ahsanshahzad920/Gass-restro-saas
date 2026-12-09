@@ -130,7 +130,7 @@ class WebsiteSections extends Page
             'top_bar' => ['text' => __('Promo line (e.g. delivery info)'), 'subheading' => __('Coupon message (Dessert)')],
             'drinks' => ['heading' => __('Heading'), 'subheading' => __('Small text above'), 'text' => __('Text shown when the list below is empty')],
             'game_day' => ['heading' => __('Heading'), 'subheading' => __('Small text above'), 'text' => __('Text about the screens'), 'button' => __('Heading above the games list')],
-            'catering' => ['heading' => __('Parties card title'), 'text' => __('Parties card text'), 'button' => __('Catering card title'), 'subheading' => __('Catering card text')],
+            'catering' => ['heading' => __('Section heading'), 'button' => __('Parties card title'), 'text' => __('Parties card text'), 'button2' => __('Catering card title'), 'subheading' => __('Catering card text')],
             'events', 'specials' => ['heading' => __('Heading'), 'subheading' => __('Small text above')],
             default => ['heading' => __('Heading'), 'subheading' => __('Small text above / below'), 'text' => __('Text'), 'button' => __('Button label'), 'button2' => __('Second button label')],
         };
@@ -297,7 +297,7 @@ class WebsiteSections extends Page
             'specials' => ['heading' => __('Specials & happy hour'), 'subheading' => __('Deals')],
             'drinks' => ['heading' => __('On tap'), 'subheading' => __('The bar'), 'text' => __('Ask your bartender for today’s taps.')],
             'game_day' => ['heading' => __('Watch the game'), 'subheading' => __('Every screen on'), 'button' => __('Upcoming big games')],
-            'catering' => ['heading' => __('Book a party'), 'button' => __('Catering'), 'subheading' => __('Catering quote')],
+            'catering' => ['heading' => __('Parties & catering'), 'button' => __('Book a party'), 'button2' => __('Catering')],
             'gallery' => ['heading' => __('Inside the bar'), 'subheading' => __('The room')],
             'build_your_own' => ['heading' => __('Build your order'), 'subheading' => __('Your way')],
             'location_hours' => ['heading' => __('Location & hours'), 'subheading' => __('Visit us')],

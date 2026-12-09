@@ -6,11 +6,13 @@
 .sh.is-scrolled { background: color-mix(in oklab, var(--ws-bg) 82%, transparent); backdrop-filter: saturate(1.4) blur(12px);
     -webkit-backdrop-filter: saturate(1.4) blur(12px); border-color: var(--color-line); box-shadow: 0 6px 24px rgb(0 0 0 / .08); }
 .sh-row { display: flex; align-items: center; gap: 1rem; min-block-size: 4.5rem; }
-.sh-brand { display: inline-flex; align-items: center; gap: .6rem; flex: none; min-block-size: 2.75rem; }
+/* The brand gives way before the actions do: a long restaurant name would otherwise push the
+   header past a narrow phone, because .sh-name cannot wrap. */
+.sh-brand { display: inline-flex; align-items: center; gap: .6rem; flex: 0 1 auto; min-inline-size: 0; min-block-size: 2.75rem; }
 .sh-logo { block-size: 2.75rem; inline-size: auto; max-inline-size: 9rem; object-fit: contain; }
 .sh-mono { display: grid; place-items: center; inline-size: 2.6rem; block-size: 2.6rem; border-radius: 999px; background: var(--brand);
     color: var(--on-brand); font-family: var(--ws-font-heading); font-weight: 800; font-size: 1.2rem; }
-.sh-name { font-family: var(--ws-font-heading); font-weight: 800; font-size: 1.25rem; color: var(--ws-heading); letter-spacing: -.01em; white-space: nowrap; }
+.sh-name { font-family: var(--ws-font-heading); font-weight: 800; font-size: 1.25rem; color: var(--ws-heading); letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-inline-size: 0; }
 
 .sh-nav { display: none; align-items: center; gap: .25rem; margin-inline: auto; }
 .sh-link { position: relative; display: inline-flex; align-items: center; gap: .25rem; min-block-size: 2.75rem; padding-inline: .8rem;
@@ -26,7 +28,7 @@
 .sh-menu a { display: flex; align-items: center; min-block-size: 2.75rem; padding-inline: .8rem; border-radius: .5rem; color: var(--color-ink); font-weight: 500; }
 .sh-menu a:hover, .sh-menu a[aria-current] { background: var(--color-sunken); }
 
-.sh-actions { display: flex; align-items: center; gap: .35rem; margin-inline-start: auto; }
+.sh-actions { display: flex; align-items: center; gap: .35rem; margin-inline-start: auto; flex: none; }
 .sh-icon, .sh-icon-text { position: relative; display: inline-grid; grid-auto-flow: column; place-items: center; gap: .3rem; min-inline-size: 2.75rem; block-size: 2.75rem;
     padding-inline: .5rem; border-radius: 999px; color: var(--color-ink); }
 .sh-icon:hover, .sh-icon-text:hover { background: var(--color-sunken); }
@@ -66,16 +68,23 @@
 .sf { margin-block-start: 4rem; background: color-mix(in oklab, var(--ws-bg) 88%, var(--ws-text)); color: var(--color-ink); border-block-start: 1px solid var(--color-line); }
 .sf-grid { display: grid; gap: 2rem 1.5rem; padding-block: 3rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .sf-brand { grid-column: 1 / -1; }
-@media (min-width: 900px) { .sf-grid { grid-template-columns: 1.3fr 1fr 1.2fr 1.3fr; } .sf-brand { grid-column: auto; } }
-.sf-col { display: grid; align-content: start; gap: .9rem; min-inline-size: 0; }
+/* minmax(0, …fr): a bare `fr` cannot shrink below its content's min-content, and the newsletter
+   column (padded row + 44px button) is wider than its share at 1024px. */
+@media (min-width: 900px) { .sf-grid { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.3fr); } .sf-brand { grid-column: auto; } }
+/* One column capped at the cell. A bare `grid` sizes its auto track to the widest child's
+   min-content -- here the padded newsletter row -- which then overflows its own column. */
+.sf-col { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: .9rem; min-inline-size: 0; }
 .sf-tagline, .sf-muted { color: var(--color-ink-soft); font-size: .95rem; }
 .sf-title { font-family: var(--ws-font-heading); font-weight: 800; font-size: 1.05rem; color: var(--ws-heading); }
 .sf-links { display: grid; gap: .1rem; }
 .sf-links a, .sf-contact a { color: var(--color-ink-soft); }
 .sf-links a { display: inline-flex; align-items: center; min-block-size: 2.25rem; }
 .sf-links a:hover, .sf-contact a:hover { color: var(--color-primary-ink); text-decoration: underline; }
-.sf-contact { display: grid; gap: .7rem; font-size: .95rem; }
-.sf-contact li { display: flex; gap: .6rem; align-items: start; color: var(--color-ink-soft); }
+.sf-contact { display: grid; gap: .7rem; font-size: .95rem; min-inline-size: 0; }
+.sf-contact li { display: flex; gap: .6rem; align-items: start; color: var(--color-ink-soft); min-inline-size: 0; }
+/* A long address or email has no space to break at, so it would push the footer column wider than
+   its track and scroll the whole page sideways on a phone. Let those break mid-word. */
+.sf-contact li > :where(span, a, address, div) { min-inline-size: 0; overflow-wrap: anywhere; }
 .sf-contact li > svg { flex: none; margin-block-start: .2rem; color: var(--ws-accent); }
 .sf-news { display: flex; align-items: center; gap: .4rem; padding: .3rem; padding-inline-start: 1rem; border: 1px solid var(--color-line); border-radius: 999px; background: var(--color-card); }
 .sf-news input[type='email'] { flex: 1; min-inline-size: 0; min-block-size: 2.5rem; background: transparent; outline: none; color: var(--color-ink); }
