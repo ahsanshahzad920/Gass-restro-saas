@@ -95,6 +95,8 @@ if (timed.length > 0) {
                 : inWindow(row.dataset.sbStart || '', row.dataset.sbEnd || '', days, day, clock));
 
             row.classList.toggle(row.dataset.sbWindow === 'event' ? 'is-today' : 'is-now', on);
+            // An event with no days runs every night, so "Tonight" would be true and meaningless.
+            if (row.dataset.sbWindow === 'event' && days.length === 0) continue;
             row.querySelector('[data-sb-live]')?.toggleAttribute('hidden', !on);
         }
     };

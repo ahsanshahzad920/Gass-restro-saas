@@ -30,7 +30,8 @@
                             <span class="ws-sb-num ws-sb-num-accent">{{ \App\Support\Website\SectionItems::days($item['days']) }}</span>
                             @if ($clock = \App\Support\Website\SectionItems::window($item['start'], $item['end']))<span class="ws-sb-num">{{ $clock }}</span>@endif
                         </p>
-                        @if ($item['text'])<p class="mt-3 text-sm">{{ $item['text'] }}</p>@endif
+                        {{-- A description that only restates the title adds nothing; the chips already carry the detail. --}}
+                        @if ($item['text'] && ! str_contains(mb_strtolower($item['text']), mb_strtolower($item['title'])))<p class="mt-3 text-sm">{{ $item['text'] }}</p>@endif
                         @if ($dish)
                             <a href="{{ route('tenant.site.menu') }}#item-{{ $dish->id }}" class="mt-4 inline-block font-semibold text-[var(--ws-accent)] underline">{{ $dish->name }}</a>
                         @elseif ($item['link'])

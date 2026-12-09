@@ -69,7 +69,8 @@ final class SportsBarDemo
         $rows['catering'] = Website::row('catering', [
             ...$rows['catering'] ?? [],
             'visible' => true,
-            'button' => ['en' => $get('catering_title') !== '' ? $get('catering_title') : 'Book a party'],
+            'heading' => ['en' => $get('catering_title') !== '' ? $get('catering_title') : 'Parties & catering'],
+            'button' => ['en' => 'Parties & events'],
             'text' => ['en' => $get('catering_text')],
             'button2' => ['en' => 'Catering'],
             'subheading' => ['en' => 'We cater all occasions.'],

@@ -19,9 +19,11 @@
                         data-sb-start="{{ $item['start'] }}" data-sb-end="{{ $item['end'] }}">
                         <div class="flex items-start justify-between gap-3">
                             @if ($item['icon'])<x-ui.icon :name="$item['icon']" class="size-7 text-[var(--ws-accent)]" />@endif
-                            <span class="ws-sb-live ms-auto" data-sb-live @unless ($item['today']) hidden @endunless>
-                                <span class="ws-sb-live-dot" aria-hidden="true"></span>{{ __('Tonight') }}
-                            </span>
+                            @if ($item['days'] !== [])
+                                <span class="ws-sb-live ms-auto" data-sb-live @unless ($item['today']) hidden @endunless>
+                                    <span class="ws-sb-live-dot" aria-hidden="true"></span>{{ __('Tonight') }}
+                                </span>
+                            @endif
                         </div>
                         <h3 class="mt-3 text-2xl font-normal">{{ $item['title'] }}</h3>
                         {{-- Only the chips the owner has actually filled in: no invented "Daily" on a row with no days. --}}
@@ -31,7 +33,7 @@
                                 @if ($clock = \App\Support\Website\SectionItems::window($item['start'], $item['end']))<span class="ws-sb-num">{{ $clock }}</span>@endif
                             </p>
                         @endif
-                        @if ($item['text'])<p class="mt-3 text-sm">{{ $item['text'] }}</p>@endif
+                        @if ($item['text'] && ! str_contains(mb_strtolower($item['text']), mb_strtolower($item['title'])))<p class="mt-3 text-sm">{{ $item['text'] }}</p>@endif
                         @if ($item['link'])<a href="{{ $item['link'] }}" class="mt-4 inline-block font-semibold text-[var(--ws-accent)] underline">{{ __('More') }}</a>@endif
                     </li>
                 @endforeach
