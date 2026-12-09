@@ -1,0 +1,39 @@
+{
+    "name": "Sports Bar & Grill",
+    "description": "A night out, not a brochure: near-black rooms lit by neon, condensed uppercase headlines, scoreboard price chips and an optional hero video. Built for sports bars, pubs and grills — weekly DJ and karaoke nights, happy hour specials that switch themselves on, beers on tap, the big game on the TVs, and parties and catering enquiries straight to the inbox.",
+    "preview": "preview.svg",
+    "sections": ["top_bar", "header", "hero", "events", "specials", "categories", "featured_slider", "build_your_own", "drinks", "game_day", "catering", "gallery", "reviews", "location_hours", "footer"],
+    "defaults": {
+        "primary": "#E11D2E",
+        "accent": "#2F8CFF",
+        "background": "#0E0E10",
+        "alt": "#18181B",
+        "text": "#A1A1AA",
+        "heading": "#FFFFFF",
+        "heading_light": "#0E0E10",
+        "border": "#2A2A30",
+        "ink": "#0E0E10",
+        "footer": "#08080A",
+        "hero": "#0E0E10",
+        "heading_font": "Bebas Neue",
+        "body_font": "Inter",
+        "body_weight": "400",
+        "radius": "999px",
+        "radius_sm": "10px",
+        "radius_md": "14px",
+        "radius_lg": "20px"
+    },
+    "surfaces": {
+        "card": "#18181B",
+        "sunken": "#222226",
+        "line": "#2A2A30",
+        "line-strong": "#8B8B96",
+        "ink": "#FFFFFF",
+        "ink-soft": "#A1A1AA"
+    },
+    "variants": {
+        "card": "plain",
+        "catering": "Parties & catering",
+        "catering_cta": "Plan your party"
+    }
+}
