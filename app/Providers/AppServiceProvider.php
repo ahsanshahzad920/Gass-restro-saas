@@ -29,11 +29,13 @@ use App\Listeners\Inventory\DeductStockOnCompletion;
 use App\Listeners\Pos\QueuePrintJobs;
 use App\Listeners\RecordAuthEvents;
 use App\Listeners\RecordSentEmail;
+use App\Models\Branch;
 use App\Models\PersonalAccessToken;
 use App\Models\Reservation;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Notifications\TenantDatabaseChannel;
+use App\Observers\BranchObserver;
 use App\Observers\ReservationObserver;
 use App\Observers\SubscriptionObserver;
 use App\Support\Assistant\Llm\AnthropicProvider;
@@ -54,6 +56,7 @@ use App\Support\Tenancy\TenantPlan;
 use App\Support\Website\Catalog;
 use App\Support\Website\ThemeRegistry;
 use Carbon\CarbonImmutable;
+use Filament\Forms\Components\TimePicker;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Events\MigrationsEnded;
 use Illuminate\Http\Middleware\TrustProxies;
@@ -95,7 +98,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         // Time-only fields (opening hours, business day end, booking windows) are wall-clock times: never convert them between timezones.
-        \Filament\Forms\Components\TimePicker::configureUsing(fn (\Filament\Forms\Components\TimePicker $picker) => $picker->timezone('UTC'));
+        TimePicker::configureUsing(fn (TimePicker $picker) => $picker->timezone('UTC'));
         // Website themes: each folder under resources/themes becomes a view namespace theme-{key}.
         $this->app->make(ThemeRegistry::class)->all();
         Event::subscribe(RecordAuthEvents::class);
@@ -107,6 +110,7 @@ class AppServiceProvider extends ServiceProvider
                 app(ModulePermissions::class)->addMissing();
             }
         });
+        Branch::observe(BranchObserver::class);
         Reservation::observe(ReservationObserver::class);
         PlanLimits::register();
         PlatformRuntime::apply();

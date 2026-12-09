@@ -65,4 +65,10 @@ return [
         'test', 'testing', 'tls', 'trust', 'uploads', 'user', 'users', 'vpn', 'web', 'webhook', 'webhooks', 'webmail', 'webmaster',
         'websocket', 'whm', 'ws', 'www', 'www1', 'www2',
     ],
+
+    /*
+    | Branch addresses are looked up on OpenStreetMap once, after a save, so the website can show
+    | a map. Set DINEIN_GEOCODING=false to keep every address on this server.
+    */
+    'geocoding' => env('DINEIN_GEOCODING', true),
 ];
