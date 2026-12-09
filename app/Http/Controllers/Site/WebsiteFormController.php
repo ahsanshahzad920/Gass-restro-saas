@@ -16,6 +16,7 @@ use App\Support\Notifications\NotificationHub;
 use App\Support\Website\Website;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Throwable;
 
 /**
@@ -24,6 +25,16 @@ use Throwable;
  */
 final class WebsiteFormController
 {
+    /** Event kinds the party / catering enquiry form offers, as stored values. */
+    public const array EVENT_TYPES = [
+        'birthday' => 'Birthday',
+        'holiday' => 'Holiday party',
+        'corporate' => 'Corporate event',
+        'wedding' => 'Wedding',
+        'catering' => 'Catering',
+        'other' => 'Other',
+    ];
+
     public function reserve(Request $request, BookReservation $book): RedirectResponse
     {
         abort_unless(RestaurantResource::moduleOn('reservations'), 404);
@@ -76,6 +87,62 @@ final class WebsiteFormController
         activity('website')->performedOn($message)->event('website.contact')->log('Contact message received');
 
         return back()->with('contacted', __('Thanks, we have your message and will reply soon.'));
+    }
+
+    /**
+     * A party or catering enquiry from the website. It lands in the same inbox as contact messages
+     * with its own type, so the owner can filter Website › Contact messages by it.
+     */
+    public function enquiry(Request $request, Website $website, NotificationHub $hub): RedirectResponse
+    {
+        if ($this->isBot($request)) {
+            return back();
+        }
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'email' => ['required', 'email', 'max:160'],
+            'phone' => ['required', 'string', 'max:32'],
+            'date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:today'],
+            'guests' => ['nullable', 'integer', 'min:1', 'max:2000'],
+            'event_type' => ['required', 'string', Rule::in(array_keys(self::EVENT_TYPES))],
+            'message' => ['nullable', 'string', 'max:3000'],
+        ]);
+
+        $type = $data['event_type'] === 'catering' ? 'catering' : 'party';
+        $label = (string) __(self::EVENT_TYPES[$data['event_type']]);
+        $details = array_filter([
+            (string) __('Event') => $label,
+            (string) __('Date') => $data['date'] ?? null,
+            (string) __('Guests') => isset($data['guests']) ? (string) $data['guests'] : null,
+        ]);
+
+        $message = ContactMessage::query()->create([
+            'name' => $data['name'],
+            'email' => $data['email'],
+            'phone' => $data['phone'],
+            'subject' => (string) __(':event enquiry', ['event' => $label]),
+            'message' => (string) ($data['message'] ?? ''),
+            'type' => $type,
+            'details' => $details,
+        ]);
+
+        $lines = implode("\n", array_map(fn (string $k, string $v): string => "{$k}: {$v}", array_keys($details), $details));
+        $to = $website->setting('enquiry_email') ?? $website->setting('email') ?? tenant()?->owner?->email;
+        try {
+            if ($to !== null) {
+                $hub->via('mail', $to, (string) __('New enquiry from :name', ['name' => $message->name]),
+                    $lines."\n\n".$message->message."\n\n".$message->name.' <'.$message->email.'> '.$message->phone);
+            }
+            $hub->send(User::query()->role([TenantRole::Owner->value, TenantRole::Manager->value])->get(), 'website.contact',
+                (string) __('New enquiry: :event', ['event' => $label]),
+                (string) __(':name asked about :event.', ['name' => $message->name, 'event' => mb_strtolower($label)]));
+        } catch (Throwable $e) {
+            report($e);
+        }
+        activity('website')->performedOn($message)->event('website.enquiry')->withProperties(['type' => $type])->log('Website enquiry received');
+
+        return back()->with('enquired', __('Thanks :name, we have your enquiry and will call you back.', ['name' => $message->name]))->withFragment('parties');
     }
 
     public function subscribe(Request $request): RedirectResponse

@@ -40,6 +40,7 @@ Route::prefix('site')->name('site.')->withoutMiddleware([ValidateCsrfToken::clas
     Route::post('reservations', [WebsiteFormController::class, 'reserve'])->name('reservations.store');
     Route::post('contact', [WebsiteFormController::class, 'contact'])->name('contact.store');
     Route::post('newsletter', [WebsiteFormController::class, 'subscribe'])->name('newsletter');
+    Route::post('enquiries', [WebsiteFormController::class, 'enquiry'])->name('enquiry');
     Route::post('call-waiter', [WebsiteFormController::class, 'callWaiter'])->name('call-waiter');
 });
 

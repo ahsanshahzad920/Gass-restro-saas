@@ -16,6 +16,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $phone
  * @property string|null $subject
  * @property string $message
+ * @property string $type
+ * @property array<string, string>|null $details
  * @property CarbonImmutable|null $read_at
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
@@ -30,6 +32,8 @@ class ContactMessage extends Model
         'phone',
         'subject',
         'message',
+        'type',
+        'details',
         'read_at',
     ];
 
@@ -38,6 +42,7 @@ class ContactMessage extends Model
     {
         return [
             'read_at' => 'datetime',
+            'details' => 'array',
         ];
     }
 }

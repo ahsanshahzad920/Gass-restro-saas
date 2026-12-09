@@ -50,7 +50,7 @@ class TenantSite extends Model implements HasMedia
     public function registerMediaConversions(?Media $media = null): void
     {
         // WebP, resized, with responsive sizes (srcset) for every upload.
-        $this->addMediaConversion('web')->withResponsiveImages()->performOnCollections('hero', 'about_image', 'flex_bg')->nonQueued()->format('webp')->width(1920);
+        $this->addMediaConversion('web')->withResponsiveImages()->performOnCollections('hero', 'about_image', 'flex_bg', 'hero_poster', 'game_image', 'party_image', 'catering_image')->nonQueued()->format('webp')->width(1920);
         $this->addMediaConversion('card')->withResponsiveImages()->performOnCollections('hero_images', 'about_cards', 'hero_floats')->nonQueued()->format('webp')->width(720);
     }
 
@@ -68,6 +68,13 @@ class TenantSite extends Model implements HasMedia
         $this->addMediaCollection('hero')->singleFile()->acceptsMimeTypes(['image/png', 'image/jpeg', 'image/webp']);
         // The /menu page banner (Website → Appearance → Menu page).
         $this->addMediaCollection('menu_hero')->singleFile()->acceptsMimeTypes(['image/png', 'image/jpeg', 'image/webp']);
+        // Sports bar hero: a short muted background video with its own poster frame.
+        $this->addMediaCollection('hero_video')->singleFile()->acceptsMimeTypes(['video/mp4', 'video/webm']);
+        $this->addMediaCollection('hero_poster')->singleFile()->acceptsMimeTypes(['image/png', 'image/jpeg', 'image/webp']);
+        // Sports bar sections: the TV wall photo and the party / catering cards.
+        foreach (['game_image', 'party_image', 'catering_image'] as $one) {
+            $this->addMediaCollection($one)->singleFile()->acceptsMimeTypes(['image/png', 'image/jpeg', 'image/webp']);
+        }
         $this->addMediaCollection('favicon')->singleFile()->acceptsMimeTypes(['image/png', 'image/x-icon', 'image/svg+xml', 'image/vnd.microsoft.icon']);
     }
 

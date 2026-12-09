@@ -28,6 +28,8 @@ final class Website
         'promo_strip', 'top_bar', 'header', 'hero', 'reorder', 'signature', 'flavour_week', 'combos', 'categories', 'quick_menu', 'menu_grid',
         'build_your_own', 'about', 'story', 'featured_slider', 'promo_banners', 'product_slider', 'product_tabs', 'price_list', 'special_offers', 'spotlight',
         'catering', 'marquee', 'team', 'testimonials', 'reviews', 'social_wall', 'blog', 'reservation_map', 'location_hours', 'newsletter', 'footer',
+        // Sports bar & pub: weekly events, timed specials, drinks on tap, the TVs, a photo wall.
+        'events', 'specials', 'drinks', 'game_day', 'gallery',
     ];
 
     /** Rendered by the layout, not in the page body; header and footer are always on. */
@@ -63,6 +65,8 @@ final class Website
         'about_title', 'about_text', 'about_card_1', 'about_card_2', 'about_card_3', 'footer_about', 'promo_bar_text', 'sale_title',
         // Website › Sections pickers: comma-separated menu item ids (empty special_items = automatic).
         'spotlight_items', 'special_items',
+        // Sports bar: the hero video and the party / catering enquiry form.
+        'hero_video_on', 'enquiry_on', 'enquiry_email',
     ];
 
     public function __construct(private readonly ThemeRegistry $themes) {}
@@ -147,6 +151,7 @@ final class Website
         foreach (['link', 'link2'] as $field) {
             $out[$field] = is_string($row[$field] ?? null) ? trim($row[$field]) : '';
         }
+        $out['items'] = SectionItems::clean($row['items'] ?? []);
         $out['features'] = array_map(fn (array $f): array => [
             'icon' => is_string($f['icon'] ?? null) && $f['icon'] !== '' ? $f['icon'] : 'sparkles',
             'title' => $texts($f['title'] ?? []),

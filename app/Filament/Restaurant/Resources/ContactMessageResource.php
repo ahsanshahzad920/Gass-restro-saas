@@ -13,12 +13,13 @@ use Filament\Actions\ViewAction;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
-/** Messages sent from the website contact form. Opening one marks it read. */
+/** Messages and enquiries sent from the website, filtered by type. Opening one marks it read. */
 class ContactMessageResource extends RestaurantResource
 {
     protected static ?string $model = ContactMessage::class;
@@ -77,6 +78,17 @@ class ContactMessageResource extends RestaurantResource
         return $unread > 0 ? (string) $unread : null;
     }
 
+    /**
+     * Which form sent the message: the contact form, or a party / catering enquiry from the
+     * website's Parties & catering section.
+     *
+     * @return array<string, string>
+     */
+    public static function types(): array
+    {
+        return ['contact' => __('Contact'), 'party' => __('Party'), 'catering' => __('Catering')];
+    }
+
     public static function infolist(Schema $schema): Schema
     {
         return $schema->columns(2)->components([
@@ -85,7 +97,10 @@ class ContactMessageResource extends RestaurantResource
             TextEntry::make('phone')->label(__('Phone'))->placeholder('—'),
             TextEntry::make('created_at')->label(__('Received'))->dateTime(),
             TextEntry::make('subject')->label(__('Subject'))->placeholder('—')->columnSpanFull(),
-            TextEntry::make('message')->label(__('Message'))->columnSpanFull(),
+            TextEntry::make('message')->label(__('Message'))->placeholder('—')->columnSpanFull(),
+            TextEntry::make('details')->label(__('Enquiry details'))->columnSpanFull()
+                ->visible(fn (ContactMessage $r): bool => $r->details !== null && $r->details !== [])
+                ->state(fn (ContactMessage $r): string => collect($r->details ?? [])->map(fn (string $v, string $k): string => "{$k}: {$v}")->implode(' · ')),
         ]);
     }
 
@@ -96,10 +111,16 @@ class ContactMessageResource extends RestaurantResource
             ->columns([
                 TextColumn::make('name')->label(__('Name'))->searchable()->weight(fn (ContactMessage $r): ?string => $r->read_at === null ? 'bold' : null),
                 TextColumn::make('email')->label(__('Email'))->searchable(),
+                TextColumn::make('type')->label(__('Type'))->badge()
+                    ->formatStateUsing(fn (string $state): string => static::types()[$state] ?? $state)
+                    ->color(fn (string $state): string => match ($state) { 'party' => 'warning', 'catering' => 'info', default => 'gray' }),
                 TextColumn::make('subject')->label(__('Subject'))->placeholder('—')->limit(50),
                 TextColumn::make('created_at')->label(__('Received'))->since()->sortable(),
             ])
-            ->filters([TernaryFilter::make('read_at')->label(__('Read'))->nullable()])
+            ->filters([
+                SelectFilter::make('type')->label(__('Type'))->options(fn (): array => static::types()),
+                TernaryFilter::make('read_at')->label(__('Read'))->nullable(),
+            ])
             ->recordActions([
                 ViewAction::make()->after(fn (ContactMessage $record) => $record->read_at ?? $record->forceFill(['read_at' => now()])->save()),
                 DeleteAction::make(),
