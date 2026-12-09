@@ -6,6 +6,7 @@ namespace App\Filament\Restaurant\Pages;
 
 use App\Filament\Restaurant\Concerns\Translatable;
 use App\Models\MenuItem;
+use App\Support\Website\SectionItems;
 use App\Support\Website\ThemeRegistry;
 use App\Support\Website\Website;
 use BackedEnum;
@@ -27,10 +28,34 @@ class WebsiteSections extends Page
     /** Images per section: collection => [label, size hint, how many]. Uploads become WebP, resized, with responsive sizes. */
     public const array IMAGES = [
         'hero' => [
-            'hero' => ['Main image (background in Dessert, right-side photo in Spice & Heritage)', '1920×900 px, JPG or WebP', 1],
+            'hero' => ['Main image (background in Dessert and Sports Bar, right-side photo in Spice & Heritage)', '1920×900 px, JPG or WebP', 1],
             'hero_floats' => ['Floating images (Dessert)', '600×600 px, transparent PNG or WebP', 4],
+            'hero_poster' => ['Video poster frame (Sports Bar)', '1920×1080 px, JPG or WebP — shown on phones and while the video loads', 1],
         ],
         'about' => ['about_image' => ['About photo', '900×1000 px, JPG or WebP', 1]],
+        'game_day' => ['game_image' => ['Photo of the TVs (Sports Bar)', '1280×960 px, JPG or WebP', 1]],
+        'catering' => [
+            'party_image' => ['Parties card photo (Sports Bar)', '1280×860 px, JPG or WebP', 1],
+            'catering_image' => ['Catering card photo (Sports Bar)', '1280×860 px, JPG or WebP', 1],
+        ],
+    ];
+
+    /** The hero background video (Sports Bar). Kept apart from IMAGES: different rules, bigger file. */
+    public const string VIDEO_COLLECTION = 'hero_video';
+
+    public const int VIDEO_MAX_KB = 20480;
+
+    /**
+     * Sections whose content is a repeatable list, and the fields each one asks for:
+     * [legend, help text, fields].
+     *
+     * @var array<string, array{0: string, 1: string, 2: list<string>}>
+     */
+    public const array LISTS = [
+        'events' => ['Weekly events', 'One row per night, for example “DJ every night” on Tue–Sat. The row for today is highlighted on the site.', ['title', 'text', 'days', 'time', 'icon', 'link']],
+        'specials' => ['Specials & happy hour', 'Give each special its days and its time window. While the window is open, the site shows an “On now” badge — in your restaurant’s own time zone. Leave both times empty for all day.', ['title', 'text', 'days', 'time', 'price', 'item', 'link']],
+        'drinks' => ['Drinks & beers on tap', 'Name, and optionally the style or ABV and the price. Leave the list empty and the section shows your text instead, for example “Ask your bartender for today’s taps”.', ['title', 'meta', 'price']],
+        'game_day' => ['Upcoming big games', 'Date, the teams or the event, and optionally which screen. Past dates stop showing by themselves.', ['title', 'date', 'meta']],
     ];
 
     /** Icons offered for feature cards. */
@@ -102,7 +127,11 @@ class WebsiteSections extends Page
     public function fieldLabels(string $key): array
     {
         return match ($key) {
-            'top_bar' => ['text' => __('Announcement (e.g. delivery info)'), 'subheading' => __('Coupon message (Dessert)')],
+            'top_bar' => ['text' => __('Promo line (e.g. delivery info)'), 'subheading' => __('Coupon message (Dessert)')],
+            'drinks' => ['heading' => __('Heading'), 'subheading' => __('Small text above'), 'text' => __('Text shown when the list below is empty')],
+            'game_day' => ['heading' => __('Heading'), 'subheading' => __('Small text above'), 'text' => __('Text about the screens'), 'button' => __('Heading above the games list')],
+            'catering' => ['heading' => __('Parties card title'), 'text' => __('Parties card text'), 'button' => __('Catering card title'), 'subheading' => __('Catering card text')],
+            'events', 'specials' => ['heading' => __('Heading'), 'subheading' => __('Small text above')],
             default => ['heading' => __('Heading'), 'subheading' => __('Small text above / below'), 'text' => __('Text'), 'button' => __('Button label'), 'button2' => __('Second button label')],
         };
     }
@@ -130,6 +159,30 @@ class WebsiteSections extends Page
         Notification::make()->success()->title(__('Image saved'))->send();
     }
 
+    /**
+     * The hero background video. It is never served to a phone (the theme only gives the <video> a
+     * source on a wide screen, with motion allowed and no data-saver hint), so the limit here is
+     * about the owner's upload, not the visitor's data.
+     */
+    public function uploadVideo(): void
+    {
+        abort_unless(static::canAccess(), 403);
+        $this->validate(
+            ['uploads.'.self::VIDEO_COLLECTION => ['required', 'file', 'mimetypes:video/mp4,video/webm', 'mimes:mp4,webm', 'max:'.self::VIDEO_MAX_KB]],
+            [],
+            ['uploads.'.self::VIDEO_COLLECTION => __('video')],
+        );
+        $site = app(Website::class)->site();
+        $file = $this->uploads[self::VIDEO_COLLECTION];
+        $site->addMedia($file->getRealPath())
+            ->usingFileName(Str::random(12).'.'.$file->getClientOriginalExtension())
+            ->toMediaCollection(self::VIDEO_COLLECTION);
+        $site->touch();
+        Website::bump();
+        unset($this->uploads[self::VIDEO_COLLECTION]);
+        Notification::make()->success()->title(__('Video saved'))->send();
+    }
+
     public function removeImage(int $id): void
     {
         abort_unless(static::canAccess(), 403);
@@ -143,6 +196,30 @@ class WebsiteSections extends Page
         if (count($this->rows[$index]['features'] ?? []) < 3) {
             $this->rows[$index]['features'][] = ['icon' => 'sparkles', 'title' => [], 'text' => []];
         }
+    }
+
+    /** A new, empty row at the end of a section's list. */
+    public function addItem(int $index): void
+    {
+        abort_unless(isset($this->rows[$index], self::LISTS[$this->rows[$index]['key']]), 403);
+
+        if (count($this->rows[$index]['items'] ?? []) < SectionItems::MAX) {
+            $this->rows[$index]['items'][] = ['title' => [], 'text' => [], 'days' => [], 'start' => '', 'end' => '', 'date' => '', 'meta' => '', 'price' => '', 'icon' => '', 'item_id' => null, 'link' => ''];
+        }
+    }
+
+    public function removeItem(int $index, int $item): void
+    {
+        abort_unless(isset($this->rows[$index]), 403);
+        unset($this->rows[$index]['items'][$item]);
+        $this->rows[$index]['items'] = array_values($this->rows[$index]['items']);
+        $this->save(false);
+    }
+
+    /** @return array<int, string> The ISO weekday checkboxes of a list row. */
+    public function weekdays(): array
+    {
+        return [1 => __('Mon'), 2 => __('Tue'), 3 => __('Wed'), 4 => __('Thu'), 5 => __('Fri'), 6 => __('Sat'), 7 => __('Sun')];
     }
 
     public function removeFeature(int $index, int $feature): void
@@ -169,6 +246,8 @@ class WebsiteSections extends Page
             'featured_slider' => __('Special items slider'), 'promo_banners' => __('Promo banners'), 'product_slider' => __('Product slider'),
             'product_tabs' => __('Product tabs'), 'spotlight' => __('Spotlight (3 items)'), 'price_list' => __('Price list'), 'special_offers' => __('Special offers'), 'team' => __('Team'),
             'testimonials' => __('Testimonials'), 'blog' => __('Blog'), 'reservation_map' => __('Reservation & map'), 'newsletter' => __('Newsletter'), 'footer' => __('Footer'),
+            'build_your_own' => __('Build your own / sauce picker'), 'catering' => __('Parties & catering'), 'location_hours' => __('Visit us'),
+            'events' => __('Weekly events'), 'specials' => __('Specials & happy hour'), 'drinks' => __('Drinks on tap'), 'game_day' => __('Watch the game'), 'gallery' => __('Photo gallery'),
         ];
     }
 
@@ -188,6 +267,8 @@ class WebsiteSections extends Page
             'blog' => [$panel('website/posts'), __('Manage posts →')],
             'team' => [$panel('website/team'), __('Manage team →')],
             'categories' => [$panel('categories'), __('Manage categories →')],
+            'gallery' => [$panel('website/gallery'), __('Manage photos →')],
+            'reviews' => [$panel('website/testimonials'), __('Manage reviews →')],
         ];
     }
 
@@ -212,6 +293,14 @@ class WebsiteSections extends Page
             'spotlight' => ['heading' => $dessert ? __('In the spotlight') : __('Chef’s spotlight'), 'subheading' => __('Flexible prices')],
             'testimonials' => ['heading' => $dessert ? __('What our guests say') : __('What Our Customers Say'), 'subheading' => $dessert ? __('Testimonials') : __('Reviews')],
             'blog' => ['heading' => $dessert ? __('Read our blog post') : __('Read Our Blog Post'), 'subheading' => $dessert ? __('From our kitchen') : __('Stories'), 'button' => __('Show all')],
+            'events' => ['heading' => __('Tonight at :name', ['name' => tenant()?->name]), 'subheading' => __('What’s on')],
+            'specials' => ['heading' => __('Specials & happy hour'), 'subheading' => __('Deals')],
+            'drinks' => ['heading' => __('On tap'), 'subheading' => __('The bar'), 'text' => __('Ask your bartender for today’s taps.')],
+            'game_day' => ['heading' => __('Watch the game'), 'subheading' => __('Every screen on'), 'button' => __('Upcoming big games')],
+            'catering' => ['heading' => __('Book a party'), 'button' => __('Catering'), 'subheading' => __('Catering quote')],
+            'gallery' => ['heading' => __('Inside the bar'), 'subheading' => __('The room')],
+            'build_your_own' => ['heading' => __('Build your order'), 'subheading' => __('Your way')],
+            'location_hours' => ['heading' => __('Location & hours'), 'subheading' => __('Visit us')],
         ];
 
         return $map[$key] ?? [];
@@ -267,6 +356,7 @@ class WebsiteSections extends Page
             'heading' => $limit($row['heading'] ?? [], 120), 'subheading' => $limit($row['subheading'] ?? [], 200),
             'text' => $limit($row['text'] ?? [], 600), 'button' => $limit($row['button'] ?? [], 40), 'button2' => $limit($row['button2'] ?? [], 40),
             'link' => $url($row['link'] ?? ''), 'link2' => $url($row['link2'] ?? ''),
+            'items' => SectionItems::clean($row['items'] ?? []),
             'features' => array_map(fn ($f) => ['icon' => in_array($f['icon'] ?? '', self::ICONS, true) ? $f['icon'] : 'sparkles', 'title' => $limit($f['title'] ?? [], 60), 'text' => $limit($f['text'] ?? [], 160)], (array) ($row['features'] ?? [])),
         ]) : null, $this->rows)));
 

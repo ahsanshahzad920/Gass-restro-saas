@@ -113,7 +113,9 @@ class ContactMessageResource extends RestaurantResource
                 TextColumn::make('email')->label(__('Email'))->searchable(),
                 TextColumn::make('type')->label(__('Type'))->badge()
                     ->formatStateUsing(fn (string $state): string => static::types()[$state] ?? $state)
-                    ->color(fn (string $state): string => match ($state) { 'party' => 'warning', 'catering' => 'info', default => 'gray' }),
+                    ->color(fn (string $state): string => match ($state) {
+                        'party' => 'warning', 'catering' => 'info', default => 'gray'
+                    }),
                 TextColumn::make('subject')->label(__('Subject'))->placeholder('—')->limit(50),
                 TextColumn::make('created_at')->label(__('Received'))->since()->sortable(),
             ])

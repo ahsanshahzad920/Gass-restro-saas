@@ -94,6 +94,100 @@
                             </fieldset>
                         @endforeach
 
+                        {{-- Repeatable lists: events, specials, drinks, upcoming games --}}
+                        @if ($list = \App\Filament\Restaurant\Pages\WebsiteSections::LISTS[$key] ?? null)
+                            <fieldset class="grid gap-3 border-t border-line pt-3">
+                                <legend class="text-sm font-semibold">{{ __($list[0]) }}</legend>
+                                <p class="text-sm text-ink-soft">{{ __($list[1]) }}</p>
+                                @foreach ($row['items'] ?? [] as $r => $item)
+                                    <div class="grid gap-3 rounded-lg border border-line p-3" wire:key="item-{{ $key }}-{{ $r }}">
+                                        @foreach ($this->languages() as $code)
+                                            <div class="grid gap-3 sm:grid-cols-2">
+                                                @if (in_array('title', $list[2], true))
+                                                    <label class="grid gap-1"><span class="text-sm font-medium">{{ __('Title') }} ({{ strtoupper($code) }})</span>
+                                                        <input type="text" class="input" maxlength="80" dir="auto" wire:model="rows.{{ $i }}.items.{{ $r }}.title.{{ $code }}"></label>
+                                                @endif
+                                                @if (in_array('text', $list[2], true))
+                                                    <label class="grid gap-1"><span class="text-sm font-medium">{{ __('Short text') }} ({{ strtoupper($code) }})</span>
+                                                        <input type="text" class="input" maxlength="240" dir="auto" wire:model="rows.{{ $i }}.items.{{ $r }}.text.{{ $code }}"></label>
+                                                @endif
+                                            </div>
+                                        @endforeach
+                                        @if (in_array('days', $list[2], true))
+                                            <fieldset class="grid gap-1">
+                                                <legend class="text-sm font-medium">{{ __('Days (none ticked = every day)') }}</legend>
+                                                <div class="flex flex-wrap gap-3">
+                                                    @foreach ($this->weekdays() as $n => $day)
+                                                        <label class="flex min-h-11 items-center gap-1.5 text-sm"><input type="checkbox" class="size-5" value="{{ $n }}" wire:model="rows.{{ $i }}.items.{{ $r }}.days">{{ $day }}</label>
+                                                    @endforeach
+                                                </div>
+                                            </fieldset>
+                                        @endif
+                                        <div class="grid gap-3 sm:grid-cols-4">
+                                            @if (in_array('time', $list[2], true))
+                                                <label class="grid gap-1"><span class="text-sm font-medium">{{ __('Starts') }}</span>
+                                                    <input type="time" class="input" wire:model="rows.{{ $i }}.items.{{ $r }}.start"></label>
+                                                <label class="grid gap-1"><span class="text-sm font-medium">{{ __('Ends') }}</span>
+                                                    <input type="time" class="input" wire:model="rows.{{ $i }}.items.{{ $r }}.end">
+                                                    <span class="text-xs text-ink-soft">{{ __('Leave both empty for all day. An end before the start runs past midnight.') }}</span></label>
+                                            @endif
+                                            @if (in_array('date', $list[2], true))
+                                                <label class="grid gap-1"><span class="text-sm font-medium">{{ __('Date') }}</span>
+                                                    <input type="date" class="input" wire:model="rows.{{ $i }}.items.{{ $r }}.date"></label>
+                                            @endif
+                                            @if (in_array('price', $list[2], true))
+                                                <label class="grid gap-1"><span class="text-sm font-medium">{{ __('Price text') }}</span>
+                                                    <input type="text" class="input" maxlength="40" placeholder="$8.99" wire:model="rows.{{ $i }}.items.{{ $r }}.price"></label>
+                                            @endif
+                                            @if (in_array('meta', $list[2], true))
+                                                <label class="grid gap-1"><span class="text-sm font-medium">{{ $key === 'game_day' ? __('Screen or note') : __('Style / ABV') }}</span>
+                                                    <input type="text" class="input" maxlength="80" wire:model="rows.{{ $i }}.items.{{ $r }}.meta"></label>
+                                            @endif
+                                            @if (in_array('icon', $list[2], true))
+                                                <label class="grid gap-1"><span class="text-sm font-medium">{{ __('Icon') }}</span>
+                                                    <select class="input" wire:model="rows.{{ $i }}.items.{{ $r }}.icon"><option value="">{{ __('— None —') }}</option>@foreach (\App\Support\Website\SectionItems::ICONS as $icon)<option value="{{ $icon }}">{{ $icon }}</option>@endforeach</select></label>
+                                            @endif
+                                            @if (in_array('item', $list[2], true))
+                                                <label class="grid gap-1"><span class="text-sm font-medium">{{ __('Links to the dish') }}</span>
+                                                    <select class="input" wire:model="rows.{{ $i }}.items.{{ $r }}.item_id"><option value="">{{ __('— None —') }}</option>@foreach ($this->itemOptions() as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
+                                            @endif
+                                            @if (in_array('link', $list[2], true))
+                                                <label class="grid gap-1"><span class="text-sm font-medium">{{ __('Link (optional)') }}</span>
+                                                    <input type="text" class="input" maxlength="300" placeholder="/menu" wire:model="rows.{{ $i }}.items.{{ $r }}.link"></label>
+                                            @endif
+                                        </div>
+                                        <div><button type="button" class="btn btn-quiet" wire:click="removeItem({{ $i }}, {{ $r }})" wire:confirm="{{ __('Remove this row?') }}"><x-ui.icon name="trash-2" class="size-4" />{{ __('Remove row') }}</button></div>
+                                    </div>
+                                @endforeach
+                                <div class="flex flex-wrap gap-2">
+                                    @if (count($row['items'] ?? []) < \App\Support\Website\SectionItems::MAX)
+                                        <button type="button" class="btn btn-quiet" wire:click="addItem({{ $i }})"><x-ui.icon name="plus" class="size-4" />{{ __('Add row') }}</button>
+                                    @endif
+                                    <x-filament::button wire:click="save">{{ __('Save list') }}</x-filament::button>
+                                </div>
+                            </fieldset>
+                        @endif
+
+                        {{-- Hero background video (Sports Bar) --}}
+                        @if ($key === 'hero')
+                            @php($video = $this->media(\App\Filament\Restaurant\Pages\WebsiteSections::VIDEO_COLLECTION))
+                            <fieldset class="grid gap-2 border-t border-line pt-3">
+                                <legend class="text-sm font-semibold">{{ __('Hero background video (Sports Bar)') }}</legend>
+                                <p class="text-sm text-ink-soft">{{ __('MP4 or WebM, up to :mb MB, 10–20 seconds, no sound. Recommended: 1920×1080 px. It is never loaded on phones, on slow connections or for visitors who ask for less motion — they see the poster frame, so upload one too.', ['mb' => (int) (\App\Filament\Restaurant\Pages\WebsiteSections::VIDEO_MAX_KB / 1024)]) }}</p>
+                                @foreach ($video as $m)
+                                    <div class="flex items-center gap-2" wire:key="video-{{ $m['id'] }}">
+                                        <video src="{{ $m['url'] }}" class="h-24 rounded-lg border border-line" muted controls preload="metadata"></video>
+                                        <button type="button" class="btn btn-quiet" wire:click="removeImage({{ $m['id'] }})" wire:confirm="{{ __('Remove this video?') }}"><x-ui.icon name="trash-2" class="size-4" />{{ __('Remove') }}</button>
+                                    </div>
+                                @endforeach
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <input type="file" accept="video/mp4,video/webm" wire:model="uploads.{{ \App\Filament\Restaurant\Pages\WebsiteSections::VIDEO_COLLECTION }}" aria-label="{{ __('Hero background video') }}">
+                                    <x-filament::button color="gray" wire:click="uploadVideo" wire:loading.attr="disabled">{{ __('Upload video') }}</x-filament::button>
+                                </div>
+                                @error('uploads.'.\App\Filament\Restaurant\Pages\WebsiteSections::VIDEO_COLLECTION)<p class="text-sm text-danger-600">{{ $message }}</p>@enderror
+                            </fieldset>
+                        @endif
+
                         {{-- Item pickers --}}
                         @if ($key === 'spotlight')
                             <fieldset class="grid gap-2 border-t border-line pt-3">

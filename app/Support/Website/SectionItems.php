@@ -34,7 +34,6 @@ final class SectionItems
     /**
      * Clean rows coming from the back office: trimmed texts, real weekdays, 'H:i' times only.
      *
-     * @param  mixed  $rows
      * @return list<array<string, mixed>>
      */
     public static function clean(mixed $rows): array
@@ -79,14 +78,14 @@ final class SectionItems
         $rows = self::clean($website->sectionRow($section, $site)['items'] ?? []);
         $clock = self::now();
 
-        return array_values(array_map(fn (array $row): array => [
+        return array_map(fn (array $row): array => [
             ...$row,
             'title' => (string) Website::pick($row['title']),
             'text' => (string) Website::pick($row['text']),
             'now' => self::isNow($row, $clock),
             'today' => self::isToday($row, $clock),
             'when' => self::when($row),
-        ], $rows));
+        ], $rows);
     }
 
     /** Local time at the restaurant's default branch: specials turn on there, not on the server. */
@@ -94,7 +93,7 @@ final class SectionItems
     {
         $branch = app(Catalog::class)->branch();
 
-        return CarbonImmutable::now($branch !== null ? BusinessDay::timezone($branch) : (string) (tenant()?->timezone ?? 'UTC'));
+        return CarbonImmutable::now($branch !== null ? BusinessDay::timezone($branch) : (string) (tenant()->timezone ?? 'UTC'));
     }
 
     /**
@@ -148,7 +147,11 @@ final class SectionItems
         return implode(' · ', $parts);
     }
 
-    /** "Tue–Sat", "Mon, Wed", "Daily". @param list<int>|array<array-key, mixed> $days */
+    /**
+     * "Tue–Sat", "Mon, Wed", "Daily".
+     *
+     * @param  array<array-key, mixed>  $days
+     */
     public static function days(array $days): string
     {
         $days = array_values(array_unique(array_map('intval', $days)));
@@ -189,7 +192,7 @@ final class SectionItems
     public static function clock(string $time): string
     {
         $at = CarbonImmutable::createFromFormat('H:i', $time);
-        if ($at === false) {
+        if ($at === null) {
             return $time;
         }
 

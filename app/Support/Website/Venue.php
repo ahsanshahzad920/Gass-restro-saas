@@ -56,7 +56,7 @@ final class Venue
     public function directions(?TenantSite $site = null): ?string
     {
         $branch = $this->branch();
-        if ($branch?->latitude !== null && $branch?->longitude !== null) {
+        if ($branch !== null && $branch->latitude !== null && $branch->longitude !== null) {
             return 'https://www.google.com/maps/dir/?api=1&destination='.rawurlencode($branch->latitude.','.$branch->longitude);
         }
 
