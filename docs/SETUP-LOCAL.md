@@ -109,6 +109,7 @@ Then:
 
 ```powershell
 php artisan key:generate
+php artisan storage:link
 php artisan migrate --seed
 php artisan platform:admin
 npm install

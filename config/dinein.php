@@ -71,4 +71,11 @@ return [
     | a map. Set DINEIN_GEOCODING=false to keep every address on this server.
     */
     'geocoding' => env('DINEIN_GEOCODING', true),
+
+    /*
+    | Where a restaurant's pictures live. Everything a website shows -- logos, hero images,
+    | section photos, the gallery, dish photos -- goes on a disk the web server serves directly,
+    | because a public page cannot sign a URL. Private files belong on the `local` disk instead.
+    */
+    'media_disk' => env('MEDIA_DISK', 'public'),
 ];

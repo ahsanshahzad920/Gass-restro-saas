@@ -56,26 +56,26 @@ class TenantSite extends Model implements HasMedia
 
     public function registerMediaCollections(): void
     {
-        $this->addMediaCollection('logo')->singleFile()->acceptsMimeTypes(['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml']);
+        $this->addMediaCollection('logo')->useDisk(config('dinein.media_disk'))->singleFile()->acceptsMimeTypes(['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml']);
         // Heritage layout images: hero collage (up to 6), about photo, about cards (3), offer image, set-meal band.
         // hero_floats: the Dessert hero's floating desserts (up to 4, transparent PNG/WebP).
         foreach (['hero_images', 'about_cards', 'hero_floats'] as $many) {
-            $this->addMediaCollection($many)->acceptsMimeTypes(['image/png', 'image/jpeg', 'image/webp']);
+            $this->addMediaCollection($many)->useDisk(config('dinein.media_disk'))->acceptsMimeTypes(['image/png', 'image/jpeg', 'image/webp']);
         }
         foreach (['about_image', 'flex_bg'] as $one) {
-            $this->addMediaCollection($one)->singleFile()->acceptsMimeTypes(['image/png', 'image/jpeg', 'image/webp']);
+            $this->addMediaCollection($one)->useDisk(config('dinein.media_disk'))->singleFile()->acceptsMimeTypes(['image/png', 'image/jpeg', 'image/webp']);
         }
-        $this->addMediaCollection('hero')->singleFile()->acceptsMimeTypes(['image/png', 'image/jpeg', 'image/webp']);
+        $this->addMediaCollection('hero')->useDisk(config('dinein.media_disk'))->singleFile()->acceptsMimeTypes(['image/png', 'image/jpeg', 'image/webp']);
         // The /menu page banner (Website → Appearance → Menu page).
-        $this->addMediaCollection('menu_hero')->singleFile()->acceptsMimeTypes(['image/png', 'image/jpeg', 'image/webp']);
+        $this->addMediaCollection('menu_hero')->useDisk(config('dinein.media_disk'))->singleFile()->acceptsMimeTypes(['image/png', 'image/jpeg', 'image/webp']);
         // Sports bar hero: a short muted background video with its own poster frame.
-        $this->addMediaCollection('hero_video')->singleFile()->acceptsMimeTypes(['video/mp4', 'video/webm']);
-        $this->addMediaCollection('hero_poster')->singleFile()->acceptsMimeTypes(['image/png', 'image/jpeg', 'image/webp']);
+        $this->addMediaCollection('hero_video')->useDisk(config('dinein.media_disk'))->singleFile()->acceptsMimeTypes(['video/mp4', 'video/webm']);
+        $this->addMediaCollection('hero_poster')->useDisk(config('dinein.media_disk'))->singleFile()->acceptsMimeTypes(['image/png', 'image/jpeg', 'image/webp']);
         // Sports bar sections: the TV wall photo and the party / catering cards.
         foreach (['game_image', 'party_image', 'catering_image'] as $one) {
-            $this->addMediaCollection($one)->singleFile()->acceptsMimeTypes(['image/png', 'image/jpeg', 'image/webp']);
+            $this->addMediaCollection($one)->useDisk(config('dinein.media_disk'))->singleFile()->acceptsMimeTypes(['image/png', 'image/jpeg', 'image/webp']);
         }
-        $this->addMediaCollection('favicon')->singleFile()->acceptsMimeTypes(['image/png', 'image/x-icon', 'image/svg+xml', 'image/vnd.microsoft.icon']);
+        $this->addMediaCollection('favicon')->useDisk(config('dinein.media_disk'))->singleFile()->acceptsMimeTypes(['image/png', 'image/x-icon', 'image/svg+xml', 'image/vnd.microsoft.icon']);
     }
 
     /** @var list<string> */

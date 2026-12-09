@@ -32,9 +32,16 @@ return [
 
     'disks' => [
 
+        /*
+        | Private files: data exports, uploads waiting to be processed. Laravel serves a local disk
+        | from the path in its `url`, behind a signed link. That path must not be /storage, which is
+        | the public symlink: a served disk there answers every miss with 403 instead of 404, and
+        | shadows the public files the websites link to.
+        */
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
+            'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/private-files',
             'serve' => true,
             'throw' => false,
             'report' => false,
