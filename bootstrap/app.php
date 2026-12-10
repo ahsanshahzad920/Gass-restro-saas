@@ -18,6 +18,8 @@ use App\Http\Middleware\InitializeTenancyByHost;
 use App\Http\Middleware\RedirectNonPlatformUsers;
 use App\Http\Middleware\ScopeSessionToHost;
 use App\Http\Middleware\SetSiteLocale;
+use App\Models\Tenant;
+use App\Models\User;
 use App\Support\Modules\ModuleUpgrade;
 use App\Support\Website\Website;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
@@ -30,6 +32,7 @@ use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
 use Laravel\Sanctum\Http\Middleware\CheckAbilities;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -94,6 +97,9 @@ return Application::configure(basePath: dirname(__DIR__))
         );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Never echo a secret back into a validation-error flash (owner's Anthropic key, passwords).
+        $exceptions->dontFlash(['current_password', 'password', 'password_confirmation', 'api_key', 'apiKey', 'anthropic_api_key']);
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
@@ -102,11 +108,28 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(fn (NotFoundHttpException $e, Request $request) => Website::notFound($request));
 
         // Server errors on a restaurant site: the restaurant-branded page (never with debug details).
-        $exceptions->respond(fn (Symfony\Component\HttpFoundation\Response $response, Throwable $e, Request $request) => $response->getStatusCode() === 500 && ! config('app.debug')
+        $exceptions->respond(fn (Response $response, Throwable $e, Request $request) => $response->getStatusCode() === 500 && ! config('app.debug')
             ? (Website::errorPage($request, $response->getStatusCode()) ?? $response) : $response);
 
         // A back-office page whose module is not in the restaurant's plan: an upgrade page, not a bare 403.
         $exceptions->render(fn (HttpExceptionInterface $e, Request $request) => $e->getStatusCode() === 403
             && is_string($module = $request->attributes->get('module_off')) && ! $request->expectsJson()
             ? ModuleUpgrade::response($module) : null);
+
+        // A platform admin opening a restaurant's back office has no membership there: instead of a bare
+        // 403, offer the existing "view as owner" flow (impersonation stays the only way in — no bypass).
+        $exceptions->render(function (HttpExceptionInterface $e, Request $request) {
+            $user = $request->user();
+            if ($e->getStatusCode() !== 403 || $request->expectsJson() || ! $request->is('manage/*')
+                || ! $user instanceof User || $user->platformRole() === null) {
+                return null;
+            }
+            $slug = explode('/', $request->path())[1] ?? null;
+            $tenant = $slug === null ? null : Tenant::query()->where('slug', $slug)->first();
+
+            return $tenant === null ? null : response()->view('errors.platform-restaurant', [
+                'tenant' => $tenant,
+                'impersonateUrl' => url('/admin/tenants/'.$tenant->ulid),
+            ], 403);
+        });
     })->create();
