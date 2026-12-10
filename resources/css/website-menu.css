@@ -7,7 +7,7 @@
 .mp { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; padding-block-end: 5rem; }
 .mp [x-cloak] { display: none !important; }
 .mp-open { display: inline-flex; align-items: center; gap: .4rem; font-weight: 600; color: var(--color-danger); }
-.mp-open.is-open { color: var(--color-primary-ink); }
+.mp-open.is-open { color: var(--ws-heading); }
 .mp-dot { inline-size: .55rem; block-size: .55rem; border-radius: 999px; background: currentColor; }
 .mp-eta, .mp-table { display: inline-flex; align-items: center; gap: .35rem; }
 .mp-table { font-weight: 600; }
@@ -17,6 +17,9 @@
 .mp-count { color: var(--color-ink-soft); font-weight: 600; }
 .mp-empty { display: grid; justify-items: center; gap: .75rem; padding: 3rem 1rem; text-align: center; color: var(--color-ink-soft);
     border: 1px dashed var(--color-line); border-radius: var(--radius-card); }
+.mp-closed { display: flex; align-items: center; gap: .6rem; margin-block-end: 1rem; padding: .85rem 1rem; border-radius: var(--radius-card);
+    background: var(--color-primary-soft); color: var(--color-on-primary-soft); font-weight: 600; }
+.mp-closed svg { flex: none; }
 .mc-stepper { position: relative; z-index: 2; display: inline-flex; align-items: center; gap: .25rem; padding: .2rem; border-radius: 999px;
     background: var(--brand); color: var(--on-brand); }
 .mc-stepper button { display: grid; place-items: center; inline-size: 2.5rem; block-size: 2.5rem; border-radius: 999px; }

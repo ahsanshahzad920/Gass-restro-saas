@@ -187,7 +187,13 @@ class MenuItem extends Model implements HasMedia
     /** Web-sized photo for the public website, or null when none is uploaded. */
     public function photoUrl(): ?string
     {
-        return $this->getFirstMediaUrl('photo', 'card') ?: null;
+        $media = $this->getFirstMedia('photo');
+        if ($media === null) {
+            return null;
+        }
+
+        // Serve the original until the "card" conversion exists, so new uploads show without a queue worker.
+        return $media->hasGeneratedConversion('card') ? $media->getUrl('card') : $media->getUrl();
     }
 
     /** @return HasMany<RecipeLine, $this> */

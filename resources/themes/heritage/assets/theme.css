@@ -378,7 +378,12 @@ img.hc-plate { animation-iteration-count: 3; }
 
 /* Hero: optional big platter photo on the right, fading into the page */
 .hx-hero-photo { align-self: stretch; margin-inline-end: calc(50% - 50vw); min-height: 22rem; position: relative; }
-.hx-hero-photo img { height: 100%; inset: 0; object-fit: cover; position: absolute; width: 100%; -webkit-mask: linear-gradient(90deg, transparent, #000 28%); mask: linear-gradient(90deg, transparent, #000 28%); }
+.hx-hero-photo img { height: 100%; inset: 0; object-fit: cover; object-position: center 38%; position: absolute; width: 100%; -webkit-mask: linear-gradient(90deg, transparent, #000 28%); mask: linear-gradient(90deg, transparent, #000 28%); }
+@media (min-width: 1024px) { .hx-hero-photo img { object-position: center 45%; } }
+@media (prefers-reduced-motion: no-preference) {
+    .hx-hero-photo img { animation: hx-kenburns 28s ease-in-out infinite alternate; transform-origin: center 42%; will-change: transform; }
+}
+@keyframes hx-kenburns { from { transform: scale(1); } to { transform: scale(1.06); } }
 [dir="rtl"] .hx-hero-photo img { -webkit-mask: linear-gradient(270deg, transparent, #000 28%); mask: linear-gradient(270deg, transparent, #000 28%); }
 @media (max-width: 1023px) { .hx-hero-photo { margin-inline: -24px; } .hx-hero-photo img { -webkit-mask: linear-gradient(180deg, transparent, #000 30%); mask: linear-gradient(180deg, transparent, #000 30%); } }
 

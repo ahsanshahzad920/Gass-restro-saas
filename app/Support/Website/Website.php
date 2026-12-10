@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support\Website;
 
+use App\Models\GalleryImage;
 use App\Models\Tenant;
 use App\Models\TenantSite;
 use App\Support\Design\BrandPalette;
@@ -235,6 +236,27 @@ final class Website
             'srcset' => $m->hasGeneratedConversion($conversion) ? (string) $m->getSrcset($conversion) : '',
             'alt' => (string) ($m->getCustomProperty('alt') ?: ''),
         ])->values()->all();
+    }
+
+    /**
+     * A hero fallback when the owner has set no hero image: the restaurant's own strongest ambience
+     * shot (first by the owner's gallery order). Returns src + srcset, or null when the gallery is empty.
+     *
+     * @return array{src: string, srcset: string}|null
+     */
+    public function galleryHero(string $conversion = 'web'): ?array
+    {
+        $photo = GalleryImage::query()->where('is_visible', true)->orderBy('sort')->with('media')->first();
+        $src = $photo?->image($conversion);
+        if ($src === null || $src === '') {
+            return null;
+        }
+        $media = $photo->getFirstMedia('image');
+
+        return [
+            'src' => $src,
+            'srcset' => $media !== null && $media->hasGeneratedConversion($conversion) ? (string) $media->getSrcset($conversion) : '',
+        ];
     }
 
     /** @return array<string, mixed> */

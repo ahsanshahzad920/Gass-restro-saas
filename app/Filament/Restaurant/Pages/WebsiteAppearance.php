@@ -134,7 +134,8 @@ class WebsiteAppearance extends Page
             Section::make(__('Hero'))->description(__('The first thing visitors see.'))->columns(2)->schema([
                 TextInput::make('hero_headline')->label(__('Headline'))->maxLength(90)->placeholder(__('Leave empty for the theme’s headline')),
                 TextInput::make('hero_subtext')->label(__('Text under the headline'))->maxLength(200),
-                Select::make('hero_media')->label(__('Hero shows'))->options(['3d' => __('3D scene (image on slow phones)'), 'image' => __('Image only')])->default('3d')->selectablePlaceholder(false),
+                Select::make('hero_media')->label(__('Hero shows'))->options(['3d' => __('3D scene (image on slow phones)'), 'image' => __('Image only')])->default('3d')->selectablePlaceholder(false)
+                    ->helperText(__('“3D scene” builds an animated scene and uses your hero image only as the fallback. If you have uploaded a real hero photo, choose “Image only” so guests see the photo.')),
                 SpatieMediaLibraryFileUpload::make('hero')->label(__('Hero image (also the 3D fallback)'))->collection('hero')->image()->maxSize(5120),
                 Toggle::make('enable_3d')->label(__('Allow 3D on this website'))->default(true),
                 Toggle::make('enable_ai')->label(__('Show the “What should I eat?” helper'))->default(true),

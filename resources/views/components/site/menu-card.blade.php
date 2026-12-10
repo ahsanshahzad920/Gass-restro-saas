@@ -3,7 +3,7 @@
      compare-at when discounted), − qty + stepper and "Add to cart" (or "Choose options"). Sold out: grey overlay.
      No photo: the theme surface with the category image or a neutral icon. Theme tokens only.
      $live: inside the menu page (Livewire actions); otherwise buttons lead to /menu?add= (opens the item sheet). --}}
-@props(['item', 'format', 'live' => false, 'favourite' => false])
+@props(['item', 'format', 'live' => false, 'favourite' => false, 'closed' => false])
 @php
     $catalog = app(\App\Support\Website\Catalog::class);
     $photo = $item->photoUrl();
@@ -67,6 +67,9 @@
             <div class="dc-actions">
                 @if ($soldOut)
                     <button type="button" class="dc-add" disabled>{{ __('Sold out') }}</button>
+                @elseif ($closed)
+                    {{-- Closed: ordering is paused, but viewing the dish stays available above. --}}
+                    <button type="button" class="dc-add" disabled>{{ __('Opens later') }}</button>
                 @elseif ($needsChoice)
                     @if ($live)
                         <button type="button" class="dc-add" wire:click="open({{ $item->id }})" aria-label="{{ __('Choose options for :item', ['item' => $item->name]) }}"><x-ui.icon name="sliders-horizontal" class="size-4" />{{ __('Choose options') }}</button>

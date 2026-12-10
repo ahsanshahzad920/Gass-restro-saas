@@ -75,15 +75,26 @@ class Menu extends Model
     {
         $local = ($at ?? now())->copy()->setTimezone(BusinessDay::timezone($branch));
 
+        return self::forChannel($branch, $channel)
+            ->filter(fn (Menu $menu): bool => $menu->hours->isEmpty() || $menu->hours->contains(fn (MenuHour $h): bool => $h->covers($local)))
+            ->values();
+    }
+
+    /**
+     * Every active menu for a channel at a branch, ignoring hours. Lets the website show the whole
+     * browsable menu even when the restaurant is closed; ordering is gated separately (openAt / Hours).
+     *
+     * @return Collection<int, Menu>
+     */
+    public static function forChannel(Branch $branch, string $channel): Collection
+    {
         return self::query()
             ->with(['hours', 'branches', 'categories'])
             ->where('is_active', true)
             ->where($channel === 'pos' ? 'is_pos' : 'is_online', true)
             ->where(fn (Builder $q) => $q->doesntHave('branches')->orWhereHas('branches', fn (Builder $b) => $b->whereKey($branch->id)))
             ->orderBy('sort')
-            ->get()
-            ->filter(fn (Menu $menu): bool => $menu->hours->isEmpty() || $menu->hours->contains(fn (MenuHour $h): bool => $h->covers($local)))
-            ->values();
+            ->get();
     }
 
     public function getActivitylogOptions(): LogOptions

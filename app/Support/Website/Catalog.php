@@ -42,9 +42,14 @@ final class Catalog
     /** @return Collection<int, MenuItem> */
     public function featured(int $limit = 8): Collection
     {
-        $featured = $this->items()->where('is_featured', true);
+        $base = $this->items()->where('is_featured', true);
+        $base = $base->isEmpty() ? $this->items() : $base;
 
-        return ($featured->isEmpty() ? $this->items() : $featured)->take($limit)->values();
+        // Prefer dishes that have a photo; only fall back to photo-less ones to reach the limit,
+        // so the "special dishes" row does not lead with icon placeholders.
+        $withPhoto = $base->filter(fn (MenuItem $i): bool => $i->photoUrl() !== null);
+
+        return $withPhoto->merge($base->reject(fn (MenuItem $i): bool => $i->photoUrl() !== null))->take($limit)->values();
     }
 
     /**

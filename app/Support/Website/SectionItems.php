@@ -133,6 +133,11 @@ final class SectionItems
             return (string) $row['date'] === $at->format('Y-m-d');
         }
 
+        // No schedule at all (no date, no days): never badge it as "tonight".
+        if ((array) $row['days'] === []) {
+            return false;
+        }
+
         return self::onDay((array) $row['days'], $at->isoWeekday());
     }
 

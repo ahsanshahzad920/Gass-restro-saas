@@ -17,7 +17,7 @@
 .sh-nav { display: none; align-items: center; gap: .25rem; margin-inline: auto; }
 .sh-link { position: relative; display: inline-flex; align-items: center; gap: .25rem; min-block-size: 2.75rem; padding-inline: .8rem;
     font-weight: 600; color: var(--color-ink); border-radius: .6rem; }
-.sh-link:hover { color: var(--color-primary-ink); }
+.sh-link:hover { color: var(--ws-heading); }
 .sh-link.is-active { color: var(--ws-heading); }
 .sh-link.is-active::after { content: ''; position: absolute; inset-inline: .8rem; inset-block-end: .35rem; block-size: 2px; border-radius: 2px; background: var(--ws-accent); }
 
@@ -62,7 +62,7 @@
 .sh-drawer-nav a.is-active { color: var(--ws-heading); background: var(--color-sunken); box-shadow: inset 3px 0 0 var(--ws-accent); }
 .sh-drawer-langs { display: flex; flex-wrap: wrap; gap: .4rem; }
 .sh-drawer-langs a { display: inline-flex; align-items: center; min-block-size: 2.75rem; padding-inline: .9rem; border-radius: 999px; border: 1px solid var(--color-line); font-weight: 600; }
-.sh-drawer-langs a.is-active { border-color: var(--brand); color: var(--color-primary-ink); }
+.sh-drawer-langs a.is-active { border-color: var(--brand); color: var(--ws-heading); }
 
 /* Footer */
 .sf { margin-block-start: 4rem; background: color-mix(in oklab, var(--ws-bg) 88%, var(--ws-text)); color: var(--color-ink); border-block-start: 1px solid var(--color-line); }
@@ -79,7 +79,7 @@
 .sf-links { display: grid; gap: .1rem; }
 .sf-links a, .sf-contact a { color: var(--color-ink-soft); }
 .sf-links a { display: inline-flex; align-items: center; min-block-size: 2.25rem; }
-.sf-links a:hover, .sf-contact a:hover { color: var(--color-primary-ink); text-decoration: underline; }
+.sf-links a:hover, .sf-contact a:hover { color: var(--ws-heading); text-decoration: underline; }
 .sf-contact { display: grid; gap: .7rem; font-size: .95rem; min-inline-size: 0; }
 .sf-contact li { display: flex; gap: .6rem; align-items: start; color: var(--color-ink-soft); min-inline-size: 0; }
 /* A long address or email has no space to break at, so it would push the footer column wider than
@@ -90,7 +90,7 @@
 .sf-news input[type='email'] { flex: 1; min-inline-size: 0; min-block-size: 2.5rem; background: transparent; outline: none; color: var(--color-ink); }
 .sf-news button { display: grid; place-items: center; inline-size: 2.75rem; block-size: 2.75rem; border-radius: 999px; background: var(--brand); color: var(--on-brand); }
 .sf-news:focus-within { border-color: var(--brand); }
-.sf-note { font-size: .9rem; color: var(--color-primary-ink); }
+.sf-note { font-size: .9rem; color: var(--ws-text); }
 .sf-note.is-error { color: var(--color-danger); }
 .sf .flex[aria-label] a { border-color: var(--color-line); color: var(--color-ink); inline-size: 2.5rem; block-size: 2.5rem; }
 .sf-bottom { border-block-start: 1px solid var(--color-line); }

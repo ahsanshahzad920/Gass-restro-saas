@@ -107,7 +107,12 @@
 .dz-hero { align-items: center; background: radial-gradient(ellipse at 50% 30%, #3a1d0e, var(--dz-bg) 70%); display: grid; isolation: isolate; min-block-size: clamp(34rem, 86vh, 50rem); overflow: hidden; position: relative; }
 .dz-hero::before { background: var(--dz-doodles) repeat; content: ''; inset: 0; opacity: .06; position: absolute; z-index: -1; }
 .dz-hero-bg { inset: 0; position: absolute; z-index: -2; }
-.dz-hero-bg img { block-size: 100%; inline-size: 100%; object-fit: cover; }
+.dz-hero-bg img { block-size: 100%; inline-size: 100%; object-fit: cover; object-position: center 38%; }
+@media (min-width: 768px) { .dz-hero-bg img { object-position: center 45%; } }
+@media (prefers-reduced-motion: no-preference) {
+    .dz-hero-bg img { animation: dz-kenburns 28s ease-in-out infinite alternate; transform-origin: center 42%; will-change: transform; }
+}
+@keyframes dz-kenburns { from { transform: scale(1); } to { transform: scale(1.07); } }
 .dz-hero-bg::after { background: linear-gradient(180deg, rgb(22 8 1 / .72), rgb(22 8 1 / .82)); content: ''; inset: 0; position: absolute; }
 .dz-hero-copy { padding-block: 5rem 7rem; position: relative; text-align: center; z-index: 1; }
 .dz-hero-text { font-size: 1.125rem; line-height: 1.7; margin: 1.25rem auto 0; max-inline-size: 38rem; color: var(--dz-cream); }

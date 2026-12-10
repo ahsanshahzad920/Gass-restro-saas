@@ -7,7 +7,8 @@
             <div class="ws-track" style="--ws-slide: 9.5rem" x-ref="track">
                 @foreach ($catalog->categories() as $category)
                     <a href="{{ route('tenant.site.menu') }}#cat-{{ $category->id }}" class="group grid w-32 justify-items-center gap-3 text-center">
-                        @if ($photo = $category->photoUrl())
+                        @php($photo = $category->photoUrl() ?? $catalog->inCategory($category->id)->map->photoUrl()->filter()->first())
+                        @if ($photo)
                             <img src="{{ $photo }}" alt="" loading="lazy" decoding="async" width="256" height="256"
                                  class="ws-sb-cat-img transition group-hover:scale-105">
                         @else

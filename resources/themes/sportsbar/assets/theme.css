@@ -17,6 +17,9 @@
 
 /* ---- Type ------------------------------------------------------------------------------------ */
 .ws-sportsbar :where(h1, h2, h3, h4, .ws-h, .ws-title) { color: var(--ws-heading); letter-spacing: .02em; line-height: .95; text-transform: uppercase; }
+/* A logo with a white background would read as a white box on this dark header, so sit it on a
+   deliberate light pill (used unless the owner uploads a logo made for dark backgrounds). */
+.ws-sportsbar .sh-logo { background: #fff; padding: .35rem .6rem; border-radius: 999px; box-shadow: 0 1px 2px rgb(0 0 0 / .25); }
 .ws-sportsbar :where(.ws-title) { font-size: clamp(1.9rem, 4.4vw, 3.1rem); }
 .ws-sportsbar .ws-eyebrow { color: var(--ws-accent); font-weight: 700; letter-spacing: .18em; text-transform: uppercase; }
 .ws-sportsbar .ws-prose :where(h1, h2, h3) { text-transform: uppercase; }
@@ -87,7 +90,13 @@
 /* ---- Hero ------------------------------------------------------------------------------------ */
 .ws-sb-hero { isolation: isolate; overflow: hidden; position: relative; }
 .ws-sb-hero-media { inset: 0; position: absolute; z-index: -2; }
-.ws-sb-hero-media > :where(img, video) { height: 100%; object-fit: cover; width: 100%; }
+.ws-sb-hero-media > :where(img, video) { height: 100%; object-fit: cover; width: 100%; object-position: center 35%; }
+@media (min-width: 768px) { .ws-sb-hero-media > :where(img, video) { object-position: center 42%; } }
+/* A slow Ken Burns drift makes a still interior shot feel alive, but only where motion is welcome. */
+@media (prefers-reduced-motion: no-preference) {
+    .ws-sb-hero-media > img { animation: ws-sb-kenburns 26s ease-in-out infinite alternate; transform-origin: center 40%; will-change: transform; }
+}
+@keyframes ws-sb-kenburns { from { transform: scale(1); } to { transform: scale(1.08); } }
 .ws-sb-hero::before {
     background:
         radial-gradient(55rem 32rem at 18% 12%, color-mix(in srgb, var(--ws-primary) 24%, transparent), transparent 72%),

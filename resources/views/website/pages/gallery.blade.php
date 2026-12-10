@@ -17,11 +17,15 @@
             </ul>
             <div class="mt-8">{{ $images->links() }}</div>
             <div x-show="open" x-cloak class="fixed inset-0 z-50 grid place-items-center bg-black/85 p-4" role="dialog" aria-modal="true" aria-label="{{ __('Photo') }}" @keydown.escape.window="open = null" @click.self="open = null">
-                <figure class="max-w-4xl">
-                    <button type="button" class="mb-2 ms-auto grid size-10 place-items-center rounded-full bg-white text-black" @click="open = null" aria-label="{{ __('Close') }}"><x-ui.icon name="x" class="size-5" /></button>
-                    <img :src="open?.src" :alt="open?.alt" class="max-h-[80vh] rounded-xl">
-                    <figcaption class="mt-2 text-center text-white" x-text="open?.alt"></figcaption>
-                </figure>
+                {{-- x-if, not just :src: the <img> must not exist until a photo is opened, or an empty
+                     src would make the browser fetch the page URL and log a broken image. --}}
+                <template x-if="open">
+                    <figure class="max-w-4xl">
+                        <button type="button" class="mb-2 ms-auto grid size-10 place-items-center rounded-full bg-white text-black" @click="open = null" aria-label="{{ __('Close') }}"><x-ui.icon name="x" class="size-5" /></button>
+                        <img :src="open.src" :alt="open.alt" class="max-h-[80vh] rounded-xl">
+                        <figcaption class="mt-2 text-center text-white" x-text="open.alt"></figcaption>
+                    </figure>
+                </template>
             </div>
         @endif
     </div>

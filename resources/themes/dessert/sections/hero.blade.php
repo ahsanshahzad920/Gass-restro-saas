@@ -2,7 +2,8 @@
      (Sections › Hero › Background, 1920×900) under a dark overlay, four floating desserts in organic frames
      (Sections › Hero › Floating images, 600×600 transparent). Hero slides (Website › Hero slides) rotate with dots. --}}
 @php
-    $bg = $website->images('hero', 'web', $site)[0] ?? null;
+    // No owner-set hero photo: fall back to the restaurant's own strongest gallery shot.
+    $bg = $website->images('hero', 'web', $site)[0] ?? $website->galleryHero('web');
     $floats = collect($website->images('hero_floats', 'card', $site))->take(4);
     if ($floats->isEmpty()) {
         $floats = $catalog->featured(8)->filter(fn ($i) => $i->photoUrl())->take(4)->map(fn ($i) => ['src' => $i->photoUrl(), 'srcset' => '', 'alt' => ''])->values();

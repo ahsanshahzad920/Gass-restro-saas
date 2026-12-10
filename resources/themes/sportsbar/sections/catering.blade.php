@@ -21,16 +21,23 @@
         <div class="grid gap-5 md:grid-cols-2">
             @foreach ($cards as $card)
                 @php($photo = $website->images($card['key'], 'web', $site)[0] ?? null)
-                <article @class(['ws-sb-photo flex min-h-72 items-end p-6', 'ws-sb-photo-empty' => ! $photo])>
-                    @if ($photo)
+                @if ($photo)
+                    <article class="ws-sb-photo flex min-h-72 items-end p-6">
                         <img src="{{ $photo['src'] }}" srcset="{{ $photo['srcset'] }}" sizes="(min-width: 768px) 32rem, 100vw"
                              alt="{{ $photo['alt'] }}" loading="lazy" decoding="async" width="1280" height="860">
-                    @endif
-                    <div class="ws-sb-photo-body">
+                        <div class="ws-sb-photo-body">
+                            <h3 class="text-3xl font-normal">{{ $card['title'] }}</h3>
+                            @if ($card['text'])<p class="mt-2 max-w-sm">{{ $card['text'] }}</p>@endif
+                        </div>
+                    </article>
+                @else
+                    {{-- No image uploaded: a compact text card instead of an empty dark box. --}}
+                    <article class="ws-card flex flex-col justify-center gap-2 p-6">
+                        <span class="ws-eyebrow">{{ __('Big tables welcome') }}</span>
                         <h3 class="text-3xl font-normal">{{ $card['title'] }}</h3>
-                        @if ($card['text'])<p class="mt-2 max-w-sm">{{ $card['text'] }}</p>@endif
-                    </div>
-                </article>
+                        @if ($card['text'])<p class="max-w-sm">{{ $card['text'] }}</p>@endif
+                    </article>
+                @endif
             @endforeach
         </div>
 

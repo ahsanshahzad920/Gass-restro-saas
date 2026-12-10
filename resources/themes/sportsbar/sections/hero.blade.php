@@ -7,6 +7,8 @@
     $video = $website->flag('hero_video_on', true, $site) ? $site->getFirstMedia('hero_video') : null;
     $poster = ($website->images('hero_poster', 'web', $site)[0] ?? null)
         ?? ($website->images('hero', 'web', $site)[0] ?? null);
+    // No owner-set hero: borrow the restaurant's strongest ambience shot (first by the owner's gallery order).
+    $poster ??= $website->galleryHero('web');
     $headline = $website->heading('hero', $website->copy('hero_headline', $site), 'heading', $site);
     $subtext = $website->heading('hero', $website->copy('hero_subtext', $site), 'text', $site);
     $reservations = \App\Filament\Restaurant\RestaurantResource::moduleOn('reservations');
@@ -17,7 +19,7 @@
             <video muted loop playsinline preload="none" data-src="{{ $video->getUrl() }}"
                    @if ($poster) poster="{{ $poster['src'] }}" @endif></video>
         @elseif ($poster)
-            <img src="{{ $poster['src'] }}" srcset="{{ $poster['srcset'] }}" sizes="100vw" alt="" fetchpriority="high" width="1920" height="1080">
+            <img src="{{ $poster['src'] }}" @if ($poster['srcset'] ?? '') srcset="{{ $poster['srcset'] }}" sizes="100vw" @endif alt="" fetchpriority="high" width="1920" height="1080">
         @endif
     </div>
     <div class="ws-container grid items-center gap-7 py-20 md:py-28 lg:py-36">

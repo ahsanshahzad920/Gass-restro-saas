@@ -8,7 +8,8 @@
     $collage = $collage->unique('src')->values();
     $rating = (float) $website->setting('google_rating', $site);
     // Optional big platter photo (Sections › Hero › Main image, 1920×900): replaces the collage, fades into the page.
-    $main = $website->images('hero', 'web', $site)[0] ?? null;
+    // No main photo set: prefer the restaurant's own gallery shot over the dish collage when one exists.
+    $main = $website->images('hero', 'web', $site)[0] ?? $website->galleryHero('web');
     $slides = collect([[
         'title' => $website->heading('hero', $website->copy('hero_headline', $site), 'heading', $site),
         'text' => $website->heading('hero', $website->copy('hero_subtext', $site), 'text', $site),

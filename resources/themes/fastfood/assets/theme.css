@@ -31,6 +31,12 @@
 .ws-fastfood .ws-open.is-open { background: rgb(43 182 115 / .16); color: #6ee7a8; }
 .ws-fastfood .ws-open.is-closed { background: rgb(255 59 31 / .16); color: #ff8a78; }
 .ws-ff-scene { max-width: 34rem; justify-self: center; }
+.ws-ff-scene .ws-scene-img { object-position: center 42%; }
+/* A gentle drift, only when motion is welcome and the 3D scene is not showing instead. */
+@media (prefers-reduced-motion: no-preference) {
+    .ws-ff-scene:not(.has-3d) .ws-scene-img { animation: ff-kenburns 26s ease-in-out infinite alternate; transform-origin: center; will-change: transform; }
+}
+@keyframes ff-kenburns { from { transform: scale(1); } to { transform: scale(1.05); } }
 
 .ws-fastfood .ws-sticker { background: var(--ws-accent); color: #fff; font-family: var(--ws-font-heading); font-size: 1rem; font-weight: 400; }
 .ws-fastfood .ws-combo { background: #1a1a1a; border: 1px solid var(--ws-border); color: var(--ws-text); --ws-heading: #fff; }

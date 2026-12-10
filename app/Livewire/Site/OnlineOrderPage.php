@@ -14,6 +14,7 @@ use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\OnlineMenu;
 use App\Models\Order;
+use App\Support\Website\Hours;
 use App\Support\Website\SiteCart;
 use App\Support\Website\Website;
 use Illuminate\Contracts\View\View;
@@ -151,8 +152,15 @@ class OnlineOrderPage extends Component
     {
         $only = $this->onlineMenu()?->menu_id;
 
-        return Menu::openAt($this->branch(), 'online')->when($only !== null, fn ($menus) => $menus->where('id', $only))
+        // The full menu is always browsable (even when closed); ordering is gated by orderingOpen().
+        return Menu::forChannel($this->branch(), 'online')->when($only !== null, fn ($menus) => $menus->where('id', $only))
             ->flatMap(fn (Menu $m) => $m->categories)->unique('id')->where('is_active', true)->values();
+    }
+
+    /** Whether the restaurant is open to take an order right now (drives the closed banner and add-to-cart). */
+    public function orderingOpen(): bool
+    {
+        return (bool) Hours::state($this->branch())['open'];
     }
 
     /** @return Collection<int|string, \Illuminate\Database\Eloquent\Collection<int, MenuItem>> */
@@ -175,6 +183,7 @@ class OnlineOrderPage extends Component
     {
         $item = MenuItem::query()->with(['addonGroups', 'variations'])->whereIn('menu_category_id', $this->categories()->pluck('id'))->findOrFail($itemId);
 
+        abort_unless($this->orderingOpen(), 422, __('We are closed right now, so ordering is paused. Please come back during opening hours.'));
         abort_if((bool) $item->sold_out_until?->isFuture(), 422, __('This item is not available right now.'));
 
         if ($item->addonGroups->isNotEmpty() || $item->variations->where('is_active', true)->isNotEmpty()) {
@@ -280,6 +289,7 @@ class OnlineOrderPage extends Component
     public function confirmItem(): void
     {
         $item = $this->editing() ?? abort(404);
+        abort_unless($this->orderingOpen(), 422, __('We are closed right now, so ordering is paused. Please come back during opening hours.'));
         $addons = array_map(fn () => 1, array_filter($this->editingAddons));
 
         foreach ($item->addonGroups as $group) {
@@ -408,6 +418,7 @@ class OnlineOrderPage extends Component
     public function addQty(int $itemId, int $quantity = 1): void
     {
         $item = MenuItem::query()->with(['addonGroups', 'variations'])->whereIn('menu_category_id', $this->categories()->pluck('id'))->findOrFail($itemId);
+        abort_unless($this->orderingOpen(), 422, __('We are closed right now, so ordering is paused. Please come back during opening hours.'));
         abort_if((bool) $item->sold_out_until?->isFuture(), 422, __('This item is not available right now.'));
         if (app(SiteCart::class)->needsChoice($item)) {
             $this->open($item->id);
