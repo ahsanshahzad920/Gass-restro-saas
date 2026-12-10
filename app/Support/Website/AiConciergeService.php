@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Support\Website;
 
 use App\Models\MenuItem;
+use App\Support\Ai\TenantAi;
 use App\Support\Money\MoneyFormat;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -18,7 +19,7 @@ use Throwable;
  */
 final readonly class AiConciergeService
 {
-    public function __construct(private Catalog $catalog) {}
+    public function __construct(private Catalog $catalog, private TenantAi $ai) {}
 
     /** @return array{message: string, items: list<array<string, mixed>>, source: string} */
     public function ask(string $question): array
@@ -41,10 +42,12 @@ final readonly class AiConciergeService
      */
     private function claude(string $question, Collection $menu): ?array
     {
-        $key = config('services.anthropic.key');
-        if (! is_string($key) || $key === '' || $menu->isEmpty()) {
+        $credentials = $this->ai->credentials();
+        if ($credentials === null || $menu->isEmpty()) {
             return null;
         }
+        $key = $credentials['key'];
+        $model = $credentials['model'];
 
         // The menu prompt is stable for 10 minutes, so it is also cached by the API between guests.
         $system = Cache::remember('concierge-menu:'.tenant()?->getTenantKey(), 600, fn (): string => $this->systemPrompt($menu));
@@ -54,7 +57,7 @@ final readonly class AiConciergeService
                 'x-api-key' => $key,
                 'anthropic-version' => '2023-06-01',
             ])->post('https://api.anthropic.com/v1/messages', [
-                'model' => (string) config('services.anthropic.model', 'claude-haiku-5-5'),
+                'model' => $model,
                 'max_tokens' => 400,
                 'output_config' => [
                     'effort' => 'low',
@@ -85,7 +88,7 @@ final readonly class AiConciergeService
             }
             $ids = array_values(array_filter(array_map(intval(...), (array) ($json['item_ids'] ?? [])), fn (int $id): bool => $menu->has($id)));
 
-            return ['message' => mb_substr($json['message'], 0, 400), 'ids' => $ids, 'source' => 'ai'];
+            return ['message' => mb_substr($json['message'], 0, 400), 'ids' => $ids, 'source' => 'anthropic'];
         } catch (Throwable $e) {
             report($e);
 

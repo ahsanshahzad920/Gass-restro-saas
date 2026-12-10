@@ -11,10 +11,15 @@ use Anthropic\Core\Exceptions\APIStatusException;
 use Anthropic\Core\Exceptions\RateLimitException;
 use Anthropic\Core\Exceptions\RetryableException;
 
-/** Claude through the official Anthropic PHP SDK. The key stays on the server (services.anthropic.key). */
+/**
+ * Claude through the official Anthropic PHP SDK. The key stays on the server: either the tenant's own
+ * key passed in (bring-your-own-key, resolved by TenantAi) or, when none is given, the platform key.
+ */
 final class AnthropicProvider implements LlmProvider
 {
     private ?Client $client = null;
+
+    public function __construct(private readonly ?string $apiKey = null, private readonly ?string $model = null) {}
 
     public function complete(array $system, array $messages, array $tools): LlmResponse
     {
@@ -22,7 +27,7 @@ final class AnthropicProvider implements LlmProvider
             $message = $this->client()->messages->create(
                 maxTokens: (int) config('assistant.max_tokens'),
                 messages: $messages,
-                model: (string) config('assistant.model'),
+                model: $this->model ?? (string) config('assistant.model'),
                 outputConfig: ['effort' => (string) config('assistant.effort')],
                 system: $system,
                 toolChoice: ['type' => 'auto'],
@@ -49,7 +54,7 @@ final class AnthropicProvider implements LlmProvider
 
     private function client(): Client
     {
-        $key = config('services.anthropic.key');
+        $key = $this->apiKey ?? config('services.anthropic.key');
         if (! is_string($key) || $key === '') {
             throw new LlmException('The assistant is not configured.');
         }

@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Site;
 
 use App\Models\Customer;
 use App\Models\Tenant;
+use App\Support\Ai\TenantAi;
 use App\Support\Assistant\AssistantGateway;
 use App\Support\Assistant\ConversationStore;
 use Illuminate\Http\JsonResponse;
@@ -44,7 +45,11 @@ final class AssistantController
         $customer = $this->customer();
         $conversation = $this->store->currentOrStart($request->session(), $customer);
 
-        return response()->json($gateway->reply($tenant, $conversation, $customer, trim($data['message']))->toArray())->header('Cache-Control', 'no-store');
+        $reply = $gateway->reply($tenant, $conversation, $customer, trim($data['message']))->toArray();
+        // So we can verify which engine answered (anthropic with the tenant's key, or the fake fallback).
+        $reply['source'] ??= app(TenantAi::class)->source();
+
+        return response()->json($reply)->header('Cache-Control', 'no-store');
     }
 
     private function customer(): ?Customer
