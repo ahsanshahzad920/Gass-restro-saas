@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Filament\Restaurant\Pages;
 
 use App\Actions\Orders\ChangeOrderStatus;
+use App\Enums\OrderChannel;
 use App\Enums\OrderStatus;
+use App\Enums\OrderType;
 use App\Events\Orders\KitchenItemChanged;
 use App\Filament\Restaurant\RestaurantResource;
 use App\Models\Branch;
@@ -20,9 +22,9 @@ use Livewire\Attributes\Url;
 use UnitEnum;
 
 /**
- * Kitchen screen. Orders from the POS, table QR codes and delivery apps appear here, oldest first.
+ * Kitchen screen. Orders from the POS, table QR codes and delivery apps appear here as ticket cards.
  * Items move new → preparing → ready; when every item is ready the order is ready. It polls every
- * 5 seconds, so it works without a socket server.
+ * 5 seconds, so it works without a socket server. Live timers tick client-side (Alpine), not from polls.
  */
 class Kds extends Page
 {
@@ -47,6 +49,27 @@ class Kds extends Page
     #[Url]
     public string $tab = 'active';
 
+    #[Url]
+    public string $search = '';
+
+    /** all|dine_in|pickup|delivery|qr|online */
+    #[Url]
+    public string $type = 'all';
+
+    /** priority|oldest|newest */
+    #[Url]
+    public string $sort = 'priority';
+
+    /** Late-after threshold in minutes; null = fall back to the tenant setting (or 15). */
+    #[Url]
+    public ?int $late = null;
+
+    /** 1 = start in kitchen (kiosk) mode. The chrome is hidden client-side. */
+    #[Url]
+    public int $kiosk = 0;
+
+    public bool $showStale = false;
+
     /** @var list<int> */
     public array $seen = [];
 
@@ -63,7 +86,13 @@ class Kds extends Page
     public function mount(): void
     {
         $this->branch ??= Branch::query()->where('is_default', true)->value('id');
+        $this->late ??= ($this->delay() ?: 15); // Default late-after threshold = 15 min when nothing is saved for the device.
         $this->seen = $this->orders()->modelKeys();
+    }
+
+    public function getTitle(): string
+    {
+        return __('Kitchen screen');
     }
 
     public function branchModel(): Branch
@@ -71,9 +100,22 @@ class Kds extends Page
         return Branch::query()->findOrFail($this->branch);
     }
 
+    /** The configured late-after threshold (minutes). */
     public function delay(): int
     {
         return (int) app(TenantSettings::class)->get('kds.delay_minutes', $this->branchModel());
+    }
+
+    /** The active late threshold: the toolbar choice, else the setting, else 15. */
+    public function lateMinutes(): int
+    {
+        return $this->late ?? ($this->delay() ?: 15);
+    }
+
+    /** Hours of history shown on the board. Active tickets older than 12h are hidden unless asked for. */
+    private function windowHours(): int
+    {
+        return $this->showStale ? 24 : 12;
     }
 
     /** @return Collection<int, Order> */
@@ -87,28 +129,83 @@ class Kds extends Page
             default => [OrderStatus::New, OrderStatus::Accepted, OrderStatus::Preparing, OrderStatus::Ready],
         };
 
-        return Order::query()
+        $orders = Order::query()
             ->with(['items' => fn ($q) => $q->when($this->station, fn ($q) => $q->where('kitchen_station', $this->station))->with('addons')])
             ->where('branch_id', $this->branch)
             ->whereIn('status', $statuses)
-            ->where('placed_at', '>=', now()->subDay())
+            ->where('placed_at', '>=', now()->subHours($this->windowHours()))
             ->when($this->station, fn ($q) => $q->whereHas('items', fn ($i) => $i->where('kitchen_station', $this->station)))
+            ->when($this->search !== '', function ($q): void {
+                $s = trim($this->search);
+                $n = ltrim($s, '#');
+                $q->where(function ($w) use ($s, $n): void {
+                    $w->where('customer_name', 'like', "%{$s}%");
+                    if (is_numeric($n)) {
+                        $w->orWhere('daily_number', (int) $n);
+                    }
+                });
+            })
+            ->when($this->type !== 'all', fn ($q) => match ($this->type) {
+                'dine_in' => $q->where('type', OrderType::DineIn),
+                'pickup' => $q->whereIn('type', [OrderType::Pickup, OrderType::Collection]),
+                'delivery' => $q->where('type', OrderType::Delivery),
+                'qr' => $q->where('channel', OrderChannel::TableQr),
+                'online' => $q->whereIn('channel', [OrderChannel::Website, OrderChannel::Api]),
+                default => $q,
+            })
             ->orderBy('placed_at')
             ->limit($this->tab === 'completed' ? 30 : 60)
             ->get();
+
+        return $this->applySort($orders);
+    }
+
+    /** Priority: delayed first, then New, Preparing, Ready; oldest first within each group. */
+    private function applySort(Collection $orders): Collection
+    {
+        if ($this->sort === 'newest') {
+            return $orders->sortByDesc('placed_at')->values();
+        }
+        if ($this->sort === 'oldest') {
+            return $orders->sortBy('placed_at')->values();
+        }
+
+        $late = now()->subMinutes($this->lateMinutes());
+        $rank = fn (Order $o): int => match (true) {
+            $o->placed_at < $late && ! in_array($o->status, [OrderStatus::Ready, OrderStatus::Completed], true) => 0,
+            $o->status === OrderStatus::New => 1,
+            in_array($o->status, [OrderStatus::Accepted, OrderStatus::Preparing], true) => 2,
+            default => 3,
+        };
+
+        return $orders->sortBy([fn ($a, $b) => $rank($a) <=> $rank($b), fn ($a, $b) => $a->placed_at <=> $b->placed_at])->values();
     }
 
     /** @return array<string, int> */
     public function counts(): array
     {
-        $base = Order::query()->where('branch_id', $this->branch)->where('placed_at', '>=', now()->subDay());
+        $base = Order::query()->where('branch_id', $this->branch)->where('placed_at', '>=', now()->subHours($this->windowHours()));
 
         return [
             'new' => (clone $base)->where('status', OrderStatus::New)->count(),
             'preparing' => (clone $base)->whereIn('status', [OrderStatus::Accepted, OrderStatus::Preparing])->count(),
             'ready' => (clone $base)->where('status', OrderStatus::Ready)->count(),
-            'late' => (clone $base)->whereIn('status', [OrderStatus::New, OrderStatus::Accepted, OrderStatus::Preparing])->where('placed_at', '<', now()->subMinutes($this->delay()))->count(),
+            'completed' => (clone $base)->where('status', OrderStatus::Completed)->count(),
+            'late' => (clone $base)->whereIn('status', [OrderStatus::New, OrderStatus::Accepted, OrderStatus::Preparing])->where('placed_at', '<', now()->subMinutes($this->lateMinutes()))->count(),
         ];
+    }
+
+    /** Active tickets older than the 12h window, hidden by default. */
+    public function staleCount(): int
+    {
+        if ($this->showStale) {
+            return 0;
+        }
+
+        return Order::query()->where('branch_id', $this->branch)
+            ->whereIn('status', [OrderStatus::New, OrderStatus::Accepted, OrderStatus::Preparing, OrderStatus::Ready])
+            ->where('placed_at', '<', now()->subHours(12))->where('placed_at', '>=', now()->subDays(30))
+            ->count();
     }
 
     /** @return list<string> */
@@ -138,6 +235,19 @@ class Kds extends Page
         KitchenItemChanged::dispatch($order);
     }
 
+    /** Footer "Start all items": move this ticket's new items (for the selected station) to preparing. */
+    public function startAll(int $orderId): void
+    {
+        abort_unless(auth()->user()?->can('kds.bump'), 403);
+        $order = Order::query()->where('branch_id', $this->branch)->findOrFail($orderId);
+
+        $order->items()->where('kitchen_status', 'new')
+            ->when($this->station, fn ($q) => $q->where('kitchen_station', $this->station))
+            ->update(['kitchen_status' => 'preparing', 'started_at' => now()]);
+        $this->advance($order);
+        KitchenItemChanged::dispatch($order);
+    }
+
     public function bump(int $orderId): void
     {
         abort_unless(auth()->user()?->can('kds.bump'), 403);
@@ -151,6 +261,19 @@ class Kds extends Page
 
         $order->items()->update(['kitchen_status' => 'ready', 'prepared_at' => now()]);
         $this->advance($order);
+    }
+
+    /** Undo a mistaken bump: a completed ticket goes back to Ready so the kitchen can re-plate it. */
+    public function recall(int $orderId): void
+    {
+        abort_unless(auth()->user()?->can('kds.bump'), 403);
+        $order = Order::query()->where('branch_id', $this->branch)->findOrFail($orderId);
+
+        if ($order->status === OrderStatus::Completed) {
+            // Completed → Ready is not a normal forward transition, so set it directly and notify the POS.
+            $order->forceFill(['status' => OrderStatus::Ready, 'completed_at' => null])->save();
+            KitchenItemChanged::dispatch($order);
+        }
     }
 
     private function advance(Order $order): void
