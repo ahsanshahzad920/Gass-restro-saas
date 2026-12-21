@@ -945,7 +945,7 @@ class Pos extends Page
         $this->seenIncoming = $ids;
     }
 
-    public function send(): ?Order
+    public function send(bool $notify = true): ?Order
     {
         $operator = $this->operator() ?? throw ValidationException::withMessages(['pin' => __('Sign in with your PIN first.')]);
         $session = $this->posSession() ?? throw ValidationException::withMessages(['register' => __('Open the register first.')]);
@@ -960,7 +960,9 @@ class Pos extends Page
             $order = app(PlaceOrder::class)->addItems($loaded, $this->lines(), $operator);
             $this->cart = [];
             $this->payAmount = $this->major($this->due($order));
-            Notification::make()->success()->title(__('New items for #:n sent to the kitchen', ['n' => $order->daily_number]))->send();
+            if ($notify) {
+                Notification::make()->success()->title(__('New items for #:n sent to the kitchen', ['n' => $order->daily_number]))->send();
+            }
 
             return $order;
         }
@@ -992,7 +994,9 @@ class Pos extends Page
         $this->resetOrder();
         $this->orderId = $order->id;
         $this->payAmount = $this->major($order->total_minor);
-        Notification::make()->success()->title(__('Order #:n sent to the kitchen', ['n' => $order->daily_number]))->send();
+        if ($notify) {
+            Notification::make()->success()->title(__('Order #:n sent to the kitchen', ['n' => $order->daily_number]))->send();
+        }
 
         return $order;
     }
@@ -1022,11 +1026,15 @@ class Pos extends Page
         $this->deliveryAddress = '';
     }
 
-    /** Pay: sends the basket first when it has not gone to the kitchen yet, then opens the payment window. */
+    /**
+     * Pay & Fire: fires the basket to the kitchen (if it has not gone yet) and opens the payment window in
+     * one step. The "sent to the kitchen" toast is suppressed here — the pay window is the feedback, and it
+     * would otherwise read as if the order were done while payment is still open.
+     */
     public function startPayment(): void
     {
         if ($this->cart !== []) {
-            $this->send();
+            $this->send(notify: false);
         }
 
         $order = $this->order() ?? throw ValidationException::withMessages(['cart' => __('Add dishes or choose an open order first.')]);
