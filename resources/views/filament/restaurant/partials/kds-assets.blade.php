@@ -91,10 +91,10 @@
 @media (prefers-reduced-motion:reduce){.kds-pulse{animation:none}}
 </style>
 <script>
-function kds(){
+function kds(tz){
  return {
   dark:false, sound:true, audioReady:false, reconnecting:false,
-  now:Date.now(), clock:'', ids:new Set(), audioCtx:null,
+  tz:tz||undefined, now:Date.now(), clock:'', ids:new Set(), audioCtx:null,
   init(){
    try{ this.dark = localStorage.getItem('kds.dark')==='1'; }catch(e){}
    try{ const s=localStorage.getItem('kds.sound'); this.sound = s===null?true:s==='1'; }catch(e){}
@@ -110,7 +110,11 @@ function kds(){
    }
    this.$nextTick(()=>this.rememberIds());
   },
-  tickClock(){ const d=new Date(),p=n=>String(n).padStart(2,'0'); this.clock=p(d.getHours())+':'+p(d.getMinutes()); },
+  tickClock(){
+   // Show the restaurant's own timezone, not the device's, so a remote screen still reads the branch clock.
+   try{ this.clock=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:this.tz}).format(new Date()); }
+   catch(e){ const d=new Date(),p=n=>String(n).padStart(2,'0'); this.clock=p(d.getHours())+':'+p(d.getMinutes()); }
+  },
   el(node){ if(!node) return 0; return Math.max(0, Math.floor((this.now - Date.parse(node.dataset.created))/1000)); },
   fmt(node){ const s=this.el(node),h=Math.floor(s/3600),m=Math.floor(s%3600/60),ss=s%60,p=n=>String(n).padStart(2,'0'); return h>0?h+':'+p(m)+':'+p(ss):p(m)+':'+p(ss); },
   isLate(node){ return !!node && this.el(node) >= (parseInt(node.dataset.late)||1e9); },

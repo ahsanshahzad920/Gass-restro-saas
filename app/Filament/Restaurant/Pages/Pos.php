@@ -1172,7 +1172,7 @@ class Pos extends Page
 
         $held = (array) session($this->key('held'), []);
         $held[(string) Str::uuid()] = [
-            'label' => trim($this->holdLabel) ?: ($this->selectedTable()?->name ?? ($this->customer()?->name ?? ($this->customerName ?: __('Held order')))), 'at' => now()->format('H:i'),
+            'label' => trim($this->holdLabel) ?: ($this->selectedTable()?->name ?? ($this->customer()?->name ?? ($this->customerName ?: __('Held order')))), 'at' => \App\Support\Branches\LocalTime::now()->format('H:i'),
             'total' => $this->cartTotal(), 'state' => ['cart' => $this->cart, 'orderType' => $this->orderType, 'tableId' => $this->tableId, 'customerId' => $this->customerId, 'customerName' => $this->customerName, 'guests' => $this->guests, 'orderNote' => $this->orderNote],
         ];
         session([$this->key('held') => $held]);

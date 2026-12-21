@@ -30,7 +30,7 @@
 @endphp
 
 {{-- Full-screen like the POS: one chrome-free Livewire root (Pos/Kds share layout.base). --}}
-<div x-data="kds()" x-init="init()" :class="{ 'kds-dark': dark }" class="kds-root flex h-dvh flex-col" wire:poll.5s="refreshTickets">
+<div x-data="kds('{{ \App\Support\Branches\LocalTime::zone() }}')" x-init="init()" :class="{ 'kds-dark': dark }" class="kds-root flex h-dvh flex-col" wire:poll.5s="refreshTickets">
 
     {{-- Slim top bar (56px) --}}
     <header class="kds-bar">
@@ -150,7 +150,7 @@
                 </ul>
 
                 <footer class="kds-foot">
-                    <p class="kds-ref">{{ $order->reference ?: ('#'.$order->id) }} · {{ $order->placed_at->format('H:i') }} · {{ __(':r / :t items ready', ['r' => $ready, 't' => $total]) }}</p>
+                    <p class="kds-ref">{{ $order->reference ?: ('#'.$order->id) }} · {{ \App\Support\Branches\LocalTime::of($order->placed_at)?->format('H:i') }} · {{ __(':r / :t items ready', ['r' => $ready, 't' => $total]) }}</p>
                     @can('kds.bump')
                         @if ($sv === 'completed')
                             <button type="button" class="kds-action is-recall" wire:click="recall({{ $order->id }})" wire:loading.attr="disabled" wire:target="recall({{ $order->id }})">{{ __('Recall') }}</button>
