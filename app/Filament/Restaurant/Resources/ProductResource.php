@@ -83,8 +83,12 @@ class ProductResource extends RestaurantResource
                     Translatable::fields('description', 'Description', textarea: true, required: false),
                     Select::make('menu_category_id')->label(__('Category'))->relationship('menuCategory', 'name')->required()->native(),
                     TextInput::make('sku')->label(__('SKU'))->maxLength(64),
-                    TextInput::make('kitchen_station')->label(__('Kitchen station'))->maxLength(32)->placeholder(__('Grill, cold, bar…'))
-                        ->helperText(__('The kitchen screen can show one station at a time.')),
+                    Select::make('kitchen_station')->label(__('Kitchen station'))
+                        ->options(fn (): array => static::stationOptions())
+                        ->native(false)->searchable()
+                        ->createOptionForm([TextInput::make('station')->label(__('New station'))->required()->maxLength(32)])
+                        ->createOptionUsing(fn (array $data): string => mb_strtolower(trim((string) ($data['station'] ?? ''))))
+                        ->helperText(__('Where the kitchen screen routes this item. Leave blank for Unassigned.')),
                     SpatieMediaLibraryFileUpload::make('photo')->label(__('Photo'))->collection('photo')->image()->maxSize(5120)->imageEditor()->columnSpanFull(),
                 ]),
                 Tab::make(__('Price and tax'))->columns(3)->schema([
@@ -132,6 +136,19 @@ class ProductResource extends RestaurantResource
         ]);
     }
 
+    /**
+     * Distinct kitchen stations in use (lowercase ids), for the product form.
+     *
+     * @return array<string, string>
+     */
+    public static function stationOptions(): array
+    {
+        return MenuItem::query()->whereNotNull('kitchen_station')->distinct()->pluck('kitchen_station')
+            ->merge(\App\Models\OrderItem::query()->whereNotNull('kitchen_station')->distinct()->pluck('kitchen_station'))
+            ->map(fn ($s): string => mb_strtolower(trim((string) $s)))->filter()->unique()->sort()->values()
+            ->mapWithKeys(fn (string $s): array => [$s => \Illuminate\Support\Str::ucfirst($s)])->all();
+    }
+
     public static function table(Table $table): Table
     {
         return $table
@@ -142,6 +159,11 @@ class ProductResource extends RestaurantResource
                 SpatieMediaLibraryImageColumn::make('photo')->label(__('Photo'))->collection('photo')->circular(),
                 TextColumn::make('name')->label(__('Name'))->searchable(query: fn ($query, string $search) => $query->where('search_name', 'like', '%'.mb_strtolower($search).'%')),
                 TextColumn::make('menuCategory.name')->label(__('Category'))->badge()->color('gray'),
+                // Flags products with no kitchen station: their tickets show as "Unassigned" on the KDS.
+                TextColumn::make('kitchen_station')->label(__('Station'))->badge()
+                    ->formatStateUsing(fn (?string $state): string => $state ? \Illuminate\Support\Str::ucfirst($state) : __('Unassigned'))
+                    ->color(fn (?string $state): string => $state ? 'gray' : 'warning')
+                    ->tooltip(fn (?string $state): ?string => $state ? null : __('No kitchen station — tickets show this item as Unassigned.')),
                 Money::column('price_minor', 'Price'),
                 TextColumn::make('tax.name')->label(__('Tax'))->placeholder('—'),
                 IconColumn::make('sold_out')->label(__('Sold out'))->boolean()
