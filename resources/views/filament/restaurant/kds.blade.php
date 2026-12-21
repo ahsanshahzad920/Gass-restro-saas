@@ -24,38 +24,51 @@
         return [$ty ?: 'online', __(ucfirst(str_replace('_', ' ', (string) $ty)))];
     };
     $person = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>';
+    $user = auth()->user();
+    $home = \App\Filament\Restaurant\Pages\Hub::canAccess() ? \App\Filament\Restaurant\Pages\Hub::getUrl() : url('manage/'.tenant()->slug);
+    $initials = \Illuminate\Support\Str::of((string) $user?->name)->explode(' ')->map(fn ($p) => mb_substr($p, 0, 1))->take(2)->implode('');
 @endphp
 
-<x-filament-panels::page>
-<div x-data="kds()" x-init="init()" :class="{ 'kds-kiosk': kiosk, 'kds-dark': dark }" class="kds-root flex flex-col gap-4" wire:poll.5s="refreshTickets">
+{{-- Full-screen like the POS: one chrome-free Livewire root (Pos/Kds share layout.base). --}}
+<div x-data="kds()" x-init="init()" :class="{ 'kds-dark': dark }" class="kds-root flex h-dvh flex-col" wire:poll.5s="refreshTickets">
+
+    {{-- Slim top bar (56px) --}}
+    <header class="kds-bar">
+        <a href="{{ $home }}" class="kds-brand" aria-label="{{ tenant()->name }}"><x-brand.mark class="size-8 shrink-0" /><span class="kds-brand-name">{{ tenant()->name }}</span></a>
+        <a href="{{ $home }}" class="kds-back" x-on:click="if (document.referrer && history.length > 1 && new URL(document.referrer).pathname.startsWith('/manage/')) { $event.preventDefault(); history.back(); }">← {{ __('Back to the dashboard') }}</a>
+
+        <select wire:model.live="branch" class="input" aria-label="{{ __('Branch') }}">@foreach ($this->branchOptions() as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select>
+        <select wire:model.live="station" class="input" aria-label="{{ __('Station') }}"><option value="">{{ __('All stations') }}</option><option value="__none__">{{ __('Unassigned') }}</option>@foreach ($this->stations() as $s)<option value="{{ $s }}">{{ ucfirst($s) }}</option>@endforeach</select>
+        <input type="search" wire:model.live.debounce.400ms="search" class="input kds-search" placeholder="{{ __('Order # or customer') }}" aria-label="{{ __('Search') }}">
+        <select wire:model.live="type" class="input" aria-label="{{ __('Order type') }}">
+            <option value="all">{{ __('All types') }}</option><option value="dine_in">{{ __('Dine-in') }}</option><option value="pickup">{{ __('Pickup') }}</option><option value="delivery">{{ __('Delivery') }}</option><option value="qr">{{ __('QR') }}</option><option value="online">{{ __('Online') }}</option>
+        </select>
+        <select wire:model.live="sort" class="input" aria-label="{{ __('Sort') }}"><option value="priority">{{ __('Priority first') }}</option><option value="oldest">{{ __('Oldest first') }}</option><option value="newest">{{ __('Newest first') }}</option></select>
+        <select wire:model.live="late" class="input" aria-label="{{ __('Late after') }}">@foreach ([10, 15, 20, 30] as $m)<option value="{{ $m }}" @selected($late === $m)>{{ __(':m min', ['m' => $m]) }}</option>@endforeach</select>
+        <button type="button" class="kds-iconbtn" @click="toggleSound()" :aria-pressed="sound.toString()" :aria-label="sound ? '{{ __('Mute') }}' : '{{ __('Unmute') }}'">
+            <span x-show="sound">🔊</span><span x-show="!sound" x-cloak>🔇</span>
+        </button>
+        <button type="button" class="kds-iconbtn" @click="toggleDark()" :aria-pressed="dark.toString()" aria-label="{{ __('Dark board') }}">🌓</button>
+        <button type="button" class="kds-iconbtn" @click="toggleFullscreen()" aria-label="{{ __('Full screen') }}">⛶</button>
+        <span class="kds-live" :class="{ 'is-down': reconnecting }" role="status" aria-live="polite">
+            <span class="kds-dot"></span><span x-text="reconnecting ? '{{ __('Reconnecting…') }}' : ('{{ __('Updated') }} ' + clock + ' · {{ __('Live') }}')"></span>
+        </span>
+
+        <div class="kds-bar-r">
+            <button type="button" class="kds-iconbtn relative" x-on:click="$dispatch('open-modal', { id: 'database-notifications' })" aria-label="{{ __('Notifications') }}">
+                {!! \App\Support\Design\Icon::svg('bell', 'size-5') !!}
+                @if (($unread = $this->unreadNotifications()) > 0)<span class="kds-badge">{{ $unread }}</span>@endif
+            </button>
+            <span class="kds-avatar" title="{{ $user?->name }}" aria-label="{{ $user?->name }}">{{ $initials }}</span>
+        </div>
+    </header>
+
+    {{-- Scrollable board --}}
+    <div class="kds-body">
 
     {{-- One-time "enable sound" banner --}}
     <div x-show="sound && !audioReady" x-cloak class="kds-banner" @click="unlockAudio()" role="button" tabindex="0">
         🔔 {{ __('Tap anywhere to enable the new-order sound') }}
-    </div>
-
-    {{-- Toolbar --}}
-    <div class="kds-toolbar">
-        <div class="kds-tools-l">
-            <select wire:model.live="branch" class="input" aria-label="{{ __('Branch') }}">@foreach ($this->branchOptions() as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select>
-            <select wire:model.live="station" class="input" aria-label="{{ __('Station') }}"><option value="">{{ __('All stations') }}</option>@foreach ($this->stations() as $s)<option value="{{ $s }}">{{ ucfirst($s) }}</option>@endforeach</select>
-            <input type="search" wire:model.live.debounce.400ms="search" class="input" placeholder="{{ __('Order # or customer') }}" aria-label="{{ __('Search') }}">
-            <select wire:model.live="type" class="input" aria-label="{{ __('Order type') }}">
-                <option value="all">{{ __('All types') }}</option><option value="dine_in">{{ __('Dine-in') }}</option><option value="pickup">{{ __('Pickup') }}</option><option value="delivery">{{ __('Delivery') }}</option><option value="qr">{{ __('QR') }}</option><option value="online">{{ __('Online') }}</option>
-            </select>
-        </div>
-        <div class="kds-tools-r">
-            <select wire:model.live="sort" class="input" aria-label="{{ __('Sort') }}"><option value="priority">{{ __('Priority first') }}</option><option value="oldest">{{ __('Oldest first') }}</option><option value="newest">{{ __('Newest first') }}</option></select>
-            <select wire:model.live="late" class="input" aria-label="{{ __('Late after') }}">@foreach ([10, 15, 20, 30] as $m)<option value="{{ $m }}" @selected($late === $m)>{{ __(':m min', ['m' => $m]) }}</option>@endforeach</select>
-            <button type="button" class="kds-iconbtn" @click="toggleSound()" :aria-pressed="sound.toString()" :aria-label="sound ? '{{ __('Mute') }}' : '{{ __('Unmute') }}'">
-                <span x-show="sound">🔊</span><span x-show="!sound" x-cloak>🔇</span>
-            </button>
-            <button type="button" class="kds-iconbtn" @click="toggleDark()" :aria-pressed="dark.toString()" aria-label="{{ __('Dark board') }}">🌓</button>
-            <button type="button" class="kds-iconbtn" @click="toggleFullscreen()" aria-label="{{ __('Fullscreen kitchen mode') }}">⛶</button>
-            <span class="kds-live" :class="{ 'is-down': reconnecting }" role="status" aria-live="polite">
-                <span class="kds-dot"></span><span x-text="reconnecting ? '{{ __('Reconnecting…') }}' : ('{{ __('Updated') }} ' + clock + ' · {{ __('Live') }}')"></span>
-            </span>
-        </div>
     </div>
 
     {{-- Underline tabs --}}
@@ -116,6 +129,7 @@
                             <span class="kds-qty">{{ $item->quantity }}</span>
                             <div class="kds-item-body">
                                 <p class="kds-item-name">{{ $item->name }}</p>
+                                @if (! $item->kitchen_station)<span class="kds-station is-none">{{ __('Unassigned') }}</span>@elseif (empty($this->station) || $this->station === '__none__')<span class="kds-station">{{ ucfirst($item->kitchen_station) }}</span>@endif
                                 @foreach ($item->addons as $addon)<p class="kds-mod">{{ $addon->name }}</p>@endforeach
                                 @if ($item->notes)<p class="kds-note">“{{ $item->notes }}”</p>@endif
                             </div>
@@ -154,7 +168,9 @@
             <p class="kds-empty">{{ __('No tickets in :tab.', ['tab' => ucfirst($tab)]) }} {{ __('New orders appear here by themselves.') }}</p>
         @endforelse
     </div>
-</div>
+    </div>{{-- .kds-body --}}
 
-@include('filament.restaurant.partials.kds-assets')
-</x-filament-panels::page>
+    {{-- Bell modal, nested so it stays inside the Livewire root (never teleported out). --}}
+    @livewire(\Filament\Livewire\DatabaseNotifications::class)
+    @include('filament.restaurant.partials.kds-assets')
+</div>

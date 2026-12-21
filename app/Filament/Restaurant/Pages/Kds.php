@@ -8,6 +8,7 @@ use App\Actions\Orders\ChangeOrderStatus;
 use App\Enums\OrderChannel;
 use App\Enums\OrderStatus;
 use App\Enums\OrderType;
+use App\Enums\PaymentStatus;
 use App\Events\Orders\KitchenItemChanged;
 use App\Filament\Restaurant\RestaurantResource;
 use App\Models\Branch;
@@ -17,6 +18,7 @@ use App\Support\Settings\TenantSettings;
 use BackedEnum;
 use Filament\Pages\Page;
 use Filament\Support\Enums\Width;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Livewire\Attributes\Url;
 use UnitEnum;
@@ -37,6 +39,9 @@ class Kds extends Page
     protected static ?string $slug = 'kds';
 
     protected string $view = 'filament.restaurant.kds';
+
+    /** Full-screen, like the POS: the shared chrome-free panel layout (no sidebar, no topbar). */
+    protected static string $layout = 'filament-panels::components.layout.base';
 
     protected Width|string|null $maxContentWidth = Width::Full;
 
@@ -63,10 +68,6 @@ class Kds extends Page
     /** Late-after threshold in minutes; null = fall back to the tenant setting (or 15). */
     #[Url]
     public ?int $late = null;
-
-    /** 1 = start in kitchen (kiosk) mode. The chrome is hidden client-side. */
-    #[Url]
-    public int $kiosk = 0;
 
     public bool $showStale = false;
 
@@ -118,6 +119,48 @@ class Kds extends Page
         return $this->showStale ? 24 : 12;
     }
 
+    /**
+     * Online channels whose orders wait in the POS "Incoming" accept queue (or for payment)
+     * before the kitchen cooks them. Staff-entered POS orders go straight to the board.
+     *
+     * @var list<OrderChannel>
+     */
+    private const NEEDS_ACCEPT = [OrderChannel::Website, OrderChannel::Api, OrderChannel::TableQr];
+
+    /** Apply the station choice to an items query: a named station, "unassigned", or all. */
+    private function stationItems($q)
+    {
+        return match (true) {
+            $this->station === '__none__' => $q->whereNull('kitchen_station'),
+            filled($this->station) => $q->where('kitchen_station', $this->station),
+            default => $q,
+        };
+    }
+
+    /** Kitchen-confirmed: a POS order, one already accepted (past New), or a paid order. */
+    private function confirmedFor(Builder $q): Builder
+    {
+        return $q->where(fn (Builder $w) => $w
+            ->whereNotIn('channel', self::NEEDS_ACCEPT)
+            ->orWhere('status', '!=', OrderStatus::New)
+            ->orWhere('payment_status', PaymentStatus::Paid));
+    }
+
+    /**
+     * The single source of truth for what the kitchen sees: this branch, within the time window,
+     * with at least one item for the chosen station, and kitchen-confirmed. counts(), orders() and
+     * the board all build on this, so a count can never show a ticket the board hides.
+     */
+    private function kitchenQuery(): Builder
+    {
+        return $this->confirmedFor(
+            Order::query()
+                ->where('branch_id', $this->branch)
+                ->where('placed_at', '>=', now()->subHours($this->windowHours()))
+                ->whereHas('items', fn (Builder $i) => $this->stationItems($i))
+        );
+    }
+
     /** @return Collection<int, Order> */
     public function orders(): Collection
     {
@@ -125,16 +168,16 @@ class Kds extends Page
             'new' => [OrderStatus::New],
             'preparing' => [OrderStatus::Accepted, OrderStatus::Preparing],
             'ready' => [OrderStatus::Ready],
+            'delayed' => [OrderStatus::New, OrderStatus::Accepted, OrderStatus::Preparing],
             'completed' => [OrderStatus::Completed],
             default => [OrderStatus::New, OrderStatus::Accepted, OrderStatus::Preparing, OrderStatus::Ready],
         };
 
-        $orders = Order::query()
-            ->with(['items' => fn ($q) => $q->when($this->station, fn ($q) => $q->where('kitchen_station', $this->station))->with('addons')])
-            ->where('branch_id', $this->branch)
+        $orders = $this->kitchenQuery()
+            ->with(['items' => fn ($q) => $this->stationItems($q)->with('addons')])
             ->whereIn('status', $statuses)
-            ->where('placed_at', '>=', now()->subHours($this->windowHours()))
-            ->when($this->station, fn ($q) => $q->whereHas('items', fn ($i) => $i->where('kitchen_station', $this->station)))
+            // The Delayed tab shows only late tickets, matching counts()['late'].
+            ->when($this->tab === 'delayed', fn ($q) => $q->where('placed_at', '<', now()->subMinutes($this->lateMinutes())))
             ->when($this->search !== '', function ($q): void {
                 $s = trim($this->search);
                 $n = ltrim($s, '#');
@@ -181,10 +224,15 @@ class Kds extends Page
         return $orders->sortBy([fn ($a, $b) => $rank($a) <=> $rank($b), fn ($a, $b) => $a->placed_at <=> $b->placed_at])->values();
     }
 
-    /** @return array<string, int> */
+    /**
+     * Per-tab counts over the same kitchenQuery() the board uses, so for the current station every
+     * count equals the number of cards its tab renders (with no search/type narrowing).
+     *
+     * @return array<string, int>
+     */
     public function counts(): array
     {
-        $base = Order::query()->where('branch_id', $this->branch)->where('placed_at', '>=', now()->subHours($this->windowHours()));
+        $base = $this->kitchenQuery();
 
         return [
             'new' => (clone $base)->where('status', OrderStatus::New)->count(),
@@ -195,17 +243,18 @@ class Kds extends Page
         ];
     }
 
-    /** Active tickets older than the 12h window, hidden by default. */
+    /** Real kitchen tickets just past the 12h window (and inside the 24h "Show" window), hidden by default. */
     public function staleCount(): int
     {
         if ($this->showStale) {
             return 0;
         }
 
-        return Order::query()->where('branch_id', $this->branch)
-            ->whereIn('status', [OrderStatus::New, OrderStatus::Accepted, OrderStatus::Preparing, OrderStatus::Ready])
-            ->where('placed_at', '<', now()->subHours(12))->where('placed_at', '>=', now()->subDays(30))
-            ->count();
+        return $this->confirmedFor(
+            Order::query()->where('branch_id', $this->branch)
+                ->whereIn('status', [OrderStatus::New, OrderStatus::Accepted, OrderStatus::Preparing, OrderStatus::Ready])
+                ->whereHas('items', fn (Builder $i) => $this->stationItems($i))
+        )->where('placed_at', '<', now()->subHours(12))->where('placed_at', '>=', now()->subHours(24))->count();
     }
 
     /** @return list<string> */
@@ -300,5 +349,11 @@ class Kds extends Page
     public function branchOptions(): array
     {
         return Branch::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id')->all();
+    }
+
+    /** Unread bell count, mirrored from the POS top bar. */
+    public function unreadNotifications(): int
+    {
+        return auth()->user()?->unreadNotifications()->count() ?? 0;
     }
 }
