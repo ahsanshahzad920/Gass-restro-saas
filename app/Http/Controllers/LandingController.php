@@ -44,9 +44,197 @@ final class LandingController extends Controller
 
         return view('landing.home', $data + [
             'themes' => $themes->all(),
+            'themeDemos' => $this->themeDemos(),
             'settings' => $settings,
             'pages' => $this->footerPages(),
         ]);
+    }
+
+    /**
+     * The new Dine In marketing landing page (central domain only). All dynamic content is gathered into
+     * one $landing array that the layout prints as window.LANDING for the page's own JavaScript.
+     */
+    public function index(ThemeRegistry $themes): View
+    {
+        $landing = [
+            'signupUrl' => route('signup'),
+            'loginUrl' => route('login'),
+            'logos' => (array) config('landing.logos', []),
+            'faqs' => array_map(fn ($f) => ['q' => $f[0], 'a' => $f[1]], (array) config('landing.faqs', [])),
+            'plans' => $this->landingPlans(),
+            'templates' => $this->landingTemplates($themes),
+            'restaurants' => $this->landingRestaurants($themes),
+        ];
+
+        // Editable from Platform > Landing page (keys: flow, rush, explore). Empty => the page's own
+        // JavaScript / Blade defaults are used, so the sections always render.
+        $editable = LandingSection::query()->where('is_visible', true)
+            ->whereIn('key', ['service', 'flow', 'rush', 'explore'])->get()->keyBy('key');
+        $items = fn (?LandingSection $s): array => array_values((array) ($s?->content['items'] ?? []));
+        $lines = fn (?string $t): array => array_values(array_filter(array_map('trim', explode("\n", (string) $t))));
+
+        $landing['flow'] = array_map(fn (array $i): array => [
+            'ic' => $i['icon'] ?? '', 't' => $i['title'] ?? '', 'sub' => $i['subtitle'] ?? '',
+            'h' => $i['heading'] ?? '', 'd' => $i['text'] ?? '', 'c' => $lines($i['checks'] ?? ''),
+        ], $items($editable->get('flow')));
+
+        $landing['explore'] = array_map(fn (array $i): array => [
+            'ic' => $i['icon'] ?? '', 'name' => $i['title'] ?? '', 'h' => $i['heading'] ?? '',
+            'p' => $i['text'] ?? '', 'c' => $lines($i['checks'] ?? ''),
+        ], $items($editable->get('explore')));
+
+        if ($svc = $editable->get('service')) {
+            $landing['service'] = [
+                'link_url' => $svc->content['cta_url'] ?? '#features',
+                'items' => array_map(fn (array $i): array => [
+                    'ic' => $i['icon'] ?? '', 't' => $i['title'] ?? '', 'd' => $i['text'] ?? '',
+                ], $items($svc)),
+            ];
+        }
+
+        if ($rush = $editable->get('rush')) {
+            $landing['rush'] = [
+                'rows' => array_map(fn (array $i): array => [
+                    'ic' => $i['icon'] ?? 'bell', 't' => $i['title'] ?? '', 'd' => $i['text'] ?? '',
+                ], $items($rush)),
+                'cta' => ['label' => $rush->content['cta_label'] ?? 'Explore the Dine In POS', 'url' => $rush->content['cta_url'] ?? '#pricing'],
+            ];
+        }
+
+        return view('landing.index', ['landing' => $landing]);
+    }
+
+    /**
+     * Active plans sorted by price for the pricing cards: name, description, monthly USD + AUD, a
+     * human-readable feature list and the features the plan does not include, and the popular flag.
+     * Falls back to config/landing.php when no active plan exists.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function landingPlans(): array
+    {
+        $labels = [
+            'module.catalog' => 'Menu, modifiers and photos',
+            'module.orders' => 'Online ordering, pickup and delivery',
+            'module.website' => 'Restaurant website with themes',
+            'module.reservations' => 'Table reservations',
+            'module.pos' => 'Point of sale and kitchen display',
+            'module.floors' => 'Floor plans and QR table ordering',
+            'module.delivery' => 'Delivery app integrations',
+            'module.reports' => 'Reports and best sellers',
+            'module.inventory' => 'Stock and recipes',
+            'module.growth' => 'Loyalty and gift cards',
+            'module.assistant' => 'AI assistant',
+        ];
+
+        $plans = Plan::query()->where('is_active', true)->where('type', '!=', 'complimentary')
+            ->orderBy('sort')->with(['prices' => fn ($q) => $q->where('is_active', true)->where('interval', 'monthly')])->get();
+
+        if ($plans->isEmpty()) {
+            return (array) config('landing.fallback_plans', []);
+        }
+
+        // The widest plan defines the full feature set; narrower plans show the rest greyed out.
+        $allKeys = $plans->flatMap(fn (Plan $p) => array_keys(array_filter((array) $p->features)))->unique()->values();
+
+        return $plans->map(function (Plan $plan) use ($labels, $allKeys): array {
+            $own = array_keys(array_filter((array) $plan->features));
+            $price = fn (string $cur): int => (int) round(($plan->prices->first(fn ($p) => $p->currency_code === $cur)?->amount_minor ?? 0) / 100);
+            $label = fn (string $k): string => $labels[$k] ?? ucfirst(str_replace(['module.', '_'], ['', ' '], $k));
+
+            return [
+                'name' => (string) $plan->name,
+                'description' => (string) ($plan->description ?: $plan->tagline ?: ''),
+                'usd' => $price('USD'),
+                'aud' => $price('AUD') ?: $price('USD'),
+                'popular' => (bool) $plan->is_popular,
+                'features' => array_values(array_map($label, $own)),
+                'excluded' => $allKeys->reject(fn ($k) => in_array($k, $own, true))->map($label)->values()->all(),
+            ];
+        })->values()->all();
+    }
+
+    /**
+     * One card per website theme for the templates carousel: slug (for the JS colour map), name,
+     * description, a live demo URL and a preview image if the theme ships one.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function landingTemplates(ThemeRegistry $themes): array
+    {
+        $demos = $this->themeDemos();
+        $cards = [];
+        foreach ($themes->all() as $theme) {
+            $cards[] = [
+                'slug' => $theme->key,
+                'name' => $theme->name,
+                'description' => $theme->description,
+                'url' => $demos[$theme->key] ?? null,
+                'preview' => $theme->previewFile() !== null ? $theme->previewUrl() : null,
+            ];
+        }
+
+        return $cards;
+    }
+
+    /**
+     * Up to 6 restaurants flagged for the landing page: name, a brand colour, the theme name, the public
+     * URL, a logo if one is uploaded, and whether it is a demo. Empty when none are flagged (the section
+     * then hides itself).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function landingRestaurants(ThemeRegistry $themes): array
+    {
+        $cards = [];
+        $tenants = Tenant::query()->where('show_on_landing', true)->where('status', TenantStatus::Active)
+            ->orderBy('featured_sort')->limit(6)->get();
+
+        foreach ($tenants as $tenant) {
+            if (! $tenant instanceof Tenant) {
+                continue;
+            }
+            $cards[] = $tenant->run(function () use ($tenant, $themes): array {
+                $site = TenantSite::query()->first();
+                $theme = $themes->find($site?->theme_key);
+
+                return [
+                    'name' => $tenant->name,
+                    'color' => $theme->defaults['primary'] ?? '#0f8a52',
+                    'theme' => $theme?->name,
+                    'url' => $tenant->url(),
+                    'logo' => $site?->getFirstMediaUrl('logo') ?: null,
+                    'demo' => (bool) $tenant->is_demo,
+                ];
+            });
+        }
+
+        return $cards;
+    }
+
+    /**
+     * A live demo restaurant for each website theme, so a template card can link to a full working site.
+     * One demo per theme (the first published demo restaurant found), keyed by the theme's key.
+     *
+     * @return array<string, string> theme key => public URL of a demo restaurant on that theme
+     */
+    private function themeDemos(): array
+    {
+        $map = [];
+        foreach (Tenant::query()->where('is_demo', true)->where('status', TenantStatus::Active)->get() as $tenant) {
+            if (! $tenant instanceof Tenant) {
+                continue;
+            }
+            $tenant->run(function () use ($tenant, &$map): void {
+                $site = TenantSite::query()->first();
+                $key = $site?->theme_key;
+                if (is_string($key) && $key !== '' && ($site?->is_published ?? false) && ! isset($map[$key])) {
+                    $map[$key] = $tenant->url();
+                }
+            });
+        }
+
+        return $map;
     }
 
     public function blog(PlatformSettings $settings): View

@@ -46,6 +46,7 @@ class LandingSectionResource extends PlatformResource
         'hero' => 'Hero', 'integrations' => 'Works with (integrations)', 'how_it_works' => 'How it works', 'showcase' => 'Feature showcase', 'features' => 'Features', 'templates' => 'Website templates',
         'calculator' => 'Commission calculator', 'pricing' => 'Pricing', 'restaurants' => 'Featured restaurants',
         'testimonials' => 'Testimonials', 'faq' => 'FAQ', 'blog' => 'Blog', 'cta' => 'Final call to action', 'footer' => 'Footer',
+        'service' => 'Service formats (Built for the way you serve)', 'flow' => 'Connected flow (One flow. Every shift.)', 'rush' => 'Built for the rush (POS)', 'explore' => 'Explore every part (tabs)',
     ];
 
     public static function getModelLabel(): string
@@ -82,6 +83,9 @@ class LandingSectionResource extends PlatformResource
                         TextInput::make('title')->label(__('Title'))->required()->maxLength(120),
                         Textarea::make('text')->label(__('Text'))->rows(2)->maxLength(400),
                         TextInput::make('icon')->label(__('Icon (Lucide name)'))->maxLength(40)->placeholder('utensils'),
+                        TextInput::make('subtitle')->label(__('Subtitle (flow step small label)'))->maxLength(60),
+                        TextInput::make('heading')->label(__('Heading (flow step / tab big headline)'))->maxLength(120),
+                        Textarea::make('checks')->label(__('Checklist (one per line, max 4)'))->rows(4)->maxLength(400),
                         TextInput::make('key')->label(__('Key (theme or screenshot slot)'))->maxLength(40),
                         TextInput::make('image')->label(__('Image (public disk path or URL)'))->maxLength(255),
                         TextInput::make('image_2')->label(__('Second image / full-page screenshot'))->maxLength(255),

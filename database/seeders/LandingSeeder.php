@@ -52,13 +52,28 @@ class LandingSeeder extends Seeder
      */
     private function polish(): void
     {
+        // One card per website theme. Keep these in sync with resources/themes/*; the landing page also
+        // appends any theme missing here, so a new theme still shows up even before it is given copy.
+        $themeCards = [
+            ['key' => 'heritage', 'title' => 'Spice & Heritage', 'text' => 'Warm orange and white for curry houses, desi, African and Middle-Eastern kitchens. Big food photos, category tiles and one-tap ordering.'],
+            ['key' => 'dessert', 'title' => 'Dessert & Ice Cream', 'text' => 'Playful pastels for gelato, dessert and shake bars, with a build-your-own sundae ordering flow.'],
+            ['key' => 'fastfood', 'title' => 'Fast Food', 'text' => 'Bold and fast for burgers, chicken and pizza: combo deals, one-tap add and meal upsells.'],
+            ['key' => 'avenue', 'title' => 'Avenue', 'text' => 'A premium, editorial fine-dining look: a dark, layered hero, big food photography, warm ivory sections and terracotta buttons. For restaurants that want a refined, spacious feel.'],
+            ['key' => 'bistro-classic', 'title' => 'Bistro Classic', 'text' => 'A classic upscale cafe: a dark, textured hero, serif headlines, dashed-border menu cards and muted gold accents. For bistros, cafes and fast-casual dining.'],
+            ['key' => 'ember', 'title' => 'Ember', 'text' => 'Bold, warm fine dining: a full-bleed hero photo, uppercase condensed headlines, a deep wine-red band and a sticky a-la-carte menu. Confident and editorial.'],
+            ['key' => 'sportsbar', 'title' => 'Sports Bar & Grill', 'text' => 'A night out, not a brochure: neon-lit near-black rooms, condensed headlines, scoreboard price chips and an optional hero video. For sports bars, pubs and grills.'],
+        ];
+
         $templates = LandingSection::query()->where('key', 'templates')->first();
-        if ($templates !== null && empty($templates->content['items'])) {
-            $templates->forceFill(['content' => $templates->content + ['items' => [
-                ['key' => 'heritage', 'title' => 'Spice & Heritage', 'text' => 'Warm orange and white for curry houses, desi, African and Middle-Eastern kitchens. Big food photos, category tiles and one-tap ordering.'],
-                ['key' => 'dessert', 'title' => 'Dessert & Ice Cream', 'text' => 'Playful pastels for gelato, dessert and shake bars, with a build-your-own sundae ordering flow.'],
-                ['key' => 'fastfood', 'title' => 'Fast Food', 'text' => 'Bold and fast for burgers, chicken and pizza: combo deals, one-tap add and meal upsells.'],
-            ]]])->save();
+        if ($templates !== null) {
+            $existing = collect($templates->content['items'] ?? [])->filter(fn ($i) => ! empty($i['key']));
+            $have = $existing->pluck('key')->all();
+            // Keep any cards an admin already has (and their order/edits); append themes not yet listed.
+            $missing = collect($themeCards)->reject(fn ($card) => in_array($card['key'], $have, true))->values()->all();
+            if ($existing->isEmpty() || $missing !== []) {
+                $items = $existing->isEmpty() ? $themeCards : [...$existing->all(), ...$missing];
+                $templates->forceFill(['content' => ['items' => array_values($items)] + $templates->content])->save();
+            }
         }
 
         LandingSection::query()->firstOrCreate(['key' => 'showcase'], ['is_visible' => true, 'sort' => 25, 'content' => [
@@ -80,6 +95,46 @@ class LandingSeeder extends Seeder
         if ($features !== null && ($features->content['title'] ?? '') === 'Built for the way restaurants work') {
             $features->forceFill(['content' => ['title' => 'And everything else you need', 'eyebrow' => 'Everything in one place'] + $features->content])->save();
         }
+
+        // New marketing sections for the index landing page. Editable in Platform > Landing page.
+        // Empty/absent rows fall back to the defaults baked into the page's JS/Blade, so the page always renders.
+        LandingSection::query()->firstOrCreate(['key' => 'service'], ['is_visible' => true, 'sort' => 8, 'content' => [
+            'cta_url' => '#features',
+            'items' => [
+                ['icon' => 'utensils', 'title' => 'Dine-in', 'text' => 'Tables, guests and their orders stay together from seat to bill.'],
+                ['icon' => 'bag', 'title' => 'Pickup', 'text' => 'Customers order ahead and collect at the time you set.'],
+                ['icon' => 'scooter', 'title' => 'Delivery', 'text' => 'Delivery zones and fees, with live status for the customer.'],
+                ['icon' => 'qr', 'title' => 'QR ordering', 'text' => 'Guests scan the table code and order from your live menu.'],
+            ],
+        ]]);
+
+        LandingSection::query()->firstOrCreate(['key' => 'flow'], ['is_visible' => true, 'sort' => 22, 'content' => ['items' => [
+            ['icon' => 'qr', 'title' => 'Order placed', 'subtitle' => 'Website · QR · phone', 'heading' => 'From guest to order.', 'text' => 'Guests order from your own website, a table QR code or by phone — items, options and notes stay together.', 'checks' => "Website & QR ordering\nModifiers & notes\nPickup, delivery, dine-in"],
+            ['icon' => 'card', 'title' => 'Payment', 'subtitle' => 'Online or at counter', 'heading' => "Paid before it's cooked.", 'text' => 'Online card payments or cash on pickup, recorded with the order automatically.', 'checks' => "Online card payments\nCash / pay at counter\nNo commission per order"],
+            ['icon' => 'screen', 'title' => 'POS & order inbox', 'subtitle' => 'The counter', 'heading' => 'Every order in one place.', 'text' => 'New orders alert the counter instantly. Accept, set prep time and mix with walk-ins.', 'checks' => "Sound + visual alerts\nAccept / set prep time\nWalk-in orders in the same POS"],
+            ['icon' => 'chef', 'title' => 'Kitchen', 'subtitle' => 'Display or printer', 'heading' => 'The kitchen knows first.', 'text' => 'Tickets go straight to the kitchen screen or printer with clear prep status.', 'checks' => "Kitchen display / printer\nPrep status\nReady notification"],
+            ['icon' => 'bag', 'title' => 'Pickup & delivery', 'subtitle' => 'On its way', 'heading' => 'Customers always know where it is.', 'text' => "Status updates reach the customer from 'accepted' to 'ready' or 'on the way'.", 'checks' => "Live order status\nSMS / email updates\nDelivery zones & fees"],
+            ['icon' => 'gift', 'title' => 'Loyalty', 'subtitle' => 'They come back', 'heading' => 'Every order brings them back.', 'text' => 'Points are credited automatically and redeemed on the next order.', 'checks' => "Auto points\nRewards at checkout\nRepeat-customer insights"],
+            ['icon' => 'chart', 'title' => 'Reports', 'subtitle' => 'End of shift', 'heading' => 'Close the day with a clear picture.', 'text' => 'Sales, top items and the commission you saved — ready at end of shift.', 'checks' => "Daily sales\nBest-selling items\nCommission saved"],
+        ]]]);
+
+        LandingSection::query()->firstOrCreate(['key' => 'rush'], ['is_visible' => true, 'sort' => 24, 'content' => [
+            'cta_label' => 'Explore the Dine In POS', 'cta_url' => '#pricing',
+            'items' => [
+                ['icon' => 'bell', 'title' => 'New orders, impossible to miss', 'text' => 'Sound and on-screen alerts the moment a website or QR order lands.'],
+                ['icon' => 'hand', 'title' => 'Built for touch', 'text' => 'Large, clear buttons that work on a tablet behind a busy counter.'],
+                ['icon' => 'grid', 'title' => 'Everything within reach', 'text' => 'Menu, customers, payments and order actions without digging through menus.'],
+            ],
+        ]]);
+
+        LandingSection::query()->firstOrCreate(['key' => 'explore'], ['is_visible' => true, 'sort' => 30, 'content' => ['items' => [
+            ['icon' => 'globe', 'title' => 'Ordering website', 'heading' => 'Your menu,<br>your website', 'text' => 'A branded ordering site on your own domain, with pickup, delivery and table orders, and no marketplace in between.', 'checks' => "Templates that match your brand\nYour own domain\nPickup, delivery & dine-in"],
+            ['icon' => 'qr', 'title' => 'QR, tables & reservations', 'heading' => 'Scan, order,<br>done', 'text' => 'Each table gets a QR code that opens your live menu, and orders go straight to the kitchen with the table number.', 'checks' => "Per-table QR codes\nLive menu & sold-out items\nOrders tagged by table\nTable reservations"],
+            ['icon' => 'monitor', 'title' => 'POS & kitchen', 'heading' => 'Counter and kitchen,<br>in sync', 'text' => 'Online and walk-in orders share one POS, and tickets reach the kitchen screen or printer instantly.', 'checks' => "One POS for every channel\nKitchen screen or printer\nPrep timers & status\nStock & recipe tracking"],
+            ['icon' => 'bag', 'title' => 'Pickup & delivery', 'heading' => 'Every order, tracked<br>to the door', 'text' => 'Set pickup times, delivery zones and fees. Customers can follow their order from accepted to ready or on the way.', 'checks' => "Delivery zones & fees\nScheduled pickup\nLive order status"],
+            ['icon' => 'users', 'title' => 'Customers & loyalty', 'heading' => 'Turn first orders<br>into regulars', 'text' => 'Every customer gets a profile and order history, and earns points on every order automatically.', 'checks' => "Customer profiles\nAutomatic points\nRewards at checkout\nGift cards & promotions"],
+            ['icon' => 'chart', 'title' => 'Reports', 'heading' => 'Know your numbers<br>every night', 'text' => "Sales, best-selling items and the commission you didn't pay, all ready at the end of the shift.", 'checks' => "Daily & weekly sales\nBest-selling items\nCommission saved\nMultiple branches & staff roles"],
+        ]]]);
 
         $footer = LandingSection::query()->where('key', 'footer')->first();
         if ($footer !== null && empty($footer->content['items'])) {

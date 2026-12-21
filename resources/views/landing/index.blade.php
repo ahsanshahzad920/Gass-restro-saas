@@ -1,0 +1,17 @@
+@extends('landing.layout')
+
+@section('content')
+@include('landing.sections.hero')
+@include('landing.sections.logos')
+@include('landing.sections.service')
+@include('landing.sections.how')
+@include('landing.sections.showcase')
+@include('landing.sections.rush')
+@include('landing.sections.features')
+@include('landing.sections.templates')
+@include('landing.sections.calculator')
+@include('landing.sections.pricing')
+@include('landing.sections.restaurants')
+@include('landing.sections.faq')
+@include('landing.sections.cta')
+@endsection
