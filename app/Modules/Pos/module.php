@@ -30,6 +30,8 @@ return [
         'kds.delay_minutes' => ['type' => 'int', 'default' => 15, 'min' => 1, 'max' => 120, 'scope' => 'branch', 'label' => 'Kitchen ticket is late after (minutes)'],
         'kds.sound' => ['type' => 'bool', 'default' => true, 'scope' => 'branch', 'label' => 'Kitchen screen plays a sound for new orders'],
         'pos.require_pin' => ['type' => 'bool', 'default' => true, 'scope' => 'branch', 'label' => 'Staff sign in to the POS with their PIN'],
+        'pos.new_ui' => ['type' => 'bool', 'default' => false, 'scope' => 'branch', 'label' => 'Use the rebuilt 3-panel POS (preview)'],
+        'pos.service_charge_pct' => ['type' => 'int', 'default' => 0, 'min' => 0, 'max' => 30, 'scope' => 'branch', 'label' => 'Service charge added to dine-in orders (%)'],
     ],
     'grants' => [
         'manager' => '*',

@@ -11,6 +11,7 @@ use App\Actions\Pos\RegisterSessions;
 use App\Actions\Staff\PosPin;
 use App\Enums\DiningTableStatus;
 use App\Enums\OrderChannel;
+use App\Events\Orders\KitchenItemChanged;
 use App\Enums\OrderStatus;
 use App\Enums\OrderType;
 use App\Enums\PaymentStatus;
@@ -30,6 +31,7 @@ use App\Models\Menu;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\PosSession;
 use App\Models\Reason;
 use App\Models\Register;
@@ -129,6 +131,9 @@ class Pos extends Page
 
     public int $paidChange = 0;
 
+    /** Client-generated UUID so a double tap / retry of the same payment never charges twice. */
+    public ?string $payKey = null;
+
     public string $rightTab = 'tables';
 
     public ?int $zoneId = null;
@@ -151,8 +156,34 @@ class Pos extends Page
 
     public ?string $pickupAt = null;
 
+    // Delivery: a chosen zone sets the fee; no zone = the address is outside all zones, so the order is blocked.
+    public ?int $deliveryZoneId = null;
+
+    public string $deliveryAddress = '';
+
+    /** @var list<int> Tables chosen to merge together */
+    public array $mergePick = [];
+
+    public string $holdLabel = '';
+
+    public ?string $refundAmount = null;
+
+    public string $refundReason = '';
+
+    public bool $refundRestock = false;
+
+    /** @var list<int> Incoming online/QR order ids already seen, so only truly-new ones chime. */
+    public array $seenIncoming = [];
+
     /** @var list<int> Items chosen for "split by item" */
     public array $splitItems = [];
+
+    // New POS: inline register create, session close counting, and the draft that survives a refresh.
+    public string $registerName = '';
+
+    public ?string $closeCount = null;
+
+    public string $closeNotes = '';
 
     public static function getNavigationLabel(): string
     {
@@ -174,6 +205,8 @@ class Pos extends Page
         $stored = session($this->key('register'));
         $this->registerId = Register::query()->where('is_active', true)->whereKey($stored)->value('id')
             ?? Register::query()->where('is_active', true)->orderBy('id')->value('id');
+        $this->restoreDraft();
+        $this->seenIncoming = $this->incomingOrders()->pluck('id')->all();
     }
 
     private function key(string $name): string
@@ -191,6 +224,26 @@ class Pos extends Page
     public function branch(): ?Branch
     {
         return $this->register()?->branch;
+    }
+
+    /**
+     * Feature flag: the rebuilt 3-panel POS is opt-in per tenant (setting "pos.new_ui").
+     * Until all phases ship and the owner switches it on, the current POS keeps serving — so a
+     * live restaurant never breaks mid-rebuild.
+     */
+    public function newUi(): bool
+    {
+        return (bool) app(TenantSettings::class)->get('pos.new_ui', $this->branch());
+    }
+
+    /**
+     * Pick the view in the page class, not inside a single Blade `@if`. A top-level
+     * `@if` makes the component's root a Livewire conditional block, so `wire:id` never
+     * lands on the real root and every `wire:*` inside the POS stops firing.
+     */
+    public function getView(): string
+    {
+        return $this->newUi() ? 'filament.restaurant.pos-new' : 'filament.restaurant.pos';
     }
 
     public function posSession(): ?PosSession
@@ -213,10 +266,23 @@ class Pos extends Page
         return $id === null ? null : User::query()->whereIn('id', Membership::query()->where('status', 'active')->select('user_id'))->find($id);
     }
 
-    /** @return Collection<int, User> */
+    /**
+     * Everyone who can be serving. Staff without a POS PIN are shown too, so the screen can
+     * point the owner at where to set one, instead of the person silently not appearing.
+     *
+     * @return Collection<int, User>
+     */
     public function staff(): Collection
     {
-        return User::query()->whereIn('id', Membership::query()->where('status', 'active')->whereNotNull('pos_pin')->select('user_id'))->orderBy('name')->get();
+        return User::query()->whereIn('id', Membership::query()->where('status', 'active')->select('user_id'))->orderBy('name')->get();
+    }
+
+    /** The active membership for the staff member currently entering a PIN, if any. */
+    public function pinMembership(): ?Membership
+    {
+        return $this->pinUserId === null
+            ? null
+            : Membership::query()->where('user_id', $this->pinUserId)->where('status', 'active')->first();
     }
 
     public function updatedRegisterId(): void
@@ -257,6 +323,78 @@ class Pos extends Page
         $register = $this->register() ?? abort(404);
         abort_unless(auth()->user()?->can('register.open'), 403);
         app(RegisterSessions::class)->open($register, Money::toMinor($this->float), $this->operator() ?? auth()->user());
+    }
+
+    /** Owners/managers can add the first register without leaving the POS. */
+    public function createRegister(): void
+    {
+        abort_unless(auth()->user()?->can('register.open'), 403);
+        $name = trim($this->registerName);
+        $branchId = $this->branch()?->id ?? Branch::query()->where('is_default', true)->value('id') ?? Branch::query()->value('id');
+        if ($name === '' || $branchId === null) {
+            throw ValidationException::withMessages(['registerName' => __('Name the register.')]);
+        }
+        $register = Register::query()->create(['branch_id' => $branchId, 'name' => mb_substr($name, 0, 60)]);
+        $this->registerId = $register->id;
+        $this->registerName = '';
+    }
+
+    /** The X/Z figures for the open session (reused from the one RegisterSessions report). */
+    public function sessionReport(): array
+    {
+        $session = $this->posSession();
+
+        return $session === null ? [] : app(RegisterSessions::class)->report($session);
+    }
+
+    /** Close the till with a counted-cash total; the service computes expected vs counted and the variance. */
+    public function closeRegister(): void
+    {
+        abort_unless(auth()->user()?->can('register.close'), 403);
+        $session = $this->posSession() ?? throw ValidationException::withMessages(['closeCount' => __('No open register.')]);
+        app(RegisterSessions::class)->close($session, Money::toMinor($this->closeCount), $this->operator() ?? auth()->user(), $this->closeNotes ?: null);
+        $this->closeCount = null;
+        $this->closeNotes = '';
+        $this->forgetDraft();
+        Notification::make()->success()->title(__('Register closed'))->send();
+    }
+
+    /** Where the unsent basket is parked so it survives a page refresh, tied to this register session. */
+    private function draftKey(): ?string
+    {
+        return $this->registerId === null ? null : 'pos-draft.'.tenant()?->getTenantKey().'.'.$this->registerId;
+    }
+
+    private function saveDraft(): void
+    {
+        if (($key = $this->draftKey()) === null) {
+            return;
+        }
+        if ($this->cart === [] && $this->orderId === null) {
+            Cache::forget($key);
+
+            return;
+        }
+        Cache::put($key, ['cart' => $this->cart, 'orderType' => $this->orderType, 'tableId' => $this->tableId,
+            'customerId' => $this->customerId, 'customerName' => $this->customerName, 'guests' => $this->guests,
+            'orderNote' => $this->orderNote, 'orderId' => $this->orderId], now()->addHours(12));
+    }
+
+    private function restoreDraft(): void
+    {
+        if ($this->cart !== [] || $this->orderId !== null || ($key = $this->draftKey()) === null) {
+            return;
+        }
+        foreach ((array) Cache::get($key, []) as $property => $value) {
+            $this->{$property} = $value;
+        }
+    }
+
+    private function forgetDraft(): void
+    {
+        if (($key = $this->draftKey()) !== null) {
+            Cache::forget($key);
+        }
     }
 
     /** @return array<int, string> */
@@ -553,6 +691,195 @@ class Pos extends Page
 
     // ---------------------------------------------------------------- orders
 
+    /** @return array<int, string> Delivery zones for this branch (id => "name · fee"). */
+    public function deliveryZoneOptions(): array
+    {
+        $branchId = $this->branch()?->id;
+
+        return $branchId === null ? [] : \App\Models\DeliveryZone::query()->where('branch_id', $branchId)->where('is_active', true)
+            ->orderBy('priority')->orderBy('name')->get()
+            ->mapWithKeys(fn ($z) => [$z->id => $z->name.' · '.Money::format((int) $z->fee_minor)])->all();
+    }
+
+    /** The delivery fee from the chosen zone (0 for other order types or when no zone is picked). */
+    public function deliveryFee(): int
+    {
+        if ($this->orderType !== 'delivery' || $this->deliveryZoneId === null) {
+            return 0;
+        }
+
+        return (int) (\App\Models\DeliveryZone::query()->where('branch_id', $this->branch()?->id)->whereKey($this->deliveryZoneId)->value('fee_minor') ?? 0);
+    }
+
+    /** Merge two or more tables into one bill (reuses the existing TableMerge). */
+    public function mergeTables(): void
+    {
+        abort_unless(auth()->user()?->can('pos.use'), 403);
+        $ids = array_values(array_unique(array_filter(array_map('intval', $this->mergePick))));
+        if (count($ids) < 2) {
+            throw ValidationException::withMessages(['mergePick' => __('Pick at least two tables to merge.')]);
+        }
+        \App\Models\TableMerge::query()->create([
+            'branch_id' => $this->branch()?->id, 'primary_table_id' => $ids[0], 'table_ids' => $ids,
+            'merged_by_id' => ($this->operator() ?? auth()->user())?->id, 'merged_at' => now(),
+        ]);
+        $this->mergePick = [];
+        Notification::make()->success()->title(__('Tables merged'))->send();
+    }
+
+    /** Undo a merge: end the active TableMerge whose primary is this table. */
+    public function unmergeTables(int $primaryId): void
+    {
+        abort_unless(auth()->user()?->can('pos.use'), 403);
+        \App\Models\TableMerge::query()->where('branch_id', $this->branch()?->id)->whereNull('ended_at')
+            ->where('primary_table_id', $primaryId)->update(['ended_at' => now()]);
+    }
+
+    /** Accept an incoming online/QR order with a prep time. */
+    public function acceptOrder(int $id, ?int $prepMinutes = null): void
+    {
+        abort_unless(auth()->user()?->can('orders.status'), 403);
+        $order = Order::query()->where('branch_id', $this->branch()?->id)->findOrFail($id);
+        $accepted = app(ChangeOrderStatus::class)->handle($order, OrderStatus::Accepted, $this->operator() ?? auth()->user());
+        if ($prepMinutes) {
+            $accepted->forceFill(['estimated_ready_at' => now()->addMinutes($prepMinutes)])->save();
+        }
+        Notification::make()->success()->title(__('Order #:n accepted', ['n' => $accepted->daily_number]))->send();
+    }
+
+    /** Reject an incoming order with a reason (cancels it). */
+    public function rejectOrder(int $id, string $reason): void
+    {
+        abort_unless(auth()->user()?->can('orders.cancel'), 403);
+        $order = Order::query()->where('branch_id', $this->branch()?->id)->findOrFail($id);
+        app(ChangeOrderStatus::class)->handle($order, OrderStatus::Cancelled, $this->operator() ?? auth()->user(), mb_substr($reason, 0, 255));
+    }
+
+    /** Void one already-sent line. Sent items are locked, so only a manager can void, and a reason is logged. */
+    public function voidItem(int $itemId, string $reason): void
+    {
+        abort_unless(auth()->user()?->can('orders.manage'), 403);
+        $reason = trim($reason);
+        if ($reason === '') {
+            throw ValidationException::withMessages(['void' => __('Give a reason to void the item.')]);
+        }
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($itemId, $reason): void {
+            $order = Order::query()->lockForUpdate()->findOrFail($this->orderId);
+            $item = OrderItem::query()->where('order_id', $order->id)->findOrFail($itemId);
+            if ($item->kitchen_status === 'void') {
+                return;
+            }
+            $net = $item->total_minor - $item->tax_minor;
+            $order->forceFill([
+                'subtotal_minor' => max(0, $order->subtotal_minor - $net),
+                'tax_minor' => max(0, $order->tax_minor - $item->tax_minor),
+                'total_minor' => max(0, $order->total_minor - $item->total_minor),
+            ])->save();
+            $item->forceFill(['kitchen_status' => 'void'])->save();
+            activity('orders')->causedBy($this->operator() ?? auth()->user())->performedOn($order)
+                ->event('order.item_voided')->withProperties(['item' => $item->name, 'amount' => $item->total_minor, 'reason' => $reason])->log('Item voided');
+            KitchenItemChanged::dispatch($order);
+        });
+        Notification::make()->success()->title(__('Item voided'))->send();
+    }
+
+    /** @return list<array{at: string, label: string, note: ?string}> The order's event timeline for the details modal. */
+    public function timeline(): array
+    {
+        $order = $this->order();
+
+        return $order === null ? [] : \App\Models\OrderStatusHistory::query()->where('order_id', $order->id)->orderBy('id')
+            ->get()->map(fn ($h) => [
+                'at' => \App\Support\Branches\LocalTime::of($h->created_at)?->format('H:i') ?? '',
+                'label' => __(ucfirst(str_replace('_', ' ', (string) $h->to_status?->value))),
+                'note' => $h->note,
+            ])->all();
+    }
+
+    /** Service charge (dine-in only) from the branch setting, on the discounted subtotal. */
+    public function serviceChargeMinor(): int
+    {
+        if ($this->orderType !== 'dine_in') {
+            return 0;
+        }
+        $pct = (int) app(TenantSettings::class)->get('pos.service_charge_pct', $this->branch());
+
+        return $pct > 0 ? (int) round(max(0, $this->cartTotal() - $this->preview()) * $pct / 100) : 0;
+    }
+
+    /** Add (or change) a tip on the open order; it increases the amount due. Tip = total and tip both rise. */
+    public function addTip(int $minor): void
+    {
+        $order = $this->order();
+        if ($order === null) {
+            return;
+        }
+        $minor = max(0, $minor);
+        $delta = $minor - (int) $order->tip_minor;
+        $order->forceFill(['tip_minor' => $minor, 'total_minor' => max(0, $order->total_minor + $delta)])->save();
+        $this->payAmount = $this->major($this->due($order->refresh()));
+    }
+
+    /** When the balance hits 0: complete the order (fires loyalty + inventory via OrderCompleted) and free the table. */
+    /** Refund (part or all) of a completed order back to the original method; optionally restock. */
+    public function refundOrder(): void
+    {
+        abort_unless(auth()->user()?->can('orders.refund'), 403);
+        $order = $this->order() ?? throw ValidationException::withMessages(['refundAmount' => __('Choose an order.')]);
+        $reason = trim($this->refundReason);
+        if ($reason === '') {
+            throw ValidationException::withMessages(['refundReason' => __('Give a reason for the refund.')]);
+        }
+        $amount = Money::toMinor($this->refundAmount);
+        $payment = $order->payments()->where('status', PaymentStatus::Paid)->get()
+            ->first(fn ($p) => $p->amount_minor - (int) \App\Models\OrderRefund::query()->where('order_payment_id', $p->id)->sum('amount_minor') > 0)
+            ?? throw ValidationException::withMessages(['refundAmount' => __('There is no payment to refund.')]);
+
+        app(TakePayment::class)->refund($payment, $amount, $reason, by: $this->operator() ?? auth()->user());
+        if ($this->refundRestock) {
+            app(\App\Support\Inventory\Stock::class)->reverseOrder($order->refresh());
+        }
+        $this->refundAmount = null;
+        $this->refundReason = '';
+        $this->refundRestock = false;
+        Notification::make()->success()->title(__('Refund recorded'))->send();
+    }
+
+    /** Pay-in / pay-out history for the open session, newest first. */
+    public function cashMovements(): Collection
+    {
+        $session = $this->posSession();
+
+        return $session === null ? collect() : \App\Models\CashMovement::query()->where('pos_session_id', $session->id)
+            ->with('reason')->latest('id')->limit(30)->get();
+    }
+
+    /** New online/QR orders waiting at this branch (for the bell badge and the chime). */
+    public function incomingOrders(): Collection
+    {
+        $branchId = $this->branch()?->id;
+
+        return $branchId === null ? collect() : Order::query()->where('branch_id', $branchId)->where('status', OrderStatus::New)
+            ->whereIn('channel', [OrderChannel::Website, OrderChannel::TableQr, OrderChannel::Api])
+            ->where('placed_at', '>=', now()->subDay())->get();
+    }
+
+    public function incomingCount(): int
+    {
+        return $this->incomingOrders()->count();
+    }
+
+    /** Polled by the new POS: a ticket that was not there before rings the new-order chime. */
+    public function pollIncoming(): void
+    {
+        $ids = $this->incomingOrders()->pluck('id')->all();
+        if (array_diff($ids, $this->seenIncoming) !== []) {
+            $this->dispatch('pos-new-order');
+        }
+        $this->seenIncoming = $ids;
+    }
+
     public function send(): ?Order
     {
         $operator = $this->operator() ?? throw ValidationException::withMessages(['pin' => __('Sign in with your PIN first.')]);
@@ -578,9 +905,16 @@ class Pos extends Page
             throw ValidationException::withMessages(['tableId' => __('Choose a table.')]);
         }
 
+        // Delivery needs a zone; no zone means the address is outside every zone, so we block it.
+        if ($type === OrderType::Delivery && $this->deliveryZoneId === null) {
+            throw ValidationException::withMessages(['deliveryZoneId' => __('This address is outside your delivery zones.')]);
+        }
+
         $order = app(PlaceOrder::class)->handle($this->branch() ?? abort(404), $type, OrderChannel::Pos, $this->lines(), [
             'waiter_id' => $this->waiterId, 'scheduled_for' => $type === OrderType::Collection && $this->pickupAt ? CarbonImmutable::parse($this->pickupAt, tenant()->timezone ?? 'UTC')->utc() : null,
             'table_id' => $type === OrderType::DineIn ? $this->tableId : null, 'customer_name' => $this->customerName ?: $this->customer()?->name, 'customer_id' => $this->customerId,
+            'delivery_fee_minor' => $this->deliveryFee(), 'delivery_address' => $type === OrderType::Delivery ? ($this->deliveryAddress ?: null) : null,
+            'service_fee_minor' => $this->serviceChargeMinor(),
             'pos_session_id' => $session->id, 'created_by_id' => $operator->id, 'discounts' => $this->discounts(),
             'notes' => trim(($this->guests > 0 ? __(':n guests', ['n' => $this->guests]).'. ' : '').$this->orderNote) ?: null,
             'idempotency_key' => 'pos-'.Str::uuid()->toString(),
@@ -619,6 +953,8 @@ class Pos extends Page
         $this->guests = 0;
         $this->orderNote = '';
         $this->noteLine = null;
+        $this->deliveryZoneId = null;
+        $this->deliveryAddress = '';
     }
 
     /** Pay: sends the basket first when it has not gone to the kitchen yet, then opens the payment window. */
@@ -640,7 +976,25 @@ class Pos extends Page
         $this->resetOrder();
         $this->orderId = null;
         $this->paidReference = null;
+        // A fresh order starts clean: no stale validation, no left-over search or category filter.
+        $this->resetValidation();
+        $this->search = '';
+        $this->categoryId = null;
         $this->dispatch('close-pos-modal');
+    }
+
+    /** Picking a table clears the "Choose a table." error straight away. */
+    public function updatedTableId(): void
+    {
+        if ($this->tableId !== null) {
+            $this->resetValidation('tableId');
+        }
+    }
+
+    /** Changing option choices clears the stale "Choose … for …" error for the options modal. */
+    public function updatedEditingAddons(): void
+    {
+        $this->resetValidation('editingAddons');
     }
 
     /** @return array<int, string> */
@@ -713,6 +1067,7 @@ class Pos extends Page
             return;
         }
 
+        $this->saveDraft();
         $order = $this->order();
         Cache::put('pos-display.'.tenant()?->getTenantKey().'.'.$this->registerId, [
             'lines' => array_map(fn ($l) => ['name' => $l['name'], 'options' => $l['options'], 'quantity' => $l['quantity'], 'total' => $l['unit'] * $l['quantity']], $this->cart),
@@ -759,10 +1114,11 @@ class Pos extends Page
 
         $held = (array) session($this->key('held'), []);
         $held[(string) Str::uuid()] = [
-            'label' => $this->selectedTable()->name ?? ($this->customer()->name ?? ($this->customerName ?: __('Held order'))), 'at' => now()->format('H:i'),
+            'label' => trim($this->holdLabel) ?: ($this->selectedTable()?->name ?? ($this->customer()?->name ?? ($this->customerName ?: __('Held order')))), 'at' => now()->format('H:i'),
             'total' => $this->cartTotal(), 'state' => ['cart' => $this->cart, 'orderType' => $this->orderType, 'tableId' => $this->tableId, 'customerId' => $this->customerId, 'customerName' => $this->customerName, 'guests' => $this->guests, 'orderNote' => $this->orderNote],
         ];
         session([$this->key('held') => $held]);
+        $this->holdLabel = '';
         $this->resetOrder();
         Notification::make()->success()->title(__('Order held'))->send();
     }
@@ -801,7 +1157,9 @@ class Pos extends Page
             return;
         }
 
-        abort_unless(auth()->user()?->can('orders.cancel'), 403);
+        // Anything already sent to the kitchen can only be cancelled by a manager; cancelling voids its KDS tickets.
+        $sent = OrderItem::query()->where('order_id', $order->id)->exists();
+        abort_unless(auth()->user()?->can($sent ? 'orders.manage' : 'orders.cancel'), 403);
         $reason = Reason::query()->where('type', ReasonType::Cancel)->find($this->cancelReason) ?? throw ValidationException::withMessages(['cancelReason' => __('Choose a reason.')]);
         app(ChangeOrderStatus::class)->handle($order, OrderStatus::Cancelled, $this->operator() ?? auth()->user(), $reason->label);
         $this->orderId = null;
@@ -826,13 +1184,16 @@ class Pos extends Page
 
         $payment = $this->payMethod === 'gift_card'
             ? (app(GiftCards::class)->pay($this->giftCode, $order, $tendered, $operator) ?? throw ValidationException::withMessages(['payAmount' => __('Nothing is due.')]))
-            : app(TakePayment::class)->pay($order, $this->payMethod, $tendered, $this->payMethod === 'cash' ? $tendered : null, by: $operator, items: $this->splitItems !== [] ? $this->splitSelection($order) : null);
+            : app(TakePayment::class)->pay($order, $this->payMethod, $tendered, $this->payMethod === 'cash' ? $tendered : null, by: $operator, items: $this->splitItems !== [] ? $this->splitSelection($order) : null, idempotencyKey: $this->payKey);
         $this->splitItems = [];
+        $this->payKey = null;
 
         $due = $this->due($order);
         $change = $this->payMethod === 'cash' ? max(0, $tendered - $payment->amount_minor) : 0;
 
         if ($due <= 0) {
+            // Payment never advances the kitchen/fulfilment status: the ticket stays on the KDS until
+            // the kitchen bumps it, and the order completes (and frees the table) through ChangeOrderStatus.
             $this->paidReference = $order->reference;
             $this->paidChange = $change;
             $this->payAmount = null;

@@ -39,6 +39,7 @@ class OrderPayment extends Model
         'order_id',
         'gateway',
         'gateway_reference',
+        'idempotency_key',
         'method',
         'currency_code',
         'amount_minor',

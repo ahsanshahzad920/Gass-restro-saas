@@ -80,9 +80,10 @@ final readonly class PlaceOrder
         $tip = max(0, (int) ($context['tip_minor'] ?? 0));
         // Website delivery (Uber Direct): the part of the courier fee the customer pays, outside tax.
         $deliveryFee = max(0, (int) ($context['delivery_fee_minor'] ?? 0));
-        $total = $taxed->gross() + $tip + $deliveryFee;
+        $service = max(0, (int) ($context['service_fee_minor'] ?? 0));
+        $total = $taxed->gross() + $tip + $deliveryFee + $service;
 
-        return DB::transaction(function () use ($branch, $type, $channel, $context, $priced, $taxed, $subtotal, $discount, $discounts, $inclusive, $tip, $total, $deliveryFee): Order {
+        return DB::transaction(function () use ($branch, $type, $channel, $context, $priced, $taxed, $subtotal, $discount, $discounts, $inclusive, $tip, $total, $deliveryFee, $service): Order {
             $tenant = tenant();
             $number = (int) Order::query()->lockForUpdate()->max('number') + 1;
             $status = $context['status'] ?? OrderStatus::New;
@@ -119,7 +120,7 @@ final readonly class PlaceOrder
                 'tax_included_minor' => $inclusive ? $taxed->tax() : 0,
                 'delivery_fee_minor' => $deliveryFee,
                 'delivery_address' => $context['delivery_address'] ?? null,
-                'service_fee_minor' => 0,
+                'service_fee_minor' => $service,
                 'tip_minor' => $tip,
                 'total_minor' => $total,
                 'refunded_minor' => 0,

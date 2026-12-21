@@ -27,14 +27,20 @@ final class TakePayment
     /**
      * @param  array<int, int>|null  $items  Split by item: order item id => quantity this payment covers.
      */
-    public function pay(Order $order, string $method, int $amount, ?int $tendered = null, ?string $reference = null, ?User $by = null, ?array $items = null, ?PaymentGateway $gateway = null): OrderPayment
+    public function pay(Order $order, string $method, int $amount, ?int $tendered = null, ?string $reference = null, ?User $by = null, ?array $items = null, ?PaymentGateway $gateway = null, ?string $idempotencyKey = null): OrderPayment
     {
         if (! in_array($method, self::METHODS, true) || $amount <= 0) {
             throw ValidationException::withMessages(['amount' => __('Enter an amount and a payment method.')]);
         }
 
-        return DB::transaction(function () use ($order, $method, $amount, $reference, $by, $items, $gateway): OrderPayment {
+        return DB::transaction(function () use ($order, $method, $amount, $reference, $by, $items, $gateway, $idempotencyKey): OrderPayment {
             $order = Order::query()->lockForUpdate()->findOrFail($order->id);
+
+            // A double tap or a retry with the same client key returns the first payment, never a second charge.
+            // The order row lock serialises same-order attempts; the (tenant_id, idempotency_key) unique index is the backstop.
+            if ($idempotencyKey !== null && ($done = OrderPayment::query()->where('order_id', $order->id)->where('idempotency_key', $idempotencyKey)->first()) !== null) {
+                return $done;
+            }
 
             if ($reference !== null && ($existing = OrderPayment::query()->where('order_id', $order->id)->where('gateway_reference', $reference)->first()) !== null) {
                 return $existing;
@@ -65,6 +71,7 @@ final class TakePayment
                 'order_id' => $order->id,
                 'gateway' => $method === 'online' ? ($gateway ?? PaymentGateway::Stripe) : PaymentGateway::Offline,
                 'gateway_reference' => $reference,
+                'idempotency_key' => $idempotencyKey,
                 'method' => $method,
                 'status' => PaymentStatus::Paid,
                 'currency_code' => $order->currency_code,
