@@ -95,7 +95,9 @@
             @else
                 <p class="text-sm text-ink-soft">{{ __('Choose a customer to use loyalty rewards.') }}</p>
             @endif
-            @error('code')<p class="text-danger" role="alert">{{ $message }}</p>@enderror
+            @php($codeError = $this->codeError())
+            @if ($codeError)<p class="text-danger" role="alert">{{ $codeError }}</p>
+            @elseif ($this->codeApplied())<p class="text-success" role="status">{{ __('Code applied.') }}</p>@endif
             <p class="flex justify-between font-semibold"><span>{{ __('Discount') }}</span><span class="tabular-nums">−{{ $money($this->preview()) }}</span></p>
             <button type="button" class="btn btn-primary min-h-12" x-on:click="modal = null">{{ __('Done') }}</button>
         </div>

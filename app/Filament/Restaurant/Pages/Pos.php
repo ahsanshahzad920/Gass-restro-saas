@@ -574,6 +574,32 @@ class Pos extends Page
         }
     }
 
+    /**
+     * Why the entered code/discount cannot apply (null when it applies, or nothing is entered). Never
+     * throws — this is what tells the cashier a code is invalid, online-only or first-order-only, instead
+     * of the field silently doing nothing. Website coupons are valid at the POS unless their own rules
+     * (order_types, weekdays, customer caps) exclude this order.
+     */
+    public function codeError(): ?string
+    {
+        if ($this->code === '' && $this->manualDiscountId === null && $this->giftId === null) {
+            return null;
+        }
+        try {
+            $this->discounts();
+
+            return null;
+        } catch (ValidationException $e) {
+            return collect($e->errors())->flatten()->first();
+        }
+    }
+
+    /** True when the entered code actually took money off this order. */
+    public function codeApplied(): bool
+    {
+        return ($this->code !== '' || $this->manualDiscountId !== null || $this->giftId !== null) && $this->preview() > 0;
+    }
+
     /** Tax included in the estimate, from each dish's tax rate. */
     public function taxPreview(): int
     {
