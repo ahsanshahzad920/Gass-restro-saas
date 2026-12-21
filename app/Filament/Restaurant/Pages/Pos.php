@@ -102,6 +102,9 @@ class Pos extends Page
 
     public string $customerSearch = '';
 
+    /** Filters the Orders tab (daily number, reference, customer or table). */
+    public string $orderSearch = '';
+
     public string $newPhone = '';
 
     public ?int $manualDiscountId = null;
@@ -767,6 +770,17 @@ class Pos extends Page
             throw ValidationException::withMessages(['void' => __('Give a reason to void the item.')]);
         }
 
+        // An order must never be left with nothing on it: void the last live item and it becomes a
+        // zombie (totals of 0, no kitchen ticket). Cancel the whole order instead.
+        $order = Order::query()->findOrFail($this->orderId);
+        $item = OrderItem::query()->where('order_id', $order->id)->findOrFail($itemId);
+        if ($item->kitchen_status !== 'void'
+            && ! OrderItem::query()->where('order_id', $order->id)->where('id', '!=', $item->id)->where('kitchen_status', '!=', 'void')->exists()) {
+            Notification::make()->danger()->title(__('This is the only item left. Cancel the whole order instead.'))->send();
+
+            return;
+        }
+
         \Illuminate\Support\Facades\DB::transaction(function () use ($itemId, $reason): void {
             $order = Order::query()->lockForUpdate()->findOrFail($this->orderId);
             $item = OrderItem::query()->where('order_id', $order->id)->findOrFail($itemId);
@@ -1115,10 +1129,29 @@ class Pos extends Page
     }
 
     /** @return Collection<int, Order> */
+    /**
+     * The Orders tab's working set for this branch: every live order (dine-in, pickup, delivery and
+     * incoming online, whatever its payment state) plus the orders completed today, newest first.
+     * Zombie orders with no live item are left out, and a search term narrows the list.
+     */
     public function openOrders(): Collection
     {
-        return Order::query()->where('branch_id', $this->branch()?->id)->where('status', '!=', OrderStatus::Cancelled)
-            ->where('payment_status', PaymentStatus::Pending)->where('placed_at', '>=', now()->subDay())->latest('placed_at')->limit(40)->get();
+        $branch = $this->branch();
+        $dayStart = $branch !== null ? \App\Support\Branches\BusinessDay::of($branch)->utc() : now()->startOfDay();
+        $term = trim($this->orderSearch);
+
+        return Order::query()->where('branch_id', $branch?->id)
+            ->whereHas('items', fn ($q) => $q->where('kitchen_status', '!=', 'void'))
+            ->where(fn ($q) => $q
+                ->whereNotIn('status', [OrderStatus::Completed, OrderStatus::Cancelled])
+                ->orWhere(fn ($c) => $c->where('status', OrderStatus::Completed)->where('completed_at', '>=', $dayStart)))
+            ->where('placed_at', '>=', now()->subDay())
+            ->when($term !== '', fn ($q) => $q->where(fn ($s) => $s
+                ->where('daily_number', (int) ltrim($term, '#0') ?: -1)
+                ->orWhere('reference', 'like', "%{$term}%")
+                ->orWhere('customer_name', 'like', "%{$term}%")
+                ->orWhere('table_name', 'like', "%{$term}%")))
+            ->latest('placed_at')->limit(40)->get();
     }
 
     public function selectOrder(int $id): void

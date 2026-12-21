@@ -268,6 +268,8 @@
         </div>
 
         <div x-show="tableTab === 'orders'" x-cloak class="grid min-h-0 flex-1 auto-rows-min gap-2 overflow-y-auto pe-1">
+            <label class="relative block"><x-ui.icon name="search" class="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-ink-soft" />
+                <input type="search" wire:model.live.debounce.300ms="orderSearch" class="input min-h-11 w-full ps-10" placeholder="{{ __('Find by number, name or table') }}"></label>
             @foreach ($this->held() as $id => $h)
                 <button type="button" wire:click="resume('{{ $id }}')" class="flex items-center justify-between gap-2 rounded-2xl border border-dashed border-line-strong bg-card p-3 text-start">
                     <span><span class="font-bold">{{ $h['label'] }}</span><span class="block text-sm text-ink-soft">{{ __('Held at :time', ['time' => $h['at']]) }}</span></span>
@@ -290,7 +292,11 @@
                     @endif
                 </div>
             @empty
-                @if ($this->held() === [])<p class="p-6 text-center text-ink-soft">{{ __('No open orders.') }}</p>@endif
+                @if (trim($orderSearch) !== '')
+                    <p class="p-6 text-center text-ink-soft">{{ __('No orders match “:term”.', ['term' => $orderSearch]) }}</p>
+                @elseif ($this->held() === [])
+                    <p class="p-6 text-center text-ink-soft">{{ __('No open orders.') }}</p>
+                @endif
             @endforelse
         </div>
 

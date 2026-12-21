@@ -239,12 +239,14 @@ it('POS kitchen: items sent after the first round fire as a new round, old items
 
 it('POS void: a manager voids a sent line and the order total drops', function (): void {
     ['owner' => $owner, 'register' => $register, 'dish' => $dish] = posFixture();
+    // A second dish so the order still has a live line after one is voided (the last line cannot be voided).
+    $other = MenuItem::query()->create(['menu_category_id' => $dish->menu_category_id, 'name' => ['en' => 'Suya'], 'price_minor' => 1500, 'is_active' => true]);
     app(RegisterSessions::class)->open($register, 0, $owner);
 
     $c = Livewire::test(Pos::class)->set('registerId', $register->id)->set('orderType', 'pickup')
-        ->call('add', $dish->id)->call('add', $dish->id)->call('send');
+        ->call('add', $dish->id)->call('add', $other->id)->call('send');
     $order = Order::query()->latest('id')->first();
-    $item = $order->items->first();
+    $item = $order->items->firstWhere('menu_item_id', $dish->id);
     $before = $order->total_minor;
 
     $c->set('orderId', $order->id)->call('voidItem', $item->id, 'Wrong dish');
@@ -327,14 +329,16 @@ it('POS refund: a full refund reverses the payment and marks the order refunded'
         ->and($order->payment_status)->toBe(PaymentStatus::Refunded);
 });
 
-it('POS complete-on-pay (new UI): paying in full completes the order', function (): void {
+it('POS pay then kitchen: paying in full settles payment but leaves the ticket for the kitchen to complete', function (): void {
     $fx = posFixture();
     app(\App\Support\Settings\TenantSettings::class)->set('pos.new_ui', true, $fx['branch']);
     [$c, $order] = posSentOrder($fx);
 
     $c->set('orderId', $order->id)->set('payMethod', 'cash')->set('payAmount', posMajor($order->total_minor))->call('pay');
 
-    expect($order->refresh()->status)->toBe(OrderStatus::Completed);
+    // Payment is decoupled from fulfilment: the order is Paid but still open on the KDS until it is bumped.
+    expect($order->refresh()->payment_status)->toBe(PaymentStatus::Paid)
+        ->and($order->status)->not->toBe(OrderStatus::Completed);
 });
 
 // ---- Phase 5: cash history, incoming-order chime ----
