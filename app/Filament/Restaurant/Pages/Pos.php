@@ -172,6 +172,9 @@ class Pos extends Page
 
     public bool $refundRestock = false;
 
+    /** Which recorded payment (method) to refund against; defaults to the original. */
+    public ?int $refundPaymentId = null;
+
     /** @var list<int> Incoming online/QR order ids already seen, so only truly-new ones chime. */
     public array $seenIncoming = [];
 
@@ -832,10 +835,13 @@ class Pos extends Page
             throw ValidationException::withMessages(['refundReason' => __('Give a reason for the refund.')]);
         }
         $amount = Money::toMinor($this->refundAmount);
-        $payment = $order->payments()->where('status', PaymentStatus::Paid)->get()
-            ->first(fn ($p) => $p->amount_minor - (int) \App\Models\OrderRefund::query()->where('order_payment_id', $p->id)->sum('amount_minor') > 0)
+
+        $refundable = $this->refundablePayments($order);
+        $payment = ($this->refundPaymentId !== null ? $refundable->firstWhere('id', $this->refundPaymentId) : null)
+            ?? $refundable->first()
             ?? throw ValidationException::withMessages(['refundAmount' => __('There is no payment to refund.')]);
 
+        // Loyalty points are reversed automatically by ReverseLoyaltyOnRefund (OrderRefunded).
         app(TakePayment::class)->refund($payment, $amount, $reason, by: $this->operator() ?? auth()->user());
         if ($this->refundRestock) {
             app(\App\Support\Inventory\Stock::class)->reverseOrder($order->refresh());
@@ -843,7 +849,26 @@ class Pos extends Page
         $this->refundAmount = null;
         $this->refundReason = '';
         $this->refundRestock = false;
+        $this->refundPaymentId = null;
+        $this->dispatch('close-pos-modal');
         Notification::make()->success()->title(__('Refund recorded'))->send();
+    }
+
+    /**
+     * Payments on the order that still have money left to refund (method => remaining), newest first.
+     *
+     * @return \Illuminate\Support\Collection<int, \App\Models\OrderPayment>
+     */
+    public function refundablePayments(?Order $order = null): \Illuminate\Support\Collection
+    {
+        $order ??= $this->order();
+        if ($order === null) {
+            return collect();
+        }
+
+        return $order->payments()->where('status', PaymentStatus::Paid)->orderByDesc('id')->get()
+            ->filter(fn ($p): bool => $p->amount_minor - (int) \App\Models\OrderRefund::query()->where('order_payment_id', $p->id)->sum('amount_minor') > 0)
+            ->values();
     }
 
     /** Pay-in / pay-out history for the open session, newest first. */

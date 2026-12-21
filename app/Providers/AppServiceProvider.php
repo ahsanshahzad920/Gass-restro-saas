@@ -60,6 +60,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Events\MigrationsEnded;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Mail\Events\MessageSent;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Notifications\Channels\DatabaseChannel;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Date;
@@ -98,6 +99,18 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Required PHP extensions. Without fileinfo, the media library detects every upload as
+        // application/octet-stream, so image uploads (Website → Sections, logos, menu photos) are rejected
+        // and the owner just sees "no image saved". Warn loudly in local instead of failing silently.
+        foreach (['fileinfo', 'gd'] as $extension) {
+            if (! extension_loaded($extension) && (app()->environment('local') || app()->runningInConsole())) {
+                $message = "PHP extension \"{$extension}\" is not enabled — image uploads will fail. Enable it in php.ini (extension={$extension}) and restart PHP. See docs/SETUP-LOCAL.md.";
+                Log::warning($message);
+                if (app()->runningInConsole()) {
+                    fwrite(STDERR, "\n[dinein] WARNING: {$message}\n");
+                }
+            }
+        }
         // Time-only fields (opening hours, business day end, booking windows) are wall-clock times: never convert them between timezones.
         TimePicker::configureUsing(fn (TimePicker $picker) => $picker->timezone('UTC'));
         // Website themes: each folder under resources/themes becomes a view namespace theme-{key}.
@@ -117,6 +130,7 @@ class AppServiceProvider extends ServiceProvider
         PlatformRuntime::apply();
         Event::listen([OrderCompleted::class, OrderRefunded::class], DeductStockOnCompletion::class);
         Event::listen(OrderCompleted::class, RewardCompletedOrders::class);
+        Event::listen(OrderRefunded::class, \App\Listeners\Growth\ReverseLoyaltyOnRefund::class);
         Event::listen(OrderStatusChanged::class, PushDeliveryStatus::class);
         Event::listen(OrderStatusChanged::class, DispatchUberDirect::class);
         Event::listen([OrderPlaced::class, PaymentCaptured::class], QueuePrintJobs::class);

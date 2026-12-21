@@ -60,6 +60,46 @@ final class Loyalty
         });
     }
 
+    /**
+     * Reverse earned points in proportion to what has been refunded on the order. Idempotent and
+     * cumulative: re-running after another refund only takes back the newly-owed points.
+     */
+    public function syncRefund(Order $order): ?LoyaltyTransaction
+    {
+        if ($this->program() === null || $order->customer_id === null) {
+            return null;
+        }
+
+        $earn = LoyaltyTransaction::query()->where('order_id', $order->id)->where('type', 'earn')->first();
+        if ($earn === null || $earn->points <= 0) {
+            return null;
+        }
+
+        return DB::transaction(function () use ($order, $earn): ?LoyaltyTransaction {
+            // One "reverse" row per order (unique index); keep its running total and apply only the delta.
+            $existing = LoyaltyTransaction::query()->where('order_id', $order->id)->where('type', 'reverse')->first();
+            $base = max(1, $order->total_minor - $order->tip_minor);
+            $targetReversed = min($earn->points, (int) floor($earn->points * min($order->refunded_minor, $base) / $base));
+            $toReverse = $targetReversed - ($existing !== null ? abs((int) $existing->points) : 0);
+            if ($toReverse <= 0) {
+                return $existing;
+            }
+
+            $customer = Customer::query()->lockForUpdate()->findOrFail($order->customer_id);
+            if ($existing !== null) {
+                $existing->forceFill(['points' => -$targetReversed])->save();
+            } else {
+                $existing = LoyaltyTransaction::query()->create([
+                    'customer_id' => $customer->id, 'loyalty_program_id' => $earn->loyalty_program_id, 'type' => 'reverse',
+                    'points' => -$targetReversed, 'order_id' => $order->id,
+                ]);
+            }
+            $this->apply($customer, -$toReverse, -$toReverse);
+
+            return $existing;
+        });
+    }
+
     /** Active loyalty promotions raise the points of an order. */
     private function withPromotions(Order $order, Customer $customer, LoyaltyProgram $program, float $base): int
     {

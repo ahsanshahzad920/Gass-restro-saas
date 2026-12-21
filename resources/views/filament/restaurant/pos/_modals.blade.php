@@ -208,10 +208,30 @@
 {{-- Refund --}}
 @if ($this->newUi() && ($refundOrder = $this->order()) !== null)
     <div x-show="modal === 'refund'" x-cloak class="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4" role="dialog" aria-modal="true" aria-labelledby="refund-title">
-        <form wire:submit="refundOrder" class="grid w-full max-w-md gap-3 rounded-3xl bg-card p-5" x-on:click.outside="modal = null">
+        @php($refundablePayments = $this->refundablePayments($refundOrder))
+        <form wire:submit="refundOrder" class="grid max-h-[92vh] w-full max-w-md gap-3 overflow-y-auto rounded-3xl bg-card p-5" x-on:click.outside="modal = null"
+            x-data="{ amount: @entangle('refundAmount').live, lines: {}, sum() { this.amount = (Object.values(this.lines).reduce((a, b) => a + b, 0) / {{ 10 ** \App\Filament\Restaurant\Concerns\Money::decimals() }}).toFixed({{ \App\Filament\Restaurant\Concerns\Money::decimals() }}) } }">
             <h2 id="refund-title" class="text-xl font-bold">{{ __('Refund order #:n', ['n' => $refundOrder->daily_number]) }}</h2>
             <p class="flex justify-between text-sm"><span>{{ __('Paid') }}</span><span class="tabular-nums">{{ $money(app(\App\Actions\Orders\TakePayment::class)->paid($refundOrder)) }}</span></p>
-            <label class="grid gap-1"><span class="font-medium">{{ __('Amount to refund') }}</span><input type="number" step="0.01" min="0" wire:model.live.debounce.400ms="refundAmount" class="input min-h-12 text-xl" required></label>
+            @if ($refundOrder->refunded_minor > 0)<p class="flex justify-between text-sm text-danger"><span>{{ __('Already refunded') }}</span><span class="tabular-nums">−{{ $money($refundOrder->refunded_minor) }}</span></p>@endif
+
+            @if ($refundablePayments->count() > 1)
+                <label class="grid gap-1"><span class="font-medium">{{ __('Refund to') }}</span>
+                    <select wire:model.live="refundPaymentId" class="input min-h-11">
+                        @foreach ($refundablePayments as $rp)<option value="{{ $rp->id }}">{{ ucfirst($rp->method) }} · {{ $money($rp->amount_minor) }}</option>@endforeach
+                    </select></label>
+            @endif
+
+            @if ($refundOrder->items->count() > 0)
+                <details class="rounded-xl border border-line p-2"><summary class="cursor-pointer font-medium">{{ __('Refund whole items') }}</summary>
+                    <div class="mt-2 grid max-h-40 gap-1 overflow-y-auto">
+                        @foreach ($refundOrder->items as $line)
+                            <label class="flex min-h-11 items-center justify-between gap-2 rounded-lg px-2 hover:bg-sunken"><span class="flex items-center gap-2"><input type="checkbox" x-on:change="$event.target.checked ? lines[{{ $line->id }}] = {{ $line->total_minor }} : delete lines[{{ $line->id }}]; sum()">{{ $line->quantity }} × {{ $line->name }}</span><span class="tabular-nums">{{ $money($line->total_minor) }}</span></label>
+                        @endforeach
+                    </div></details>
+            @endif
+
+            <label class="grid gap-1"><span class="font-medium">{{ __('Amount to refund') }}</span><input type="text" inputmode="decimal" x-model="amount" class="input min-h-12 text-xl" required></label>
             <label class="grid gap-1"><span class="font-medium">{{ __('Reason') }}</span><input type="text" wire:model.live.debounce.400ms="refundReason" class="input min-h-11" maxlength="200" required></label>
             <label class="flex min-h-11 items-center gap-2"><input type="checkbox" wire:model="refundRestock">{{ __('Put the ingredients back into stock') }}</label>
             @error('refundAmount')<p class="text-danger" role="alert">{{ $message }}</p>@enderror

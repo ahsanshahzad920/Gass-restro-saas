@@ -102,6 +102,10 @@
             @if ($cart !== [])<button type="button" class="btn min-h-12 border border-primary bg-primary-soft text-on-primary-soft" wire:click="send">{{ __('Send new items to the kitchen') }}</button>@endif
             <div class="rounded-xl bg-sunken p-3">
                 <p class="flex justify-between"><span>{{ __('Paid') }}</span><span class="tabular-nums">{{ $money($loaded->total_minor - $this->due($loaded)) }}</span></p>
+                @if ($loaded->refunded_minor > 0)
+                    <p class="flex justify-between text-danger"><span>{{ __('Refunded') }}</span><span class="tabular-nums">−{{ $money($loaded->refunded_minor) }}</span></p>
+                    <p class="mt-1 flex items-center justify-between"><span class="pill bg-danger-soft text-danger">{{ $loaded->payment_status?->value === 'refunded' ? __('Refunded') : __('Partially refunded') }}</span><span class="font-semibold tabular-nums">{{ __('Net :amount', ['amount' => $money($loaded->total_minor - $this->due($loaded) - $loaded->refunded_minor)]) }}</span></p>
+                @endif
                 <p class="flex justify-between text-2xl font-extrabold text-primary-ink"><span>{{ $loaded->total_minor - $this->due($loaded) > 0 && $this->due($loaded) > 0 ? __('Balance due') : __('Due') }}</span><span class="tabular-nums">{{ $money($this->due($loaded)) }}</span></p>
             </div>
             @php($settled = $this->due($loaded) <= 0)
