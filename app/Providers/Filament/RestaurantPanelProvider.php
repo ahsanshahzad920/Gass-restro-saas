@@ -81,6 +81,9 @@ class RestaurantPanelProvider extends PanelProvider
             ->renderHook(PanelsRenderHook::BODY_START, fn (): string => view('filament.restaurant.impersonation-banner')->render())
             ->renderHook(PanelsRenderHook::SIDEBAR_FOOTER, fn (): string => view('filament.restaurant.sidebar-upgrade')->render())
             ->plugin(DineInTheme::make())
+            // Rail (76px) + module panel (240px) = 316px open; rail only when collapsed.
+            ->sidebarWidth('19.75rem')
+            ->collapsedSidebarWidth('4.75rem')
             ->middleware(['web', EnsureCentralContext::class, ScopeSessionToHost::class, HandleImpersonation::class, AuthenticateSession::class], isPersistent: true)
             ->authGuard('web')
             ->authMiddleware([Authenticate::class, EnsureAccountIsActive::class, EnsurePanelUserIsVerified::class], isPersistent: true)

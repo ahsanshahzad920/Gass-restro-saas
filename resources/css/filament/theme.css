@@ -5,6 +5,7 @@
 @import '../tokens.css';
 @import '../components.css';
 @import './coral.css';
+@import './sidebar.css';
 
 @source '../../../app/Filament/**/*.php';
 @source '../../views/filament/**/*.blade.php';

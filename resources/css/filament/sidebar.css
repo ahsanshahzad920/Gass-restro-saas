@@ -1,0 +1,270 @@
+/* Restaurant panel sidebar: icon rail + module panel. Imported by theme.css.
+   Overrides the vendor sidebar view; see resources/views/vendor/filament-panels/livewire/sidebar.blade.php. */
+@layer components {
+    .rp-sidebar {
+        --rp-deep: #0b3b27;
+        --rp-panel: #123f2c;
+        --rp-sf: #f2a516;
+        --rp-em: #0f8a52;
+        --rp-rail-w: 4.75rem;
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: stretch !important;
+        align-content: stretch !important;
+        width: 100%;
+        height: 100dvh !important;
+        background-color: var(--rp-deep) !important;
+        overflow: hidden;
+    }
+    .rp-rail, .rp-panel { height: 100dvh; }
+
+    /* A. RAIL */
+    .rp-rail {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: .25rem;
+        width: var(--rp-rail-w);
+        flex: 0 0 var(--rp-rail-w);
+        padding: .75rem .5rem;
+        background-color: var(--rp-deep);
+        border-inline-end: 1px solid rgb(255 255 255 / .08);
+    }
+    .rp-logo {
+        display: grid;
+        place-items: center;
+        width: 2.75rem;
+        height: 2.75rem;
+        border-radius: 12px;
+        background: #fff;
+        margin-bottom: .5rem;
+        flex: 0 0 auto;
+    }
+    .rp-rail-scroll {
+        display: flex;
+        flex-direction: column;
+        gap: .25rem;
+        width: 100%;
+        align-items: center;
+        overflow-y: auto;
+        overflow-x: hidden;
+        flex: 1 1 auto;
+        scrollbar-width: none;
+    }
+    .rp-rail-scroll::-webkit-scrollbar { display: none; }
+    .rp-rail-foot { width: 100%; display: grid; place-items: center; padding-top: .5rem; }
+
+    .rp-rail-btn {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: .2rem;
+        width: 100%;
+        max-width: 3.75rem;
+        height: 4rem;
+        border-radius: 12px;
+        color: rgb(255 255 255 / .70);
+        cursor: pointer;
+        transition: background-color .12s ease, color .12s ease;
+    }
+    .rp-rail-btn:hover { background-color: rgb(255 255 255 / .06); color: #fff; }
+    .rp-rail-btn.rp-active {
+        background-color: rgb(255 255 255 / .10);
+        color: #fff;
+    }
+    .rp-rail-btn.rp-active::before {
+        content: "";
+        position: absolute;
+        inset-inline-start: -0.5rem;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 3px;
+        height: 2.25rem;
+        border-radius: 3px;
+        background: var(--rp-sf);
+    }
+    .rp-rail-icon { width: 22px; height: 22px; }
+    .rp-rail-label {
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 1.1;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .rp-rail-btn.rp-addon { opacity: .85; }
+    .rp-addon-pill {
+        font-size: 9px;
+        font-weight: 700;
+        line-height: 1;
+        padding: 2px 4px;
+        border-radius: 999px;
+        background: var(--rp-sf);
+        color: var(--rp-deep);
+    }
+    /* Rail tooltip */
+    .rp-tooltip {
+        position: absolute;
+        inset-inline-start: calc(100% + .35rem);
+        top: 50%;
+        transform: translateY(-50%);
+        white-space: nowrap;
+        background: #0a2b1c;
+        color: #fff;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 4px 8px;
+        border-radius: 8px;
+        box-shadow: 0 6px 20px rgb(0 0 0 / .35);
+        opacity: 0;
+        pointer-events: none;
+        z-index: 60;
+        transition: opacity .1s ease;
+    }
+    .rp-rail-btn:hover .rp-tooltip,
+    .rp-rail-btn:focus-visible .rp-tooltip { opacity: 1; }
+
+    /* B. PANEL */
+    .rp-panel {
+        display: flex;
+        flex-direction: column;
+        width: 15rem;
+        flex: 1 1 auto;
+        min-width: 0;
+        background-color: var(--rp-panel);
+        padding: .75rem .625rem;
+        overflow-y: auto;
+        scrollbar-width: thin;
+    }
+    .rp-module { display: flex; flex-direction: column; flex: 1 1 auto; }
+    .rp-module-head {
+        display: flex;
+        align-items: center;
+        gap: .55rem;
+        padding: .25rem .25rem .75rem;
+    }
+    .rp-module-tile {
+        display: grid;
+        place-items: center;
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        color: var(--rp-sf);
+        border: 1px solid color-mix(in srgb, var(--rp-sf) 55%, transparent);
+        flex: 0 0 auto;
+    }
+    .rp-module-meta { display: flex; flex-direction: column; min-width: 0; }
+    .rp-module-name { color: #fff; font-size: 16px; font-weight: 700; line-height: 1.2; }
+    .rp-module-sub { color: rgb(255 255 255 / .6); font-size: 12px; line-height: 1.2; }
+
+    .rp-search {
+        display: flex;
+        align-items: center;
+        gap: .5rem;
+        width: 100%;
+        height: 36px;
+        padding: 0 .625rem;
+        margin-bottom: .75rem;
+        border-radius: 10px;
+        background: rgb(255 255 255 / .06);
+        color: rgb(255 255 255 / .6);
+        font-size: 13px;
+        cursor: pointer;
+    }
+    .rp-search:hover { background: rgb(255 255 255 / .1); }
+    .rp-kbd {
+        margin-inline-start: auto;
+        font-size: 10px;
+        font-weight: 600;
+        padding: 2px 5px;
+        border-radius: 6px;
+        background: rgb(255 255 255 / .1);
+        color: rgb(255 255 255 / .7);
+    }
+
+    .rp-items { display: flex; flex-direction: column; gap: 2px; list-style: none; margin: 0; padding: 0; }
+    .rp-item {
+        display: flex;
+        align-items: center;
+        gap: .625rem;
+        width: 100%;
+        min-height: 40px;
+        padding: 0 .625rem;
+        border-radius: 10px;
+        color: rgb(255 255 255 / .72);
+        font-size: 14px;
+        font-weight: 500;
+        cursor: pointer;
+        text-align: start;
+        transition: background-color .12s ease, color .12s ease;
+    }
+    .rp-item:hover { background-color: rgb(255 255 255 / .06); color: #fff; }
+    .rp-item-active {
+        background-color: var(--rp-em);
+        color: #fff;
+    }
+    .rp-item-active:hover { background-color: var(--rp-em); }
+    .rp-item-icon { width: 18px; height: 18px; flex: 0 0 auto; }
+    .rp-item-label { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .rp-item-ext { width: 14px; height: 14px; opacity: .6; }
+    .rp-badge {
+        margin-inline-start: auto;
+        font-size: 11px;
+        font-weight: 700;
+        line-height: 1;
+        padding: 3px 7px;
+        border-radius: 999px;
+        background: var(--rp-sf);
+        color: var(--rp-deep);
+    }
+
+    /* Accordion */
+    .rp-acc { display: flex; flex-direction: column; }
+    .rp-acc-chevron { width: 16px; height: 16px; margin-inline-start: auto; transition: transform .15s ease; }
+    .rp-acc-open > .rp-acc-btn .rp-acc-chevron { transform: rotate(180deg); }
+    .rp-acc-items {
+        list-style: none;
+        margin: 2px 0 2px 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        margin-inline-start: 28px;
+        border-inline-start: 1px solid rgb(255 255 255 / .1);
+        padding-inline-start: .35rem;
+    }
+    .rp-acc-child { min-height: 36px; }
+
+    .rp-panel-foot { margin-top: auto; padding-top: .5rem; }
+    /* The header already has the search box; drop the duplicate from the gauge hook. */
+    .rp-panel-foot .c-sidebar-search { display: none !important; }
+    .rp-collapse {
+        display: flex;
+        align-items: center;
+        gap: .5rem;
+        width: 100%;
+        height: 34px;
+        padding: 0 .625rem;
+        border-radius: 10px;
+        color: rgb(255 255 255 / .6);
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+    }
+    .rp-collapse:hover { background: rgb(255 255 255 / .06); color: #fff; }
+
+    /* Focus ring (visible on dark) */
+    .rp-sidebar :focus-visible {
+        outline: 2px solid var(--rp-sf);
+        outline-offset: 2px;
+    }
+
+    /* User menu trigger sits in the rail foot. */
+    .rp-rail-foot .fi-dropdown-trigger { display: grid; place-items: center; }
+
+    /* Collapsed (rail only): hide the panel entirely. */
+    .rp-sidebar:not(.fi-sidebar-open) .rp-panel { display: none; }
+}
