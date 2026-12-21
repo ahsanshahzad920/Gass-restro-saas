@@ -139,8 +139,8 @@
         </div>
     @elseif ($payOrder = $this->order())
         @php($due = $this->due($payOrder))
-        <form wire:submit="pay" class="grid w-full max-w-md gap-4 rounded-3xl bg-card p-5" x-on:click.outside="modal = null"
-            x-data="{ amount: @entangle('payAmount'), key(d) { this.amount = d === 'C' ? '' : (d === '⌫' ? String(this.amount ?? '').slice(0, -1) : String(this.amount ?? '') + d) } }"
+        <form wire:submit="pay" class="grid max-h-[92vh] w-full max-w-md gap-4 overflow-y-auto rounded-3xl bg-card p-5" x-on:click.outside="modal = null"
+            x-data="{ amount: @entangle('payAmount').live, key(d) { this.amount = d === 'C' ? '' : (d === '⌫' ? String(this.amount ?? '').slice(0, -1) : String(this.amount ?? '') + d) } }"
             x-init="$wire.set('payKey', (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()))">
             <div class="flex items-baseline justify-between">
                 <h2 id="pay-title" class="text-xl font-bold">{{ __('Order #:n', ['n' => $payOrder->daily_number]) }}</h2>
@@ -196,7 +196,8 @@
             @endif
             @error('amount')<p class="text-danger" role="alert">{{ $message }}</p>@enderror
             @error('payAmount')<p class="text-danger" role="alert">{{ $message }}</p>@enderror
-            <div class="flex gap-2">
+            {{-- Sticky footer so Confirm is always reachable even when the body scrolls (1280×720). --}}
+            <div class="sticky bottom-0 -mx-5 -mb-5 flex gap-2 border-t border-line bg-card px-5 pb-5 pt-3">
                 <button type="button" class="btn btn-quiet min-h-12 flex-1" x-on:click="modal = null">{{ __('Cancel') }}</button>
                 <button type="submit" class="btn btn-primary min-h-14 flex-[2] text-lg" wire:loading.attr="disabled">{{ __('Confirm payment') }}</button>
             </div>
@@ -210,8 +211,8 @@
         <form wire:submit="refundOrder" class="grid w-full max-w-md gap-3 rounded-3xl bg-card p-5" x-on:click.outside="modal = null">
             <h2 id="refund-title" class="text-xl font-bold">{{ __('Refund order #:n', ['n' => $refundOrder->daily_number]) }}</h2>
             <p class="flex justify-between text-sm"><span>{{ __('Paid') }}</span><span class="tabular-nums">{{ $money(app(\App\Actions\Orders\TakePayment::class)->paid($refundOrder)) }}</span></p>
-            <label class="grid gap-1"><span class="font-medium">{{ __('Amount to refund') }}</span><input type="number" step="0.01" min="0" wire:model="refundAmount" class="input min-h-12 text-xl" required></label>
-            <label class="grid gap-1"><span class="font-medium">{{ __('Reason') }}</span><input type="text" wire:model="refundReason" class="input min-h-11" maxlength="200" required></label>
+            <label class="grid gap-1"><span class="font-medium">{{ __('Amount to refund') }}</span><input type="number" step="0.01" min="0" wire:model.live.debounce.400ms="refundAmount" class="input min-h-12 text-xl" required></label>
+            <label class="grid gap-1"><span class="font-medium">{{ __('Reason') }}</span><input type="text" wire:model.live.debounce.400ms="refundReason" class="input min-h-11" maxlength="200" required></label>
             <label class="flex min-h-11 items-center gap-2"><input type="checkbox" wire:model="refundRestock">{{ __('Put the ingredients back into stock') }}</label>
             @error('refundAmount')<p class="text-danger" role="alert">{{ $message }}</p>@enderror
             @error('refundReason')<p class="text-danger" role="alert">{{ $message }}</p>@enderror
