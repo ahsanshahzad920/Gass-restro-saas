@@ -47,6 +47,10 @@ final class InventoryWidgets
             new Widget('low_stock_items', __('Low stock items'), 'kpi', fn (DashboardFilters $f): array => [
                 'value' => count(self::lowRows($f)), 'previous' => null, 'format' => 'number', 'hint' => __('At or below the reorder level'),
             ], 1, true),
+            new Widget('negative_stock', __('Negative stock'), 'kpi', fn (DashboardFilters $f): array => [
+                'value' => StockLevel::query()->whereIn('branch_id', $f->branchIds)->where('quantity', '<', 0)->count(),
+                'previous' => null, 'format' => 'number', 'hint' => __('Oversold — more used than received'),
+            ], 1, true),
             new Widget('purchase_spend', __('Purchase spend'), 'kpi', fn (DashboardFilters $f): array => ['value' => self::spend($f), 'previous' => self::spend($f->previous()), 'format' => 'money'], 1, true),
             new Widget('waste_rate', __('Waste rate'), 'kpi', fn (DashboardFilters $f): array => ['value' => self::wasteRate($f), 'previous' => self::wasteRate($f->previous()), 'format' => 'percent', 'lower_is_better' => true], 1, true),
             new Widget('fast_moving', __('Fast-moving ingredients'), 'list', fn (DashboardFilters $f): array => [
@@ -62,7 +66,17 @@ final class InventoryWidgets
                 'empty' => __('No deliveries received in this period.'),
             ], 1, true),
             new Widget('low_stock_list', __('Low stock'), 'list', fn (DashboardFilters $f): array => ['rows' => self::lowRows($f), 'empty' => __('Nothing is running low.')], 1, true),
+            new Widget('oversold_list', __('Oversold ingredients'), 'list', fn (DashboardFilters $f): array => ['rows' => self::negativeRows($f), 'empty' => __('Nothing is oversold.')], 1, true),
         ];
+    }
+
+    /** Ingredients whose stock has gone below zero — more used than received, regardless of reorder level. */
+    private static function negativeRows(DashboardFilters $f): array
+    {
+        return StockLevel::query()->with(['ingredient.unit', 'branch'])->whereIn('branch_id', $f->branchIds)->where('quantity', '<', 0)
+            ->orderBy('quantity')->get()
+            ->map(fn ($l) => [($l->ingredient?->name ?? '?').' · '.$l->branch?->name, rtrim(rtrim((string) $l->quantity, '0'), '.').' '.$l->ingredient?->unit?->symbol])
+            ->values()->all();
     }
 
     /** @return list<array{0: string, 1: string}> */

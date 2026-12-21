@@ -54,6 +54,10 @@ final class HubWidgets
                     ->map(fn ($i) => [$i->name, rtrim(rtrim((string) $i->levels->min('quantity'), '0'), '.').' '.$i->unit?->symbol])->values()->all(),
                 'empty' => __('Nothing is running low.'),
             ], 1, true, 'inventory'),
+            new Widget('negative_stock', __('Negative stock'), 'kpi', fn (DashboardFilters $f): array => [
+                'value' => \App\Models\StockLevel::query()->whereIn('branch_id', $f->branchIds)->where('quantity', '<', 0)->count(),
+                'previous' => null, 'format' => 'number', 'hint' => __('Oversold — more used than received'),
+            ], 1, true, 'inventory'),
             new Widget('sales_by_type', __('Sales by order type'), 'split', fn (DashboardFilters $f): array => [
                 'parts' => $f->orders()->selectRaw('type, sum(total_minor) as t')->groupBy('type')->pluck('t', 'type')->mapWithKeys(fn ($t, $k) => [__(ucfirst(str_replace('_', ' ', (string) $k))) => (int) $t])->all(), 'money' => true,
             ]),

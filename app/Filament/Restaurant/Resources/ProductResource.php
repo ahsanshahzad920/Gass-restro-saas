@@ -149,12 +149,47 @@ class ProductResource extends RestaurantResource
             ->mapWithKeys(fn (string $s): array => [$s => \Illuminate\Support\Str::ucfirst($s)])->all();
     }
 
+    /**
+     * Worst stock state across a product's recipe ingredients: 'out' (any at or below zero — selling it
+     * oversells), 'low' (any at or below its reorder level), or null (no recipe, or all healthy).
+     */
+    public static function recipeStockState(MenuItem $item): ?string
+    {
+        if ($item->recipeLines->isEmpty()) {
+            return null;
+        }
+
+        $worst = null;
+        foreach ($item->recipeLines as $line) {
+            $ingredient = $line->ingredient;
+            $min = $ingredient?->levels->min('quantity');
+            if ($ingredient === null || $min === null) {
+                continue;
+            }
+            if ((float) $min <= 0) {
+                return 'out';
+            }
+            if ((float) $ingredient->reorder_level > 0 && (float) $min <= (float) $ingredient->reorder_level) {
+                $worst = 'low';
+            }
+        }
+
+        return $worst;
+    }
+
     public static function table(Table $table): Table
     {
         return $table
             ->reorderable('sort')
             ->defaultSort('sort')
-            ->modifyQueryUsing(fn ($query) => $query->with(['menuCategory', 'tax', 'media']))
+            ->modifyQueryUsing(function ($query) {
+                $with = ['menuCategory', 'tax', 'media'];
+                if (static::moduleOn('inventory')) {
+                    $with[] = 'recipeLines.ingredient.levels'; // for the recipe-stock flag
+                }
+
+                return $query->with($with);
+            })
             ->columns([
                 SpatieMediaLibraryImageColumn::make('photo')->label(__('Photo'))->collection('photo')->circular(),
                 TextColumn::make('name')->label(__('Name'))->searchable(query: fn ($query, string $search) => $query->where('search_name', 'like', '%'.mb_strtolower($search).'%')),
@@ -164,6 +199,21 @@ class ProductResource extends RestaurantResource
                     ->formatStateUsing(fn (?string $state): string => $state ? \Illuminate\Support\Str::ucfirst($state) : __('Unassigned'))
                     ->color(fn (?string $state): string => $state ? 'gray' : 'warning')
                     ->tooltip(fn (?string $state): ?string => $state ? null : __('No kitchen station — tickets show this item as Unassigned.')),
+                // Flags products whose recipe leans on a depleted ingredient, so the kitchen knows before service.
+                TextColumn::make('recipe_stock')->label(__('Ingredients'))->badge()->placeholder('—')
+                    ->visible(fn (): bool => static::moduleOn('inventory'))
+                    ->state(fn (MenuItem $r): ?string => static::recipeStockState($r))
+                    ->color(fn (?string $state): string => match ($state) {
+                        'out' => 'danger', 'low' => 'warning', default => 'gray',
+                    })
+                    ->formatStateUsing(fn (?string $state): ?string => match ($state) {
+                        'out' => __('Out of stock'), 'low' => __('Low'), default => null,
+                    })
+                    ->tooltip(fn (?string $state): ?string => match ($state) {
+                        'out' => __('A recipe ingredient has run out — selling this drives stock negative.'),
+                        'low' => __('A recipe ingredient is at or below its reorder level.'),
+                        default => null,
+                    }),
                 Money::column('price_minor', 'Price'),
                 TextColumn::make('tax.name')->label(__('Tax'))->placeholder('—'),
                 IconColumn::make('sold_out')->label(__('Sold out'))->boolean()
