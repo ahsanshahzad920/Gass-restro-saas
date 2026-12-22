@@ -33,6 +33,28 @@ final class HrDemo
         if (! \App\Models\Hr\PayComponent::query()->exists()) {
             self::payroll();
         }
+        if (! \App\Models\Hr\GratuityPolicy::query()->exists()) {
+            self::gratuities();
+        }
+    }
+
+    /** A tip pool policy and an approved batch collecting last month's POS tips, split by hours. */
+    private static function gratuities(): void
+    {
+        $gratuities = app(\App\Support\Hr\Gratuities::class);
+        $month = CarbonImmutable::now()->subMonth();
+
+        foreach (Branch::query()->get() as $branch) {
+            $policy = \App\Models\Hr\GratuityPolicy::query()->create(['name' => 'Tip pool', 'branch_id' => $branch->id, 'split_by' => 'hours', 'is_active' => true]);
+            $batch = \App\Models\Hr\GratuityBatch::query()->create([
+                'branch_id' => $branch->id, 'gratuity_policy_id' => $policy->id,
+                'start_date' => $month->startOfMonth()->toDateString(), 'end_date' => $month->endOfMonth()->toDateString(), 'status' => 'collected',
+            ]);
+            $gratuities->collect($batch);
+            if ($batch->fresh()->collected_minor > 0) {
+                $gratuities->approve($batch->fresh());
+            }
+        }
     }
 
     /** Pay components, a structure, salary profiles, tax/SS policies and one calculated payroll run. */

@@ -60,7 +60,7 @@ final class PayrollEngine
                 'percent_of_base' => round($basePay * (float) ($item['rate'] ?? $component->rate) / 100),
                 'per_hour' => round((int) ($item['amount_minor'] ?? $component->amount_minor) * $workedHours),
                 'overtime' => round($otHours * $hourlyRate * (float) ($item['rate'] ?? $component->rate)),
-                'from_tips' => 0, // gratuity share is fed in by Phase 5
+                'from_tips' => app(Gratuities::class)->shareFor($employee, $period->start_date->toDateString(), $end),
                 default => (int) ($item['amount_minor'] ?? $component->amount_minor),
             };
             if ($amount === 0) {
