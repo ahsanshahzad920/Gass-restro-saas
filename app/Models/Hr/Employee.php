@@ -84,6 +84,42 @@ class Employee extends Model
         return $this->hasMany(SalaryProfile::class);
     }
 
+    /** @return HasMany<ShiftAssignment, $this> */
+    public function shiftAssignments(): HasMany
+    {
+        return $this->hasMany(ShiftAssignment::class);
+    }
+
+    /** @return HasMany<Attendance, $this> */
+    public function attendances(): HasMany
+    {
+        return $this->hasMany(Attendance::class);
+    }
+
+    /** @return HasMany<OvertimeRequest, $this> */
+    public function overtimeRequests(): HasMany
+    {
+        return $this->hasMany(OvertimeRequest::class);
+    }
+
+    /** @return HasMany<LeaveRequest, $this> */
+    public function leaveRequests(): HasMany
+    {
+        return $this->hasMany(LeaveRequest::class);
+    }
+
+    /** @return HasMany<LeaveBalance, $this> */
+    public function leaveBalances(): HasMany
+    {
+        return $this->hasMany(LeaveBalance::class);
+    }
+
+    /** @return HasMany<Payslip, $this> */
+    public function payslips(): HasMany
+    {
+        return $this->hasMany(Payslip::class);
+    }
+
     /** Next employee code for a tenant, e.g. EMP00001. */
     public static function nextCode(): string
     {

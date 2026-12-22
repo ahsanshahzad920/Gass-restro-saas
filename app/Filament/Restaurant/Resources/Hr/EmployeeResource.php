@@ -59,14 +59,19 @@ class EmployeeResource extends HrResource
         return static::scopeToBranches(parent::getEloquentQuery());
     }
 
-    protected static function canSeeBank(): bool
+    public static function canSeeBank(): bool
     {
         return auth()->user()?->can('hrms.employees.view_bank') ?? false;
     }
 
-    protected static function canSeeDocuments(): bool
+    public static function canSeeDocuments(): bool
     {
         return auth()->user()?->can('hrms.employees.view_documents') ?? false;
+    }
+
+    public static function canSeeSalary(): bool
+    {
+        return auth()->user()?->can('hrms.employees.view_salary') ?? false;
     }
 
     /** Active staff logins that can be linked, including the one already linked to this record. */
@@ -188,8 +193,9 @@ class EmployeeResource extends HrResource
                     ->formatStateUsing(fn (string $state): string => Str::of($state)->replace('_', ' ')->ucfirst()->toString()),
                 IconColumn::make('is_active')->label(__('Active'))->boolean(),
             ])
+            ->recordUrl(fn (Employee $record): string => EmployeeResource\ViewEmployee::getUrl([$record]))
             ->recordActions([
-                ViewAction::make(),
+                ViewAction::make()->url(fn (Employee $record): string => EmployeeResource\ViewEmployee::getUrl([$record])),
                 EditAction::make()->mutateRecordDataUsing(function (array $data, Employee $record): array {
                     // Opening a record with bank/ID visible is a reveal of sensitive data — audit it.
                     if (static::canSeeBank()) {
@@ -204,6 +210,9 @@ class EmployeeResource extends HrResource
 
     public static function getPages(): array
     {
-        return ['index' => ManageEmployees::route('/')];
+        return [
+            'index' => ManageEmployees::route('/'),
+            'view' => EmployeeResource\ViewEmployee::route('/{record}'),
+        ];
     }
 }
