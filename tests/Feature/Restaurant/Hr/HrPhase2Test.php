@@ -126,8 +126,11 @@ it('lets a staff member clock in from the POS "Who is serving?" screen', functio
     $cashier = hrStaff($tenant, 'cashier');
     $employee->forceFill(['user_id' => $cashier->id])->save();
     $register = App\Models\Register::query()->create(['branch_id' => $branch->id, 'name' => 'Front']);
+    // Clock-in from the POS is PIN-confirmed, so the staffer needs a PIN to punch.
+    $membership = App\Models\Membership::query()->where('user_id', $cashier->id)->firstOrFail();
+    app(App\Actions\Staff\PosPin::class)->set($membership, '2580');
 
-    $c = Livewire\Livewire::test(App\Filament\Restaurant\Pages\Pos::class)->set('registerId', $register->id)->set('pinUserId', $cashier->id);
+    $c = Livewire\Livewire::test(App\Filament\Restaurant\Pages\Pos::class)->set('registerId', $register->id)->set('pinUserId', $cashier->id)->set('pin', '2580');
     expect($c->instance()->canClock())->toBeTrue();
 
     $c->call('clock')->assertNotified();
