@@ -34,6 +34,11 @@ class HrDashboard extends Page
         return __('HR dashboard');
     }
 
+    public function getTitle(): string
+    {
+        return __('HR dashboard');
+    }
+
     public static function canAccess(): bool
     {
         return RestaurantResource::moduleOn('hr') && (auth()->user()?->can('hrms.dashboard.view') ?? false);

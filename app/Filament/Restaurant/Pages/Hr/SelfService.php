@@ -34,6 +34,11 @@ class SelfService extends Page
         return __('My HR');
     }
 
+    public function getTitle(): string
+    {
+        return __('My HR');
+    }
+
     public static function canAccess(): bool
     {
         return RestaurantResource::moduleOn('hr') && (auth()->user()?->can('hrms.self.view') ?? false);
