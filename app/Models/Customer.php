@@ -37,7 +37,7 @@ class Customer extends Authenticatable
     /** @use HasFactory<CustomerFactory> */
     use BelongsToTenant, HasApiTokens, HasFactory, HasPublicUlid, Notifiable, SoftDeletes;
 
-    protected $fillable = ['name', 'email', 'phone', 'password', 'locale', 'accepts_marketing', 'notes'];
+    protected $fillable = ['name', 'email', 'phone', 'password', 'locale', 'accepts_marketing', 'is_blocked', 'notes'];
 
     protected $hidden = ['password', 'remember_token', 'notes', 'account_email'];
 

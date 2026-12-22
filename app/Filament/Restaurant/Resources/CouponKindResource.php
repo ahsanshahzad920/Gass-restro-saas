@@ -94,7 +94,9 @@ abstract class CouponKindResource extends RestaurantResource
                 Money::field('amount_minor', 'Amount')->visible(fn (Get $get): bool => $get('type') === CouponType::FixedAmount->value)
                     ->required(fn (Get $get): bool => $get('type') === CouponType::FixedAmount->value),
                 Money::field('max_discount_minor', 'Most it can take off'),
-                Money::field('min_order_minor', 'Minimum spend'),
+                // Minimum spend has no "no value" — a blank field means 0, not null (the column is not nullable).
+                Money::field('min_order_minor', 'Minimum spend')->default(0)
+                    ->dehydrateStateUsing(fn ($state): int => $state === null || $state === '' ? 0 : Money::toMinor($state)),
                 Toggle::make('is_active')->label(__('Active'))->default(true),
             ]),
             Section::make(__('When and for what'))->columns(3)->schema([
