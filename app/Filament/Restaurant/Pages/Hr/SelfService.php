@@ -6,14 +6,17 @@ namespace App\Filament\Restaurant\Pages\Hr;
 
 use App\Filament\Restaurant\RestaurantResource;
 use App\Models\Hr\Attendance;
+use App\Models\Hr\ClockEvent;
 use App\Models\Hr\Employee;
 use App\Models\Hr\LeaveBalance;
 use App\Models\Hr\LeaveRequest;
 use App\Models\Hr\LeaveType;
 use App\Models\Hr\Payslip;
 use App\Models\Hr\ShiftAssignment;
+use App\Support\Branches\BusinessDay;
 use App\Support\Hr\ClockService;
 use App\Support\Hr\LeaveService;
+use Carbon\CarbonImmutable;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
@@ -68,6 +71,33 @@ class SelfService extends Page
         return $employee !== null && app(ClockService::class)->isClockedIn($employee);
     }
 
+    /** Today's date in the branch timezone (not the browser's), for defaults, min dates and "today" rows. */
+    public function branchToday(): string
+    {
+        $employee = $this->employee();
+
+        return $employee === null
+            ? CarbonImmutable::now()->toDateString()
+            : CarbonImmutable::now(BusinessDay::timezone($employee->loadMissing('branch')->branch))->toDateString();
+    }
+
+    /** If the employee is currently clocked in, the start time of the open shift in the branch timezone (H:i); else null. */
+    public function onShiftSince(): ?string
+    {
+        $employee = $this->employee();
+        if ($employee === null || ! app(ClockService::class)->isClockedIn($employee)) {
+            return null;
+        }
+        $lastIn = ClockEvent::query()->where('employee_id', $employee->id)->where('type', 'in')
+            ->orderByDesc('happened_at')->orderByDesc('id')->first();
+        if ($lastIn === null) {
+            return null;
+        }
+        $tz = BusinessDay::timezone($employee->loadMissing('branch')->branch);
+
+        return CarbonImmutable::parse($lastIn->happened_at)->setTimezone($tz)->format('H:i');
+    }
+
     public function clock(): void
     {
         $employee = $this->employee();
@@ -87,8 +117,10 @@ class SelfService extends Page
             ->schema([
                 Select::make('leave_type_id')->label(__('Type'))->native()->required()->live()
                     ->options(fn (): array => LeaveType::query()->orderBy('name')->pluck('name', 'id')->all()),
-                DatePicker::make('start_date')->label(__('From'))->native(false)->required(),
-                DatePicker::make('end_date')->label(__('To'))->native(false)->required()->afterOrEqual('start_date'),
+                DatePicker::make('start_date')->label(__('From'))->native(false)->required()
+                    ->default(fn (): string => $this->branchToday())->minDate(fn (): string => $this->branchToday()),
+                DatePicker::make('end_date')->label(__('To'))->native(false)->required()->afterOrEqual('start_date')
+                    ->default(fn (): string => $this->branchToday())->minDate(fn (): string => $this->branchToday()),
                 Toggle::make('start_half')->label(__('Start is a half-day')),
                 Toggle::make('end_half')->label(__('End is a half-day')),
                 TextInput::make('hours')->label(__('Hours'))->numeric()->minValue(0)
@@ -151,7 +183,9 @@ class SelfService extends Page
                 ->where(fn ($q) => $q->whereNull('effective_to')->orWhere('effective_to', '>=', now()->toDateString()))
                 ->with('shift')->get(),
             'attendance' => Attendance::query()->where('employee_id', $employee->id)->orderByDesc('work_date')->limit(14)->get(),
-            'balances' => LeaveBalance::query()->where('employee_id', $employee->id)->with('leaveType')->orderByDesc('year')->get(),
+            // Current year first, then upcoming years ascending (2026 above 2027).
+            'balances' => LeaveBalance::query()->where('employee_id', $employee->id)->with('leaveType')
+                ->orderByRaw('(year = ?) desc, year asc', [(int) substr($this->branchToday(), 0, 4)])->get(),
             'requests' => LeaveRequest::query()->where('employee_id', $employee->id)->with('leaveType')->orderByDesc('start_date')->limit(12)->get(),
             'payslips' => Payslip::query()->where('employee_id', $employee->id)->whereIn('status', ['approved', 'paid'])->with('run.period')->orderByDesc('id')->limit(12)->get(),
         ];

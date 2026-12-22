@@ -57,10 +57,17 @@
 
                 <section class="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
                     <h2 class="mb-2 font-bold">{{ __('Recent attendance') }}</h2>
+                    @php($today = $this->branchToday())
+                    @php($since = $this->onShiftSince())
                     <ul class="grid gap-1 text-sm">
                         @forelse ($panels['attendance'] as $a)
                             <li class="flex items-center justify-between">
                                 <span>{{ $a->work_date?->format('d M') }}</span>
+                                @if ($since && $a->work_date?->toDateString() === $today)
+                                    <span class="inline-flex items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 text-xs font-semibold text-success">
+                                        <span class="size-1.5 rounded-full bg-success"></span>{{ __('On shift since :time', ['time' => $since]) }}
+                                    </span>
+                                @else
                                 <span class="flex items-center gap-2">
                                     <span @class([
                                         'rounded-full px-2 py-0.5 text-xs font-semibold',
@@ -71,6 +78,7 @@
                                     ])>{{ \App\Models\Hr\Attendance::statusLabel($a->status) }}</span>
                                     <span class="tabular-nums text-gray-500">{{ number_format($a->worked_minutes / 60, 1) }}h</span>
                                 </span>
+                                @endif
                             </li>
                         @empty<li class="text-gray-500">{{ __('No attendance yet.') }}</li>@endforelse
                     </ul>
