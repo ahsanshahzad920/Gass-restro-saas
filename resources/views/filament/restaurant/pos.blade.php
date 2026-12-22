@@ -60,24 +60,32 @@
     @elseif ($operator === null)
         <section class="m-auto w-full max-w-2xl p-6" aria-labelledby="who">
             <h1 id="who" class="text-2xl font-extrabold">{{ __('Who is serving?') }}</h1>
+            @php($clockedIn = $this->clockedInUserIds())
             <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
                 @forelse ($this->staff() as $person)
-                    <button type="button" wire:click="pickStaff({{ $person->id }})" @class([$tile, 'min-h-16', $on => $pinUserId === $person->id, $off => $pinUserId !== $person->id]) aria-pressed="{{ $pinUserId === $person->id ? 'true' : 'false' }}">{{ $person->name }}</button>
+                    <button type="button" wire:click="pickStaff({{ $person->id }})" @class([$tile, 'relative min-h-16', $on => $pinUserId === $person->id, $off => $pinUserId !== $person->id]) aria-pressed="{{ $pinUserId === $person->id ? 'true' : 'false' }}">
+                        {{ $person->name }}
+                        @if (in_array($person->id, $clockedIn, true))<span class="absolute end-2 top-2 inline-flex items-center gap-1 text-xs font-semibold text-success"><span class="size-2 rounded-full bg-success"></span>{{ __('On shift') }}</span>@endif
+                    </button>
                 @empty
                     <p class="text-ink-soft">{{ __('No staff yet. Add team members under Team & settings → Staff.') }}</p>
                 @endforelse
             </div>
             @if ($pinUserId)
-                @if (filled($this->pinMembership()?->pos_pin))
-                    <form wire:submit="signIn" class="mt-6 flex flex-wrap items-end gap-3">
-                        <label class="grid gap-1"><span class="font-medium">{{ __('PIN') }}</span>
-                            <input type="password" inputmode="numeric" autocomplete="off" maxlength="6" wire:model="pin" class="input min-h-12 text-xl tracking-widest" autofocus>
-                        </label>
-                        <button type="submit" class="btn btn-primary min-h-12">{{ __('Sign in') }}</button>
-                    </form>
-                    @error('pin')<p class="mt-2 text-danger" role="alert">{{ $message }}</p>@enderror
+                @if ($this->requiresPin())
+                    @if (filled($this->pinMembership()?->pos_pin))
+                        <form wire:submit="signIn" class="mt-6 flex flex-wrap items-end gap-3">
+                            <label class="grid gap-1"><span class="font-medium">{{ __('PIN') }}</span>
+                                <input type="password" inputmode="numeric" autocomplete="off" maxlength="6" wire:model="pin" class="input min-h-12 text-xl tracking-widest" autofocus>
+                            </label>
+                            <button type="submit" class="btn btn-primary min-h-12">{{ __('Sign in') }}</button>
+                        </form>
+                        @error('pin')<p class="mt-2 text-danger" role="alert">{{ $message }}</p>@enderror
+                    @else
+                        <p class="mt-6 text-danger" role="alert" data-no-pin>{{ __('Set a PIN for :name under Team & settings → Staff before they can sign in.', ['name' => $this->staff()->firstWhere('id', $pinUserId)?->name]) }}</p>
+                    @endif
                 @else
-                    <p class="mt-6 text-danger" role="alert" data-no-pin>{{ __('Set a PIN for :name under Team & settings → Staff before they can sign in.', ['name' => $this->staff()->firstWhere('id', $pinUserId)?->name]) }}</p>
+                    <button type="button" wire:click="takeOver" class="btn btn-primary mt-6 min-h-12">{{ __('Serve as :name', ['name' => $this->staff()->firstWhere('id', $pinUserId)?->name]) }}</button>
                 @endif
                 @if ($this->canClock())
                     <button type="button" wire:click="clock" class="btn btn-quiet mt-4 min-h-12"><x-ui.icon name="clock" class="size-4" />{{ $this->clockedIn() ? __('Clock out') : __('Clock in') }}</button>

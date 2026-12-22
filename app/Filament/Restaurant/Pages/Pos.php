@@ -270,16 +270,27 @@ class Pos extends Page
     /** The person working the till: their PIN sign-in, or the signed-in user when PINs are off. */
     public function operator(): ?User
     {
-        $branch = $this->branch();
-        $needsPin = $branch === null || (bool) app(TenantSettings::class)->get('pos.require_pin', $branch);
-
-        if (! $needsPin) {
-            return auth()->user();
+        // An explicit "Switch staff" sends everyone back to "Who is serving?", even when PINs
+        // are off and operator() would otherwise fall straight back to the signed-in user.
+        if (session($this->key('signed_out'))) {
+            return null;
         }
 
         $id = session($this->key('operator'));
+        if ($id !== null) {
+            return User::query()->whereIn('id', Membership::query()->where('status', 'active')->select('user_id'))->find($id);
+        }
 
-        return $id === null ? null : User::query()->whereIn('id', Membership::query()->where('status', 'active')->select('user_id'))->find($id);
+        // With PINs off and nobody picked yet, the signed-in user serves by default.
+        return $this->requiresPin() ? null : auth()->user();
+    }
+
+    /** Whether this branch makes staff enter a PIN to serve. */
+    public function requiresPin(): bool
+    {
+        $branch = $this->branch();
+
+        return $branch === null || (bool) app(TenantSettings::class)->get('pos.require_pin', $branch);
     }
 
     /**
@@ -338,6 +349,18 @@ class Pos extends Page
         return $employee !== null && app(\App\Support\Hr\ClockService::class)->isClockedIn($employee);
     }
 
+    /** User ids of staff currently clocked in, for the status badges on the "Who is serving?" tiles. */
+    public function clockedInUserIds(): array
+    {
+        if (! RestaurantResource::moduleOn('hr')) {
+            return [];
+        }
+        $service = app(\App\Support\Hr\ClockService::class);
+
+        return \App\Models\Hr\Employee::query()->whereNotNull('user_id')->get(['id', 'user_id'])
+            ->filter(fn ($e) => $service->isClockedIn($e))->pluck('user_id')->all();
+    }
+
     /** Clock the picked staff member in or out from the POS PIN screen (toggles their current state). */
     public function clock(): void
     {
@@ -345,7 +368,16 @@ class Pos extends Page
         if ($employee === null) {
             return;
         }
+        // PIN-confirm when the branch requires one, reusing the PIN already entered on this screen.
+        if ($this->requiresPin()) {
+            $membership = $this->pinMembership();
+            if ($membership === null || ! app(PosPin::class)->check($membership, $this->pin)) {
+                $this->pin = '';
+                throw ValidationException::withMessages(['pin' => __('Enter your PIN to clock in or out.')]);
+            }
+        }
         $type = app(\App\Support\Hr\ClockService::class)->toggle($employee, 'pos_pin');
+        $this->pin = '';
         Notification::make()->success()->title($type === 'in' ? __('Clocked in') : __('Clocked out'))->send();
     }
 
@@ -359,13 +391,26 @@ class Pos extends Page
         }
 
         session([$this->key('operator') => $membership->user_id]);
+        session()->forget($this->key('signed_out'));
         $this->pinUserId = null;
         $this->pin = '';
+    }
+
+    /** Take over the till without a PIN (only when this branch doesn't require one). */
+    public function takeOver(): void
+    {
+        abort_if($this->requiresPin(), 403);
+        $membership = Membership::query()->where('user_id', $this->pinUserId)->where('status', 'active')->firstOrFail();
+        session([$this->key('operator') => $membership->user_id]);
+        session()->forget($this->key('signed_out'));
+        $this->pinUserId = null;
     }
 
     public function signOut(): void
     {
         session()->forget($this->key('operator'));
+        session([$this->key('signed_out') => true]);
+        $this->pinUserId = null;
     }
 
     public function openRegister(): void
