@@ -75,6 +75,10 @@ it('orders online: add, options sheet, quantity, voucher, place, confirmation, b
 
     $this->actingAs($owner)->get(central("manage/{$tenant->slug}/orders"))->assertOk()->assertSee((string) $order->daily_number);
     tenancy()->initialize($tenant);
+    // A pay-at-counter website order waits in the POS "Incoming" queue (New + unpaid is not yet
+    // kitchen-confirmed); once it is accepted it reaches the kitchen board.
+    expect(Livewire::test(Kds::class)->instance()->orders()->pluck('id')->all())->not->toContain($order->id);
+    app(\App\Actions\Orders\ChangeOrderStatus::class)->handle($order, OrderStatus::Accepted, $owner);
     expect(Livewire::test(Kds::class)->instance()->orders()->pluck('id')->all())->toContain($order->id);
 });
 
@@ -109,6 +113,28 @@ it('offers later-today pickup times inside opening hours and saves the chosen on
         ->set('when', '2026-12-08 23:00')->call('place')->assertHasErrors(['when'])
         ->set('when', '2026-12-08 13:15')->call('place')->assertHasNoErrors();
     expect(Order::query()->latest('id')->firstOrFail()->scheduled_for?->setTimezone('Australia/Melbourne')->format('H:i'))->toBe('13:15');
+    CarbonImmutable::setTestNow();
+});
+
+it('when closed, still lets the customer build a basket to order for a later slot', function (): void {
+    $tenant = withAllModules(restaurant());
+    tenancy()->initialize($tenant);
+    Branch::query()->update(['timezone' => 'America/New_York']);
+    // 4 am Tuesday, open 12 pm – 2 am: closed now, but there is a later slot to order for.
+    CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-08 04:00', 'America/New_York'));
+    $category = MenuCategory::query()->create(['name' => ['en' => 'Grill'], 'is_active' => true]);
+    $menu = Menu::query()->create(['name' => ['en' => 'All day'], 'is_active' => true, 'is_online' => true]);
+    $menu->categories()->sync([$category->id]);
+    $menu->hours()->create(['weekdays' => [1, 2, 3, 4, 5, 6, 7], 'starts_at' => '12:00', 'ends_at' => '02:00']);
+    $dish = MenuItem::query()->create(['menu_category_id' => $category->id, 'name' => ['en' => 'Suya'], 'price_minor' => 1500, 'is_active' => true]);
+
+    $page = Livewire::test(OnlineOrderPage::class);
+    expect($page->instance()->orderingOpen())->toBeFalse()
+        ->and($page->instance()->canSchedule())->toBeTrue()
+        ->and($page->instance()->canOrder())->toBeTrue();
+
+    // Adding no longer aborts with 422 while closed: the basket fills and the slot is chosen at checkout.
+    $page->call('add', $dish->id)->assertHasNoErrors()->assertSet('cart.0.item', $dish->id);
     CarbonImmutable::setTestNow();
 });
 

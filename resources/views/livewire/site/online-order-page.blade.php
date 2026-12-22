@@ -88,9 +88,9 @@
     </div>
     @if ($searching)<p class="mp-count" role="status">{{ trans_choice(':n dish matches ":q"|:n dishes match ":q"', $list['total'], ['n' => $list['total'], 'q' => trim($q)]) }}</p>@endif
 
-    {{-- Closed: the full menu stays browsable, but ordering is paused until the next opening. --}}
+    {{-- Closed: you can still build a basket and pick a time at checkout (order for later). --}}
     @unless ($hours['open'])
-        <p class="mp-closed" role="status"><x-ui.icon name="clock" class="size-5" />{{ $hours['label'] !== '' ? $hours['label'] : __('We are closed right now.') }} · {{ __('Browse the menu now and order when we reopen.') }}</p>
+        <p class="mp-closed" role="status"><x-ui.icon name="clock" class="size-5" />{{ $hours['label'] !== '' ? $hours['label'] : __('We are closed right now.') }} · {{ $this->canSchedule() ? __('Order now for a later time — choose a slot at checkout.') : __('Browse the menu now and order when we reopen.') }}</p>
     @endunless
 
     @if ($list['items']->isEmpty())
@@ -101,7 +101,7 @@
     @else
         <div class="dc-grid">
             @foreach ($list['items'] as $item)
-                <x-site.menu-card :item="$item" :format="$format" :live="true" :closed="! $hours['open']" :favourite="in_array($item->id, $favs, true)" />
+                <x-site.menu-card :item="$item" :format="$format" :live="true" :closed="! $this->canOrder()" :favourite="in_array($item->id, $favs, true)" />
             @endforeach
         </div>
     @endif

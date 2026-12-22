@@ -157,10 +157,36 @@ class OnlineOrderPage extends Component
             ->flatMap(fn (Menu $m) => $m->categories)->unique('id')->where('is_active', true)->values();
     }
 
-    /** Whether the restaurant is open to take an order right now (drives the closed banner and add-to-cart). */
+    /**
+     * Whether the restaurant is open to take an order right now (drives the closed banner and add-to-cart).
+     * Uses Hours::openNow so a branch with no opening hours set counts as always open, matching checkout.
+     */
     public function orderingOpen(): bool
     {
-        return (bool) Hours::state($this->branch())['open'];
+        return Hours::openNow($this->branch()) || $this->testMode();
+    }
+
+    /**
+     * Closed now, but there is a later opening to order for: the customer can still fill a basket and pick
+     * a time at checkout (the slot picker there only offers times within opening hours). Pre-orders are off
+     * only when there are no opening hours at all (then orderingOpen() is already true) — so this is simply
+     * "closed, with hours set".
+     */
+    public function canSchedule(): bool
+    {
+        return ! $this->orderingOpen() && Hours::state($this->branch())['week']->isNotEmpty();
+    }
+
+    /** May the customer add to the basket at all — now, or for a later slot. */
+    public function canOrder(): bool
+    {
+        return $this->orderingOpen() || $this->canSchedule();
+    }
+
+    /** QA test mode: a super admin or the restaurant's own staff may order while it is closed. */
+    public function testMode(): bool
+    {
+        return app(\App\Support\Website\Website::class)->testMode($this->branch());
     }
 
     /** @return Collection<int|string, \Illuminate\Database\Eloquent\Collection<int, MenuItem>> */
@@ -183,7 +209,7 @@ class OnlineOrderPage extends Component
     {
         $item = MenuItem::query()->with(['addonGroups', 'variations'])->whereIn('menu_category_id', $this->categories()->pluck('id'))->findOrFail($itemId);
 
-        abort_unless($this->orderingOpen(), 422, __('We are closed right now, so ordering is paused. Please come back during opening hours.'));
+        abort_unless($this->canOrder(), 422, __('Ordering is not available right now.'));
         abort_if((bool) $item->sold_out_until?->isFuture(), 422, __('This item is not available right now.'));
 
         if ($item->addonGroups->isNotEmpty() || $item->variations->where('is_active', true)->isNotEmpty()) {
@@ -289,7 +315,7 @@ class OnlineOrderPage extends Component
     public function confirmItem(): void
     {
         $item = $this->editing() ?? abort(404);
-        abort_unless($this->orderingOpen(), 422, __('We are closed right now, so ordering is paused. Please come back during opening hours.'));
+        abort_unless($this->canOrder(), 422, __('Ordering is not available right now.'));
         $addons = array_map(fn () => 1, array_filter($this->editingAddons));
 
         foreach ($item->addonGroups as $group) {
@@ -418,7 +444,7 @@ class OnlineOrderPage extends Component
     public function addQty(int $itemId, int $quantity = 1): void
     {
         $item = MenuItem::query()->with(['addonGroups', 'variations'])->whereIn('menu_category_id', $this->categories()->pluck('id'))->findOrFail($itemId);
-        abort_unless($this->orderingOpen(), 422, __('We are closed right now, so ordering is paused. Please come back during opening hours.'));
+        abort_unless($this->canOrder(), 422, __('Ordering is not available right now.'));
         abort_if((bool) $item->sold_out_until?->isFuture(), 422, __('This item is not available right now.'));
         if (app(SiteCart::class)->needsChoice($item)) {
             $this->open($item->id);
