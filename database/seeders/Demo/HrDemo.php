@@ -30,6 +30,39 @@ final class HrDemo
         if (! \App\Models\Hr\LeaveType::query()->exists()) {
             self::leave();
         }
+        if (! \App\Models\Hr\PayComponent::query()->exists()) {
+            self::payroll();
+        }
+    }
+
+    /** Pay components, a structure, salary profiles, tax/SS policies and one calculated payroll run. */
+    private static function payroll(): void
+    {
+        $allowance = \App\Models\Hr\PayComponent::query()->create(['code' => 'ALLOW', 'name' => 'Allowance', 'type' => 'earning', 'tax_effect' => 'taxable', 'calculation' => 'fixed', 'amount_minor' => 30000]);
+        $overtime = \App\Models\Hr\PayComponent::query()->create(['code' => 'OT', 'name' => 'Overtime', 'type' => 'earning', 'tax_effect' => 'taxable', 'calculation' => 'overtime', 'rate' => 1.5]);
+        $structure = \App\Models\Hr\SalaryStructure::query()->create(['name' => 'Standard', 'is_active' => true, 'components' => [['component_id' => $allowance->id], ['component_id' => $overtime->id]]]);
+
+        \App\Models\Hr\TaxPolicy::query()->create(['name' => 'PAYE', 'mode' => 'monthly', 'is_active' => true, 'brackets' => [['from_minor' => 0, 'to_minor' => 180000, 'rate' => 0], ['from_minor' => 180000, 'to_minor' => 500000, 'rate' => 19], ['from_minor' => 500000, 'to_minor' => null, 'rate' => 32]]]);
+        \App\Models\Hr\SocialSecurityPolicy::query()->create(['name' => 'Super', 'employee_rate' => 0, 'employer_rate' => 11.5, 'base_source' => 'gross', 'is_active' => true]);
+
+        foreach (Employee::query()->get() as $employee) {
+            \App\Models\Hr\SalaryProfile::query()->create([
+                'employee_id' => $employee->id, 'salary_structure_id' => $structure->id,
+                'base_salary_minor' => fake()->numberBetween(320, 620) * 1000, 'pay_type' => 'monthly',
+                'effective_from' => CarbonImmutable::now()->subMonths(3)->toDateString(),
+            ]);
+        }
+
+        $service = app(\App\Support\Hr\PayrollService::class);
+        $month = CarbonImmutable::now()->subMonth();
+        foreach (Branch::query()->get() as $branch) {
+            $period = \App\Models\Hr\PayrollPeriod::query()->create([
+                'branch_id' => $branch->id, 'name' => $month->isoFormat('MMMM YYYY'),
+                'start_date' => $month->startOfMonth()->toDateString(), 'end_date' => $month->endOfMonth()->toDateString(),
+            ]);
+            $run = \App\Models\Hr\PayrollRun::query()->create(['payroll_period_id' => $period->id, 'branch_id' => $branch->id, 'status' => 'draft']);
+            $service->generate($run); // leaves it "calculated"
+        }
     }
 
     /** Leave types, a policy, balances and requests in each state. */

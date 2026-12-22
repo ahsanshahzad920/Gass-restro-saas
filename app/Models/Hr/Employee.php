@@ -78,6 +78,12 @@ class Employee extends Model
         return $this->hasMany(EmployeeDocument::class);
     }
 
+    /** @return HasMany<SalaryProfile, $this> */
+    public function salaryProfiles(): HasMany
+    {
+        return $this->hasMany(SalaryProfile::class);
+    }
+
     /** Next employee code for a tenant, e.g. EMP00001. */
     public static function nextCode(): string
     {
