@@ -101,6 +101,21 @@ it('creates, edits and deletes an employee with an auto code', function (): void
     expect(Employee::query()->whereKey($employee->id)->exists())->toBeFalse();
 })->group('browser');
 
+it('renders the employee 360 page and mounts the create/edit forms', function (): void {
+    $tenant = hrTenant();
+    $owner = inPanel($tenant);
+    $branch = Branch::query()->firstOrFail();
+    $employee = Employee::query()->create(['code' => Employee::nextCode(), 'branch_id' => $branch->id, 'name' => 'Zoe']);
+
+    // The forms build their schema (incl. the "Invite a login" hint action) without a missing-class crash.
+    Livewire::test(ManageEmployees::class)->mountAction('create')->assertHasNoActionErrors();
+    Livewire::test(ManageEmployees::class)->mountTableAction('edit', $employee)->assertHasNoTableActionErrors();
+
+    // The 360° view page loads over HTTP.
+    tenancy()->end();
+    $this->actingAs($owner)->get(central("manage/{$tenant->slug}/hr/employees/{$employee->id}"))->assertOk();
+})->group('browser');
+
 it('imports employees from CSV with a dry-run then for real', function (): void {
     $tenant = hrTenant();
     inPanel($tenant);

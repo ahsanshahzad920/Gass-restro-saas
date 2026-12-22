@@ -11,6 +11,7 @@ use App\Models\Membership;
 use App\Models\User;
 use App\Support\Hr\HrAudit;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
@@ -136,7 +137,7 @@ class EmployeeResource extends HrResource
                         ->options(fn (?Employee $record) => static::userOptions($record))->placeholder(__('Not linked'))
                         ->helperText(__('Link an existing staff login so this person can use self-service and clock in. No login yet? Invite one — the link completes when they accept.'))
                         ->hintAction(
-                            \Filament\Forms\Components\Actions\Action::make('inviteLogin')->label(__('Invite a login'))->icon('lucide-user-plus')
+                            Action::make('inviteLogin')->label(__('Invite a login'))->icon('lucide-user-plus')
                                 ->visible(fn (): bool => \App\Filament\Restaurant\Resources\StaffResource::allowed('create'))
                                 ->schema([
                                     TextInput::make('email')->label(__('Email'))->email()->required()
