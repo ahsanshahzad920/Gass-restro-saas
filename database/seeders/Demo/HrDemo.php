@@ -138,22 +138,41 @@ final class HrDemo
             'Management' => ['General manager'],
         ];
         $types = ['full_time', 'full_time', 'part_time', 'casual'];
+        // On the default branch, link these roles to the existing Baobab demo logins so
+        // self-service and clock-in can be demoed straight away (matched by the user's email).
+        $logins = [
+            'General manager' => 'owner@example.com',
+            'Floor manager' => 'manager@example.com',
+            'Cashier' => 'cashier@example.com',
+            'Head chef' => 'kitchen@example.com',
+        ];
+        $streets = ['Brunswick St', 'Gertrude St', 'Smith St', 'Johnston St', 'Nicholson St', 'Rae St'];
         $n = 0;
 
-        foreach (Branch::query()->get() as $branch) {
+        foreach (Branch::query()->orderByDesc('is_default')->get() as $branch) {
             $managerId = null;
             foreach ($roles as $deptName => $titles) {
                 $dept = Department::query()->create(['branch_id' => $branch->id, 'name' => $deptName, 'is_active' => true]);
                 foreach ($titles as $title) {
                     $desig = Designation::query()->create(['branch_id' => $branch->id, 'department_id' => $dept->id, 'name' => $title, 'is_active' => true]);
+
+                    // Realistic details: a first+last name (no Faker titles/suffixes), DOB, address, next of kin.
+                    $login = $branch->is_default ? (($logins[$title] ?? null) ? \App\Models\User::query()->where('email', $logins[$title])->first() : null) : null;
+                    $name = $login?->name ?? fake()->firstName().' '.fake()->lastName();
                     $employee = Employee::query()->create([
                         'code' => Employee::nextCode(),
                         'branch_id' => $branch->id, 'department_id' => $dept->id, 'designation_id' => $desig->id,
                         'manager_id' => $managerId,
-                        'name' => fake()->name(),
-                        'email' => fake()->unique()->safeEmail(),
+                        'user_id' => $login?->id,
+                        'name' => $name,
+                        'email' => $login?->email ?? fake()->unique()->safeEmail(),
                         'phone' => fake()->numerify('04## ### ###'),
-                        'employment_type' => $types[$n % count($types)],
+                        'date_of_birth' => CarbonImmutable::now()->subYears(fake()->numberBetween(20, 58))->subDays(fake()->numberBetween(0, 364))->toDateString(),
+                        'gender' => fake()->randomElement(['male', 'female']),
+                        'marital_status' => fake()->randomElement(['single', 'single', 'married']),
+                        'present_address' => fake()->numberBetween(1, 220).' '.fake()->randomElement($streets).', '.$branch->city.' VIC '.($branch->postal_code ?: '3065'),
+                        'emergency_contact' => fake()->firstName().' '.fake()->lastName().' · '.fake()->numerify('04## ### ###'),
+                        'employment_type' => $title === 'General manager' ? 'full_time' : $types[$n % count($types)],
                         'hire_date' => CarbonImmutable::now()->subMonths(fake()->numberBetween(1, 48))->toDateString(),
                         'is_active' => true,
                     ]);

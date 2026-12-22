@@ -75,7 +75,22 @@ class EmployeeResource extends HrResource
         $taken = Employee::query()->whereNotNull('user_id')->where('id', '!=', $record?->id)->pluck('user_id');
 
         return User::query()->whereIn('id', Membership::query()->where('status', 'active')->pluck('user_id'))
-            ->whereNotIn('id', $taken)->orderBy('name')->pluck('name', 'id')->all();
+            ->whereNotIn('id', $taken)->orderBy('name')
+            ->get(['id', 'name', 'email'])
+            ->mapWithKeys(fn (User $u) => [$u->id => "{$u->name} ({$u->email})"])->all();
+    }
+
+    /** The staff login whose email matches this address, for auto-suggesting a link. */
+    public static function suggestUserIdByEmail(?string $email): ?int
+    {
+        if (blank($email)) {
+            return null;
+        }
+        $taken = Employee::query()->whereNotNull('user_id')->pluck('user_id');
+
+        return User::query()->where('email', $email)
+            ->whereIn('id', Membership::query()->where('status', 'active')->pluck('user_id'))
+            ->whereNotIn('id', $taken)->value('id');
     }
 
     public static function form(Schema $schema): Schema
@@ -85,7 +100,14 @@ class EmployeeResource extends HrResource
                 Tab::make(__('Overview'))->columns(2)->schema([
                     TextInput::make('code')->label(__('Employee code'))->default(fn () => Employee::nextCode())->disabled()->dehydrated()->required(),
                     TextInput::make('name')->label(__('Full name'))->required()->maxLength(120),
-                    TextInput::make('email')->label(__('Email'))->email()->maxLength(120),
+                    TextInput::make('email')->label(__('Email'))->email()->maxLength(120)
+                        ->live(onBlur: true)
+                        // Auto-suggest a staff login with the same address, when none is linked yet.
+                        ->afterStateUpdated(function (?string $state, Get $get, \Filament\Schemas\Components\Utilities\Set $set): void {
+                            if (blank($get('user_id')) && ($id = static::suggestUserIdByEmail($state)) !== null) {
+                                $set('user_id', $id);
+                            }
+                        }),
                     TextInput::make('phone')->label(__('Phone'))->tel()->maxLength(32),
                     TextInput::make('emergency_contact')->label(__('Emergency contact'))->maxLength(160),
                     DatePicker::make('date_of_birth')->label(__('Date of birth'))->native(false),
@@ -107,7 +129,24 @@ class EmployeeResource extends HrResource
                         ->options(['full_time' => __('Full-time'), 'part_time' => __('Part-time'), 'casual' => __('Casual'), 'contractor' => __('Contractor')]),
                     Select::make('user_id')->label(__('Linked login'))->native()->searchable()
                         ->options(fn (?Employee $record) => static::userOptions($record))->placeholder(__('Not linked'))
-                        ->helperText(__('Link an existing staff login so this person can use self-service and clock in.')),
+                        ->helperText(__('Link an existing staff login so this person can use self-service and clock in. No login yet? Invite one — the link completes when they accept.'))
+                        ->hintAction(
+                            \Filament\Forms\Components\Actions\Action::make('inviteLogin')->label(__('Invite a login'))->icon('lucide-user-plus')
+                                ->visible(fn (): bool => \App\Filament\Restaurant\Resources\StaffResource::allowed('create'))
+                                ->schema([
+                                    TextInput::make('email')->label(__('Email'))->email()->required()
+                                        ->default(fn (Get $get) => $get('email')),
+                                    Select::make('role')->label(__('Role'))->required()->native()
+                                        ->options(fn (): array => array_diff_key(app(\App\Support\Staff\AssignableRoles::class)->options(auth()->user()), ['owner' => true])),
+                                ])
+                                ->action(function (array $data): void {
+                                    $tenant = tenant();
+                                    assert($tenant instanceof \App\Models\Tenant);
+                                    app(\App\Actions\Staff\InviteStaff::class)->handle($tenant, auth()->user(), $data['email'], $data['role']);
+                                    \Filament\Notifications\Notification::make()->success()->title(__('Invitation sent'))
+                                        ->body(__('Link this employee to their login once they accept.'))->send();
+                                }),
+                        ),
                     DatePicker::make('hire_date')->label(__('Hire date'))->native(false),
                     DatePicker::make('termination_date')->label(__('Termination date'))->native(false)->live(),
                     TextInput::make('termination_reason')->label(__('Termination reason'))->maxLength(255)
