@@ -271,7 +271,12 @@
     </div>
 @endif
 
-@livewire(\Filament\Livewire\DatabaseNotifications::class)
+{{-- Kept out of the Livewire morph: on a POS re-render (e.g. Switch staff) Livewire would re-clone
+     Filament's notifications/modal Alpine markup into a scope where its x-data isn't registered,
+     throwing "isWindowVisible is not defined" / "isOpen is not defined". wire:ignore skips it. --}}
+<div wire:ignore>
+    @livewire(\Filament\Livewire\DatabaseNotifications::class)
+</div>
 
 @php($moneyStyle = \App\Support\Money\MoneyFormat::for(tenant())->forBrowser())
 <script>
