@@ -8,8 +8,12 @@ use App\Models\Branch;
 use App\Models\Hr\Department;
 use App\Models\Hr\Designation;
 use App\Models\Hr\DocumentType;
+use App\Models\Hr\ClockEvent;
 use App\Models\Hr\Employee;
 use App\Models\Hr\Holiday;
+use App\Models\Hr\Shift;
+use App\Models\Hr\ShiftAssignment;
+use App\Support\Hr\AttendanceEngine;
 use Carbon\CarbonImmutable;
 
 /** HRMS Phase 1 demo: departments, designations, document types, holidays and a few employees. */
@@ -17,10 +21,16 @@ final class HrDemo
 {
     public static function run(): void
     {
-        if (Employee::query()->exists()) {
-            return; // already seeded
+        if (! Employee::query()->exists()) {
+            self::organisation();
         }
+        if (! Shift::query()->exists()) {
+            self::shiftsAndAttendance();
+        }
+    }
 
+    private static function organisation(): void
+    {
         foreach (['Passport', 'Visa', 'Employment contract', 'Food safety certificate'] as $type) {
             DocumentType::query()->create(['name' => $type, 'requires_expiry' => $type !== 'Employment contract', 'is_active' => true]);
         }
@@ -59,6 +69,33 @@ final class HrDemo
                         $managerId = $employee->id;
                     }
                     $n++;
+                }
+            }
+        }
+    }
+
+    /** A day shift per branch, assigned to everyone, with a month of clocked attendance. */
+    private static function shiftsAndAttendance(): void
+    {
+        $engine = app(AttendanceEngine::class);
+
+        foreach (Branch::query()->get() as $branch) {
+            $shift = Shift::query()->create(['branch_id' => $branch->id, 'name' => 'Day', 'start_time' => '09:00', 'end_time' => '17:00', 'break_minutes' => 60, 'is_active' => true]);
+
+            foreach (Employee::query()->where('branch_id', $branch->id)->get() as $employee) {
+                ShiftAssignment::query()->create(['employee_id' => $employee->id, 'shift_id' => $shift->id, 'weekdays' => [1, 2, 3, 4, 5], 'effective_from' => CarbonImmutable::now()->subMonths(2)->toDateString()]);
+
+                for ($d = 1; $d <= 30; $d++) {
+                    $day = CarbonImmutable::now()->subDays($d);
+                    if ($day->isWeekend() || fake()->boolean(8)) {
+                        continue; // weekends off; ~8% absent
+                    }
+                    $in = $day->setTime(9, fake()->randomElement([0, 0, 0, 7, 20]));      // mostly on time, sometimes late
+                    $out = $day->setTime(17, fake()->randomElement([0, 0, 15, 45]));       // sometimes a little overtime
+                    foreach (['in' => $in, 'out' => $out] as $type => $at) {
+                        ClockEvent::query()->create(['employee_id' => $employee->id, 'branch_id' => $branch->id, 'type' => $type, 'source' => 'pos_pin', 'happened_at' => $at->utc()]);
+                    }
+                    $engine->recompute($employee, $day->toDateString());
                 }
             }
         }

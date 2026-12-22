@@ -79,6 +79,9 @@
                 @else
                     <p class="mt-6 text-danger" role="alert" data-no-pin>{{ __('Set a PIN for :name under Team & settings → Staff before they can sign in.', ['name' => $this->staff()->firstWhere('id', $pinUserId)?->name]) }}</p>
                 @endif
+                @if ($this->canClock())
+                    <button type="button" wire:click="clock" class="btn btn-quiet mt-4 min-h-12"><x-ui.icon name="clock" class="size-4" />{{ $this->clockedIn() ? __('Clock out') : __('Clock in') }}</button>
+                @endif
             @endif
         </section>
     @elseif ($session === null)

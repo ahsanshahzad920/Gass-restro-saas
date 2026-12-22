@@ -126,6 +126,19 @@ function membership(Tenant $tenant, User $user): Membership
     return $tenant->run(fn () => Membership::query()->where('user_id', $user->id)->firstOrFail());
 }
 
+/** A staff user with a role, created without tripping the plan's staff-count limit (test scaffolding). */
+function hrStaff(Tenant $tenant, string $role, ?int $branchId = null): User
+{
+    $user = User::factory()->create();
+    $tenant->run(function () use ($user, $role, $branchId): void {
+        $m = new Membership;
+        $m->forceFill(['user_id' => $user->id, 'status' => MembershipStatus::Active, 'branch_id' => $branchId])->saveQuietly();
+        $user->assignRole($role);
+    });
+
+    return $user->unsetRelation('roles');
+}
+
 /** Gives a restaurant a plan with every module on. */
 function withAllModules(Tenant $tenant): Tenant
 {

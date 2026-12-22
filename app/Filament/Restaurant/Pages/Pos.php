@@ -315,6 +315,40 @@ class Pos extends Page
         $this->pin = '';
     }
 
+    /** The HR employee linked to the picked staff member, when the HR add-on is on. */
+    private function clockEmployee(): ?\App\Models\Hr\Employee
+    {
+        if (! RestaurantResource::moduleOn('hr') || $this->pinUserId === null) {
+            return null;
+        }
+        $user = User::query()->find($this->pinUserId);
+
+        return $user === null ? null : app(\App\Support\Hr\ClockService::class)->employeeFor($user);
+    }
+
+    public function canClock(): bool
+    {
+        return $this->clockEmployee() !== null;
+    }
+
+    public function clockedIn(): bool
+    {
+        $employee = $this->clockEmployee();
+
+        return $employee !== null && app(\App\Support\Hr\ClockService::class)->isClockedIn($employee);
+    }
+
+    /** Clock the picked staff member in or out from the POS PIN screen (toggles their current state). */
+    public function clock(): void
+    {
+        $employee = $this->clockEmployee();
+        if ($employee === null) {
+            return;
+        }
+        $type = app(\App\Support\Hr\ClockService::class)->toggle($employee, 'pos_pin');
+        Notification::make()->success()->title($type === 'in' ? __('Clocked in') : __('Clocked out'))->send();
+    }
+
     public function signIn(): void
     {
         $membership = Membership::query()->where('user_id', $this->pinUserId)->where('status', 'active')->firstOrFail();

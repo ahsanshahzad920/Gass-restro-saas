@@ -20,19 +20,6 @@ function hrTenant(): App\Models\Tenant
     return withAllModules(restaurant());
 }
 
-/** A staff user with a role, created without tripping the plan's staff-count limit (test scaffolding). */
-function hrStaff(App\Models\Tenant $tenant, string $role): App\Models\User
-{
-    $user = App\Models\User::factory()->create();
-    $tenant->run(function () use ($user, $role): void {
-        $m = new App\Models\Membership;
-        $m->forceFill(['user_id' => $user->id, 'status' => 'active'])->saveQuietly();
-        $user->assignRole($role);
-    });
-
-    return $user->unsetRelation('roles');
-}
-
 it('is an add-on: hidden/403 for a tenant whose plan lacks the HR module', function (): void {
     $tenant = restaurant(); // no plan features
     inPanel($tenant);
