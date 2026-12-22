@@ -66,16 +66,17 @@ final class PayrollService
     }
 
     /** Settle a locked run: create a wages batch, mark payslips paid, and remit the liabilities. */
-    public function pay(PayrollRun $run, string $method = 'bank', ?string $reference = null): PaymentBatch
+    public function pay(PayrollRun $run, string $method = 'bank', ?string $reference = null, ?string $paidOn = null): PaymentBatch
     {
         if ($run->status !== 'locked') {
             throw ValidationException::withMessages(['status' => __('Only a locked run can be paid.')]);
         }
 
+        $paidAt = $paidOn !== null ? \Illuminate\Support\Carbon::parse($paidOn) : now();
         $payslips = $run->payslips()->where('status', 'approved')->get();
         $batch = PaymentBatch::query()->create([
             'kind' => 'wages', 'method' => $method, 'reference' => $reference,
-            'total_minor' => (int) $payslips->sum('net_minor'), 'paid_at' => now(),
+            'total_minor' => (int) $payslips->sum('net_minor'), 'paid_at' => $paidAt,
         ]);
         foreach ($payslips as $payslip) {
             $payslip->forceFill(['payment_batch_id' => $batch->id])->save();
@@ -85,7 +86,7 @@ final class PayrollService
         // Remit the collected tax + social security as a single liability batch.
         $liabilities = (int) ($payslips->sum('tax_minor') + $payslips->sum('ss_employee_minor') + $payslips->sum('ss_employer_minor'));
         if ($liabilities > 0) {
-            PaymentBatch::query()->create(['kind' => 'remittance', 'method' => $method, 'reference' => $reference, 'total_minor' => $liabilities, 'paid_at' => now()]);
+            PaymentBatch::query()->create(['kind' => 'remittance', 'method' => $method, 'reference' => $reference, 'total_minor' => $liabilities, 'paid_at' => $paidAt]);
         }
 
         HrStateMachine::transition($run, 'status', 'paid', self::RUN);

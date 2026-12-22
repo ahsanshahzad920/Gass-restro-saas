@@ -68,13 +68,17 @@ class PayrollRunResource extends HrResource
     public static function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn ($query) => $query->with(['period', 'branch'])->withCount('payslips')->withSum('payslips', 'net_minor'))
+            ->modifyQueryUsing(fn ($query) => $query->with(['period', 'branch'])->withCount('payslips')
+                ->withSum('payslips', 'net_minor')->withSum('payslips', 'gross_minor')->withSum('payslips', 'employer_cost_minor'))
             ->defaultSort('id', 'desc')
+            ->recordUrl(fn (PayrollRun $r): string => PayrollRunResource\ViewPayrollRun::getUrl([$r]))
             ->columns([
                 TextColumn::make('period.name')->label(__('Period'))->searchable(),
                 TextColumn::make('branch.name')->label(__('Branch'))->badge()->color('gray'),
                 TextColumn::make('payslips_count')->label(__('Payslips'))->numeric(),
-                TextColumn::make('payslips_sum_net_minor')->label(__('Net total'))->formatStateUsing(fn ($state): string => Money::format((int) $state)),
+                TextColumn::make('payslips_sum_gross_minor')->label(__('Gross'))->formatStateUsing(fn ($state): string => Money::format((int) $state)),
+                TextColumn::make('payslips_sum_net_minor')->label(__('Net'))->formatStateUsing(fn ($state): string => Money::format((int) $state)),
+                TextColumn::make('payslips_sum_employer_cost_minor')->label(__('Employer cost'))->formatStateUsing(fn ($state): string => Money::format((int) $state)),
                 TextColumn::make('status')->label(__('Status'))->badge()
                     ->color(fn (string $state): string => match ($state) {'paid' => 'success', 'locked', 'approved' => 'info', 'cancelled' => 'danger', default => 'gray'}),
             ])
@@ -115,6 +119,15 @@ class PayrollRunResource extends HrResource
 
     public static function getPages(): array
     {
-        return ['index' => ManagePayrollRuns::route('/')];
+        return [
+            'index' => ManagePayrollRuns::route('/'),
+            'view' => PayrollRunResource\ViewPayrollRun::route('/{record}'),
+        ];
+    }
+
+    /** Shared with the detail page: whether the viewer may run a given payroll ability. */
+    public static function mayDo(string $ability): bool
+    {
+        return static::permits($ability);
     }
 }
