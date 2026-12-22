@@ -155,7 +155,21 @@ class ReservationResource extends RestaurantResource
                 TextColumn::make('branch.name')->label(__('Branch'))->toggleable(),
             ])
             ->filters([
-                Filter::make('day')->label(__('Day'))->schema([DatePicker::make('on')->label(__('Day'))->default(now()->toDateString())])
+                // Default to "Upcoming" (a visible, removable chip) instead of a hidden Day=today that made
+                // a booking created for tomorrow vanish. A specific day is still a separate, opt-in filter.
+                SelectFilter::make('period')->label(__('When'))->default('upcoming')
+                    ->options(['upcoming' => __('Upcoming'), 'today' => __('Today'), 'past' => __('Past'), 'all' => __('All')])
+                    ->query(function (Builder $query, array $data): Builder {
+                        $start = CarbonImmutable::now(tenant()?->timezone ?? config('app.timezone'))->startOfDay()->utc();
+
+                        return match ($data['value'] ?? 'upcoming') {
+                            'upcoming' => $query->where('starts_at', '>=', $start),
+                            'today' => $query->whereBetween('starts_at', [$start, $start->addDay()]),
+                            'past' => $query->where('starts_at', '<', $start),
+                            default => $query,
+                        };
+                    }),
+                Filter::make('day')->label(__('Day'))->schema([DatePicker::make('on')->label(__('Day'))])
                     ->query(fn (Builder $query, array $data): Builder => $query->when($data['on'] ?? null, fn (Builder $q, $d) => $q->whereDate('starts_at', $d))),
                 SelectFilter::make('status')->label(__('Status'))->options(static::statuses())->multiple(),
                 SelectFilter::make('branch_id')->label(__('Branch'))->relationship('branch', 'name'),
