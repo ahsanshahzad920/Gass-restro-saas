@@ -71,7 +71,7 @@ class TableResource extends RestaurantResource
         return $schema->columns(3)->components([
             FloorResource::branchField()->live(),
             Select::make('dining_area_id')->label(__('Zone'))->native()
-                ->relationship('diningArea', 'name', fn ($q, Get $get) => $q->where('branch_id', $get('branch_id'))),
+                ->relationship('diningArea', 'name', fn ($query, Get $get) => $query->where('branch_id', $get('branch_id'))),
             TextInput::make('name')->label(__('Name'))->required()->maxLength(32)->placeholder('T12'),
             TextInput::make('seats')->label(__('Seats'))->integer()->minValue(1)->maxValue(60)->default(4)->required(),
             Select::make('shape')->label(__('Shape'))->native()->default('square')

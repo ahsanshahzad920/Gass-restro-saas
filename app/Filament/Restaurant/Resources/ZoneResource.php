@@ -51,7 +51,7 @@ class ZoneResource extends RestaurantResource
         return $schema->columns(3)->components([
             FloorResource::branchField()->live(),
             Select::make('floor_id')->label(__('Floor'))->native()
-                ->relationship('floor', 'name', fn ($q, Get $get) => $q->where('branch_id', $get('branch_id'))),
+                ->relationship('floor', 'name', fn ($query, Get $get) => $query->where('branch_id', $get('branch_id'))),
             TextInput::make('name')->label(__('Name'))->required()->maxLength(64)->placeholder(__('Window, bar, patio…')),
         ]);
     }

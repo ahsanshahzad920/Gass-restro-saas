@@ -56,7 +56,7 @@ class PrinterResource extends RestaurantResource
             TextInput::make('name')->label(__('Name'))->required()->maxLength(64)->placeholder(__('Grill printer')),
             Select::make('type')->label(__('Prints'))->required()->native()->live()->options(['receipt' => __('Receipts'), 'kitchen' => __('Kitchen tickets')]),
             Select::make('print_agent_id')->label(__('Print agent'))->required()->native()
-                ->relationship('agent', 'name', fn ($q, Get $get) => $q->where('branch_id', $get('branch_id'))),
+                ->relationship('agent', 'name', fn ($query, Get $get) => $query->where('branch_id', $get('branch_id'))),
             Select::make('connection')->label(__('Connected by'))->required()->native()->live()->default('network')->options(['network' => __('Network (IP address)'), 'usb' => __('USB on the agent computer')]),
             Select::make('paper_mm')->label(__('Paper'))->required()->native()->default(80)->options([80 => '80 mm', 58 => '58 mm']),
             TextInput::make('host')->label(__('IP address'))->ip()->visible(fn (Get $get): bool => $get('connection') === 'network')->required(fn (Get $get): bool => $get('connection') === 'network'),
