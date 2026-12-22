@@ -7,6 +7,7 @@ window.wsSlider = (options = {}) => ({
     index: 0,
     count: 0,
     timer: null,
+    auto: null,
     init() {
         const track = this.$refs.track;
         this.count = track.children.length;
@@ -15,9 +16,23 @@ window.wsSlider = (options = {}) => ({
             if (first) this.index = Math.round(Math.abs(track.scrollLeft) / (first.getBoundingClientRect().width || 1));
         }, { passive: true });
         if (options.auto && !reduced() && this.count > 1) {
-            this.timer = setInterval(() => this.next(true), options.auto);
-            ['mouseenter', 'focusin'].forEach((e) => this.$el.addEventListener(e, () => clearInterval(this.timer)));
+            this.auto = options.auto;
+            this.play();
+            // Hold the slider still while the visitor is reading, pointing or tabbing through it, so the
+            // CTA doesn't scroll out from under a click; resume when they leave. Also pause off-screen.
+            ['mouseenter', 'focusin', 'pointerdown', 'touchstart'].forEach((e) => this.$el.addEventListener(e, () => this.pause(), { passive: true }));
+            ['mouseleave', 'focusout'].forEach((e) => this.$el.addEventListener(e, () => this.play()));
+            document.addEventListener('visibilitychange', () => (document.hidden ? this.pause() : this.play()));
         }
+    },
+    play() {
+        if (!this.auto || reduced() || this.count <= 1) return;
+        clearInterval(this.timer);
+        this.timer = setInterval(() => this.next(true), this.auto);
+    },
+    pause() {
+        clearInterval(this.timer);
+        this.timer = null;
     },
     step() {
         const first = this.$refs.track.children[0];

@@ -31,6 +31,7 @@
      x-on:cart-added.window="toast = $event.detail.name; undo = $event.detail.undo; clearTimeout(timer); timer = setTimeout(() => toast = null, 4000)"
      x-on:menu-paged.window="document.getElementById('menu-items')?.scrollIntoView({ block: 'start' })"
      x-on:keydown.escape.window="cartOpen = false">
+    @include('website.partials.test-mode-banner')
 
     {{-- Page hero --}}
     <section class="mh">
@@ -175,7 +176,7 @@
 
     {{-- Toast after adding, with Undo. --}}
     <div class="mp-toast" role="status" aria-live="polite" x-show="toast" x-cloak x-transition.opacity>
-        <x-ui.icon name="check" class="size-4" /><span x-text="@js(__('Added')) + ' ' + toast"></span>
+        <x-ui.icon name="check" class="size-4" /><span x-text="toast ? @js(__('Added')).concat(' ', toast) : ''"></span>
         <button type="button" x-show="undo" x-on:click="$wire.undo(); toast = null" class="mp-toast-undo">{{ __('Undo') }}</button>
     </div>
 
