@@ -66,6 +66,14 @@ final class SidebarModules
             'loyalty' => ['label' => 'Loyalty', 'icon' => 'lucide-award', 'slugs' => ['loyalty', 'loyalty-tiers', 'loyalty-rewards', 'loyalty-gifts', 'loyalty-promotions', 'loyalty-transactions']],
             'giftcards' => ['label' => 'Gift cards', 'icon' => 'lucide-gift', 'slugs' => ['gift-cards', 'gift-card-batches', 'gift-card-transactions']],
         ],
+        // The HR module has many screens; cluster them so only Dashboard and My HR stay top-level.
+        'hr' => [
+            'people' => ['label' => 'People', 'icon' => 'lucide-users', 'slugs' => ['hr/employees', 'hr/departments', 'hr/designations', 'hr/document-types']],
+            'time' => ['label' => 'Time', 'icon' => 'lucide-clock', 'slugs' => ['hr/shifts', 'hr/shift-assignments', 'hr/attendances', 'hr/overtime-requests', 'hr/geofences', 'hr/attendance-policies', 'hr/holidays']],
+            'leave' => ['label' => 'Leave', 'icon' => 'lucide-palmtree', 'slugs' => ['hr/leave-requests', 'hr/leave-balances', 'hr/leave-types', 'hr/leave-policies', 'hr/leave-approval-rules']],
+            'payroll' => ['label' => 'Payroll', 'icon' => 'lucide-calculator', 'slugs' => ['hr/payroll-runs', 'hr/payroll-periods', 'hr/payslips', 'hr/payment-batches', 'hr/pay-components', 'hr/salary-structures', 'hr/salary-profiles', 'hr/tax-policies', 'hr/social-security-policies']],
+            'tips' => ['label' => 'Tips', 'icon' => 'lucide-coins', 'slugs' => ['hr/gratuity-policies', 'hr/gratuity-batches']],
+        ],
         'finance' => [
             'reports' => ['label' => 'Reports', 'icon' => 'lucide-chart-pie', 'slugs' => ['reports/']],
         ],
