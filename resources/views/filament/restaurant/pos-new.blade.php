@@ -104,9 +104,11 @@
             @php($clockedIn = $this->clockedInUserIds())
             <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
                 @forelse ($this->staff() as $person)
-                    <button type="button" wire:click="pickStaff({{ $person->id }})" @class([$tile, 'relative min-h-16', $on => $pinUserId === $person->id, $off => $pinUserId !== $person->id]) aria-pressed="{{ $pinUserId === $person->id ? 'true' : 'false' }}">
-                        {{ $person->name }}
-                        @if (in_array($person->id, $clockedIn, true))<span class="absolute end-2 top-2 inline-flex items-center gap-1 text-xs font-semibold text-success"><span class="size-2 rounded-full bg-success"></span>{{ __('On shift') }}</span>@endif
+                    <button type="button" wire:click="pickStaff({{ $person->id }})" @class([$tile, 'min-h-16', $on => $pinUserId === $person->id, $off => $pinUserId !== $person->id]) aria-pressed="{{ $pinUserId === $person->id ? 'true' : 'false' }}">
+                        <span class="flex flex-col items-center gap-1 leading-tight">
+                            <span class="text-center">{{ $person->name }}</span>
+                            @if (in_array($person->id, $clockedIn, true))<span class="inline-flex items-center gap-1 text-xs font-semibold text-success"><span class="size-1.5 rounded-full bg-success"></span>{{ __('On shift') }}</span>@endif
+                        </span>
                     </button>
                 @empty
                     <p class="text-ink-soft">{{ __('No staff yet. Add team members under Team & settings → Staff.') }}</p>
