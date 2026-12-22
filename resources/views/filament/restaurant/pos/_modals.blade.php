@@ -33,11 +33,21 @@
                         @endforeach
                     </fieldset>
                 @endforeach
+                <label class="grid gap-1"><span class="font-medium">{{ __('Note (optional)') }}</span>
+                    <input type="text" wire:model="editingNote" class="input min-h-11" maxlength="120" placeholder="{{ __('e.g. no onions, extra spicy') }}"></label>
+                <div class="flex items-center justify-between" x-data="{ q: @entangle('editingQuantity').live }">
+                    <span class="font-medium">{{ __('Quantity') }}</span>
+                    <div class="flex items-center gap-3">
+                        <button type="button" class="btn btn-quiet size-11 text-xl" x-on:click="q = Math.max(1, (parseInt(q) || 1) - 1)" aria-label="{{ __('Fewer') }}">−</button>
+                        <span class="w-8 text-center text-xl font-bold tabular-nums" x-text="q"></span>
+                        <button type="button" class="btn btn-quiet size-11 text-xl" x-on:click="q = Math.min(99, (parseInt(q) || 1) + 1)" aria-label="{{ __('More') }}">+</button>
+                    </div>
+                </div>
                 @error('editingAddons')<p class="text-danger" role="alert">{{ $message }}</p>@enderror
             </div>
             <footer class="flex gap-2 border-t border-line p-4">
                 <button type="button" class="btn btn-quiet min-h-12 flex-1" wire:click="$set('editingItem', null)">{{ __('Cancel') }}</button>
-                <button type="submit" class="btn btn-primary min-h-12 flex-1">{{ __('Add to order') }}</button>
+                <button type="submit" class="btn btn-primary min-h-12 flex-[2]">{{ __('Add') }} · {{ $money($this->editingPrice()) }}</button>
             </footer>
         </form>
     </div>

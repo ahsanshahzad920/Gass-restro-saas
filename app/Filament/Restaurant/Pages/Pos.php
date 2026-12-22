@@ -122,6 +122,10 @@ class Pos extends Page
     /** @var array<int, bool|int|string> */
     public array $editingAddons = [];
 
+    public int $editingQuantity = 1;
+
+    public string $editingNote = '';
+
     public ?int $noteLine = null;
 
     public ?int $orderId = null;
@@ -467,6 +471,9 @@ class Pos extends Page
             $this->editingItem = $item->id;
             $this->editingVariation = $item->variations->firstWhere('is_default', true)->id ?? $item->variations->where('is_active', true)->first()?->id;
             $this->editingAddons = [];
+            $this->editingQuantity = 1;
+            $this->editingNote = '';
+            $this->resetValidation('editingAddons');
 
             return;
         }
@@ -490,7 +497,7 @@ class Pos extends Page
                 : array_keys(array_filter(array_intersect_key($this->editingAddons, array_flip($group->addons->modelKeys()))));
 
             if (count($chosen) < $group->min_select || count($chosen) > $group->max_select) {
-                throw ValidationException::withMessages(['editingAddons' => __('Choose :min to :max for :group.', ['min' => $group->min_select, 'max' => $group->max_select, 'group' => $group->name])]);
+                throw ValidationException::withMessages(['editingAddons' => $this->chooseMessage($group)]);
             }
 
             foreach ($chosen as $id) {
@@ -498,28 +505,62 @@ class Pos extends Page
             }
         }
 
-        $this->push($item, $this->editingVariation, $addons);
+        $this->push($item, $this->editingVariation, $addons, max(1, $this->editingQuantity), trim($this->editingNote));
         $this->editingItem = null;
     }
 
+    /** Friendly "choose…" copy for an option group, instead of "Choose 1 to 1 for Spice level.". */
+    private function chooseMessage(\App\Models\AddonGroup $group): string
+    {
+        $name = mb_strtolower((string) $group->name);
+
+        return match (true) {
+            $group->min_select === 1 && $group->max_select === 1 => __('Choose a :group.', ['group' => $name]),
+            $group->min_select > 0 => __('Choose at least :min for :group.', ['min' => $group->min_select, 'group' => $name]),
+            default => __('Choose up to :max for :group.', ['max' => $group->max_select, 'group' => $name]),
+        };
+    }
+
+    /** Live unit × quantity price for the options modal's add button. */
+    public function editingPrice(): int
+    {
+        $item = $this->editing();
+        if ($item === null) {
+            return 0;
+        }
+
+        $size = $this->editingVariation ? $item->variations->firstWhere('id', $this->editingVariation) : null;
+        $addonsMinor = 0;
+        foreach ($item->addonGroups as $group) {
+            $chosen = $group->max_select === 1
+                ? array_filter([(int) ($this->editingAddons['g'.$group->id] ?? 0)])
+                : array_keys(array_filter(array_intersect_key($this->editingAddons, array_flip($group->addons->modelKeys()))));
+            $addonsMinor += (int) $group->addons->whereIn('id', $chosen)->sum('price_minor');
+        }
+
+        return (($size->price_minor ?? $item->price_minor) + $addonsMinor) * max(1, $this->editingQuantity);
+    }
+
     /** @param array<int, int> $addons */
-    private function push(MenuItem $item, ?int $variation, array $addons): void
+    private function push(MenuItem $item, ?int $variation, array $addons, int $quantity = 1, string $notes = ''): void
     {
         $chosen = $item->addonGroups->flatMap->addons->whereIn('id', array_keys($addons));
         $size = $variation ? $item->variations->firstWhere('id', $variation) : null;
         $unit = ($size->price_minor ?? $item->price_minor) + (int) $chosen->sum('price_minor');
         $options = array_values(array_filter([$size?->name, ...$chosen->pluck('name')->all()]));
 
-        // Same dish with the same choices: one more on the existing line.
-        foreach ($this->cart as $i => $line) {
-            if ($line['item'] === $item->id && $line['variation'] === $variation && $line['addons'] === $addons && $line['notes'] === '') {
-                $this->cart[$i]['quantity']++;
+        // Same dish with the same choices and no note: add to the existing line.
+        if ($notes === '') {
+            foreach ($this->cart as $i => $line) {
+                if ($line['item'] === $item->id && $line['variation'] === $variation && $line['addons'] === $addons && $line['notes'] === '') {
+                    $this->cart[$i]['quantity'] += $quantity;
 
-                return;
+                    return;
+                }
             }
         }
 
-        $this->cart[] = ['item' => $item->id, 'name' => $item->name, 'variation' => $variation, 'addons' => $addons, 'options' => $options, 'quantity' => 1, 'unit' => $unit, 'notes' => ''];
+        $this->cart[] = ['item' => $item->id, 'name' => $item->name, 'variation' => $variation, 'addons' => $addons, 'options' => $options, 'quantity' => $quantity, 'unit' => $unit, 'notes' => $notes];
     }
 
     public function quantity(int $index, int $change): void
