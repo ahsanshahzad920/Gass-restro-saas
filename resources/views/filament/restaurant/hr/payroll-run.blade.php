@@ -27,20 +27,54 @@
     </div>
 
     {{-- Payslips --}}
-    <div class="mt-4">
+    @php($payslips = $this->payslips())
+    <div class="mt-4" x-data="{ open: null }">
         <h2 class="mb-2 font-bold">{{ __('Payslips') }}</h2>
-        @include('filament.restaurant.hr.partials.table', [
-            'head' => [__('Employee'), __('Gross'), __('Deductions'), __('Net'), __('Employer cost'), __('Status')],
-            'rows' => $this->payslips()->map(fn ($p) => [
-                $p->employee?->name ?? '—',
-                $money($p->gross_minor),
-                $money($p->tax_minor + $p->ss_employee_minor + $p->deductions_minor),
-                $money($p->net_minor),
-                $money($p->employer_cost_minor),
-                __(ucfirst((string) $p->status)),
-            ]),
-            'empty' => __('No payslips yet — use Recalculate to generate them.'),
-        ])
+        <div class="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-700">
+            <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                <thead class="bg-gray-50 dark:bg-gray-800/50">
+                    <tr>
+                        @foreach ([__('Employee'), __('Gross'), __('Deductions'), __('Net'), __('Employer cost'), __('Status'), ''] as $h)
+                            <th class="px-3 py-2 text-start text-xs font-semibold uppercase tracking-wide text-gray-500">{{ $h }}</th>
+                        @endforeach
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
+                    @forelse ($payslips as $p)
+                        <tr>
+                            <td class="px-3 py-2 text-sm">{{ $p->employee?->name ?? '—' }}</td>
+                            <td class="px-3 py-2 text-sm tabular-nums">{{ $money($p->gross_minor) }}</td>
+                            <td class="px-3 py-2 text-sm tabular-nums">{{ $money($p->tax_minor + $p->ss_employee_minor + $p->deductions_minor) }}</td>
+                            <td class="px-3 py-2 text-sm tabular-nums">{{ $money($p->net_minor) }}</td>
+                            <td class="px-3 py-2 text-sm tabular-nums">{{ $money($p->employer_cost_minor) }}</td>
+                            <td class="px-3 py-2 text-sm">{{ __(ucfirst((string) $p->status)) }}</td>
+                            <td class="px-3 py-2 text-end text-sm">
+                                <button type="button" x-on:click="open = {{ $p->id }}" class="font-medium text-primary-600 hover:underline">{{ __('View') }}</button>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="7" class="px-3 py-6 text-center text-sm text-gray-500">{{ __('No payslips yet — use Recalculate to generate them.') }}</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+
+        {{-- One modal per payslip: View on screen, Print sends just the payslip to the printer. --}}
+        @foreach ($payslips as $p)
+            <div x-show="open === {{ $p->id }}" x-cloak style="display:none"
+                class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4"
+                x-on:keydown.escape.window="open = null" x-on:click.self="open = null">
+                <div class="my-8 w-full max-w-xl rounded-xl bg-white p-6 shadow-xl dark:bg-gray-900">
+                    <div class="mb-3 flex justify-end gap-2 print:hidden">
+                        <button type="button" x-on:click="window.print()" class="rounded-lg bg-primary-600 px-3 py-1.5 text-sm font-semibold text-white">{{ __('Print') }}</button>
+                        <button type="button" x-on:click="open = null" class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-semibold dark:border-gray-600">{{ __('Close') }}</button>
+                    </div>
+                    <div x-ref="slip{{ $p->id }}" data-print>
+                        @include('filament.restaurant.hr.payslip', ['payslip' => $p])
+                    </div>
+                </div>
+            </div>
+        @endforeach
     </div>
 
     {{-- State history --}}

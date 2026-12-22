@@ -37,7 +37,7 @@ class ViewPayrollRun extends ViewRecord
     /** @return Collection<int, \App\Models\Hr\Payslip> */
     public function payslips(): Collection
     {
-        return $this->record->payslips()->with('employee')->get();
+        return $this->record->payslips()->with(['employee', 'lines', 'run.period'])->get();
     }
 
     /** @return Collection<int, \App\Models\Hr\Transition> */
