@@ -8,9 +8,15 @@ use App\Filament\Restaurant\Resources\Hr\EmployeeResource;
 use App\Models\Hr\BalanceTransaction;
 use App\Models\Hr\Employee;
 use App\Support\Hr\HrAudit;
+use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
+use Filament\Schemas\Components\Utilities\Get;
 use Illuminate\Support\Collection;
 
 /**
@@ -41,7 +47,46 @@ class ViewEmployee extends ViewRecord
                     return $data;
                 }),
             DeleteAction::make()->visible(fn (): bool => EmployeeResource::allowed('delete')),
+
+            // Link an existing staff login, or invite one, straight from the header.
+            Action::make('linkLogin')->label(__('Link login'))->icon('lucide-link')->color('gray')
+                ->visible(fn (): bool => $this->canLink())
+                ->modalHeading(__('Link a staff login'))
+                ->schema([
+                    Select::make('user_id')->label(__('Existing login'))->native()->searchable()
+                        ->options(fn (): array => EmployeeResource::userOptions($this->record))
+                        ->default(fn () => EmployeeResource::suggestUserIdByEmail($this->record->email))
+                        ->placeholder(__('Choose a login'))
+                        ->visible(fn (Get $get): bool => ! $get('invite')),
+                    Toggle::make('invite')->label(__('Invite a new login instead'))->live()->default(false),
+                    TextInput::make('email')->label(__('Email'))->email()->default(fn () => $this->record->email)
+                        ->visible(fn (Get $get): bool => (bool) $get('invite'))->requiredIf('invite', true),
+                    Select::make('role')->label(__('Role'))->native()
+                        ->options(fn (): array => array_diff_key(app(\App\Support\Staff\AssignableRoles::class)->options(auth()->user()), ['owner' => true]))
+                        ->visible(fn (Get $get): bool => (bool) $get('invite'))->requiredIf('invite', true),
+                ])
+                ->action(function (array $data): void {
+                    if (! empty($data['invite'])) {
+                        $tenant = tenant();
+                        assert($tenant instanceof \App\Models\Tenant);
+                        app(\App\Actions\Staff\InviteStaff::class)->handle($tenant, auth()->user(), $data['email'], $data['role']);
+                        Notification::make()->success()->title(__('Invitation sent'))
+                            ->body(__('Link this employee once they accept.'))->send();
+
+                        return;
+                    }
+                    if (! empty($data['user_id'])) {
+                        $this->record->forceFill(['user_id' => (int) $data['user_id']])->save();
+                        Notification::make()->success()->title(__('Login linked'))->send();
+                    }
+                }),
         ];
+    }
+
+    /** Whether a login can be linked from the header (unlinked record + permission to edit). */
+    public function canLink(): bool
+    {
+        return $this->record->user_id === null && EmployeeResource::allowed('update');
     }
 
     /** Whether the current user may see a given tab. */

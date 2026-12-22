@@ -5,9 +5,16 @@
         $first = array_key_first($tabs);
         $money = fn ($m) => \App\Filament\Restaurant\Concerns\Money::format((int) $m);
         $date = fn ($d) => $d ? $d->format('d M Y') : '—';
-        $row = 'flex justify-between gap-4 border-b border-gray-100 py-1.5 dark:border-gray-800';
-        $th = 'px-3 py-2 text-start text-xs font-semibold uppercase tracking-wide text-gray-500';
-        $td = 'px-3 py-2 text-sm';
+    @endphp
+
+    {{-- One field: label above value, so values never run into the next label. --}}
+    @php
+        $field = function (string $label, $value, bool $wide = false) {
+            $value = filled($value) ? e($value) : '<span class="text-gray-400">—</span>';
+            $span = $wide ? 'sm:col-span-2' : '';
+
+            return '<div class="'.$span.'"><dt class="text-xs uppercase tracking-wide text-gray-500">'.e($label).'</dt><dd class="mt-0.5 break-words">'.$value.'</dd></div>';
+        };
     @endphp
 
     {{-- Header --}}
@@ -25,7 +32,14 @@
                     @if ($record->user)
                         <span class="inline-flex items-center gap-1 text-success"><span class="size-2 rounded-full bg-success"></span>{{ __('Linked to :email', ['email' => $record->user->email]) }}</span>
                     @else
-                        <span class="text-gray-400">{{ __('No login linked') }}</span>
+                        <span class="inline-flex items-center gap-2">
+                            <span class="text-gray-400">{{ __('No login linked') }}</span>
+                            @if ($this->canLink())
+                                <button type="button" wire:click="mountAction('linkLogin')" class="inline-flex items-center gap-1 rounded-lg border border-gray-300 px-2 py-0.5 text-xs font-semibold text-primary-600 hover:bg-gray-50 dark:border-gray-600 dark:hover:bg-gray-800">
+                                    <x-ui.icon name="link" class="size-3" />{{ __('Link login') }}
+                                </button>
+                            @endif
+                        </span>
                     @endif
                 </p>
             </div>
@@ -43,52 +57,52 @@
 
     {{-- Tabs --}}
     <div x-data="{ tab: @js($first) }" class="mt-4">
-        <div class="flex flex-wrap gap-1 border-b border-gray-200 dark:border-gray-700">
+        <div class="flex flex-nowrap gap-1 overflow-x-auto border-b border-gray-200 dark:border-gray-700">
             @foreach ($tabs as $key => $label)
                 <button type="button" x-on:click="tab = @js($key)"
                     :class="tab === @js($key) ? 'border-primary-600 text-primary-600' : 'border-transparent text-gray-500 hover:text-gray-700'"
-                    class="-mb-px border-b-2 px-3 py-2 text-sm font-medium">{{ $label }}</button>
+                    class="-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium">{{ $label }}</button>
             @endforeach
         </div>
 
         <div class="py-4 text-sm">
             {{-- Overview --}}
-            <div x-show="tab === 'overview'" class="grid gap-x-8 gap-y-1 sm:grid-cols-2">
-                <div class="{{ $row }}"><span class="text-gray-500">{{ __('Email') }}</span><span>{{ $record->email ?: '—' }}</span></div>
-                <div class="{{ $row }}"><span class="text-gray-500">{{ __('Phone') }}</span><span>{{ $record->phone ?: '—' }}</span></div>
-                <div class="{{ $row }}"><span class="text-gray-500">{{ __('Date of birth') }}</span><span>{{ $date($record->date_of_birth) }}</span></div>
-                <div class="{{ $row }}"><span class="text-gray-500">{{ __('Gender') }}</span><span>{{ $record->gender ? __(ucfirst($record->gender)) : '—' }}</span></div>
-                <div class="{{ $row }}"><span class="text-gray-500">{{ __('Marital status') }}</span><span>{{ $record->marital_status ? __(ucfirst($record->marital_status)) : '—' }}</span></div>
-                <div class="{{ $row }}"><span class="text-gray-500">{{ __('Emergency contact') }}</span><span>{{ $record->emergency_contact ?: '—' }}</span></div>
-                <div class="{{ $row }} sm:col-span-2"><span class="text-gray-500">{{ __('Present address') }}</span><span class="text-end">{{ $record->present_address ?: '—' }}</span></div>
-                <div class="{{ $row }} sm:col-span-2"><span class="text-gray-500">{{ __('Permanent address') }}</span><span class="text-end">{{ $record->permanent_address ?: '—' }}</span></div>
-                @if ($record->notes)<div class="{{ $row }} sm:col-span-2"><span class="text-gray-500">{{ __('Notes') }}</span><span class="text-end">{{ $record->notes }}</span></div>@endif
-            </div>
+            <dl x-show="tab === 'overview'" class="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
+                {!! $field(__('Email'), $record->email) !!}
+                {!! $field(__('Phone'), $record->phone) !!}
+                {!! $field(__('Date of birth'), $date($record->date_of_birth)) !!}
+                {!! $field(__('Gender'), $record->gender ? __(ucfirst($record->gender)) : null) !!}
+                {!! $field(__('Marital status'), $record->marital_status ? __(ucfirst($record->marital_status)) : null) !!}
+                {!! $field(__('Emergency contact'), $record->emergency_contact) !!}
+                {!! $field(__('Present address'), $record->present_address, true) !!}
+                {!! $field(__('Permanent address'), $record->permanent_address, true) !!}
+                @if ($record->notes){!! $field(__('Notes'), $record->notes, true) !!}@endif
+            </dl>
 
             {{-- Employment --}}
-            <div x-show="tab === 'employment'" class="grid gap-x-8 gap-y-1 sm:grid-cols-2" style="display:none">
-                <div class="{{ $row }}"><span class="text-gray-500">{{ __('Department') }}</span><span>{{ $record->department?->name ?? '—' }}</span></div>
-                <div class="{{ $row }}"><span class="text-gray-500">{{ __('Designation') }}</span><span>{{ $record->designation?->name ?? '—' }}</span></div>
-                <div class="{{ $row }}"><span class="text-gray-500">{{ __('Reports to') }}</span><span>{{ $record->manager?->name ?? '—' }}</span></div>
-                <div class="{{ $row }}"><span class="text-gray-500">{{ __('Employment type') }}</span><span>{{ \Illuminate\Support\Str::of((string) $record->employment_type)->replace('_', ' ')->ucfirst() }}</span></div>
-                <div class="{{ $row }}"><span class="text-gray-500">{{ __('Hire date') }}</span><span>{{ $date($record->hire_date) }}</span></div>
-                <div class="{{ $row }}"><span class="text-gray-500">{{ __('Branch') }}</span><span>{{ $record->branch?->name ?? '—' }}</span></div>
+            <dl x-show="tab === 'employment'" class="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2" style="display:none">
+                {!! $field(__('Department'), $record->department?->name) !!}
+                {!! $field(__('Designation'), $record->designation?->name) !!}
+                {!! $field(__('Reports to'), $record->manager?->name) !!}
+                {!! $field(__('Employment type'), \Illuminate\Support\Str::of((string) $record->employment_type)->replace('_', ' ')->ucfirst()) !!}
+                {!! $field(__('Hire date'), $date($record->hire_date)) !!}
+                {!! $field(__('Branch'), $record->branch?->name) !!}
                 @if ($record->termination_date)
-                    <div class="{{ $row }}"><span class="text-gray-500">{{ __('Termination date') }}</span><span>{{ $date($record->termination_date) }}</span></div>
-                    <div class="{{ $row }}"><span class="text-gray-500">{{ __('Termination reason') }}</span><span>{{ $record->termination_reason ?: '—' }}</span></div>
+                    {!! $field(__('Termination date'), $date($record->termination_date)) !!}
+                    {!! $field(__('Termination reason'), $record->termination_reason) !!}
                 @endif
-            </div>
+            </dl>
 
-            {{-- Bank & ID (masked unless permitted; this tab only shows when the viewer may see it) --}}
+            {{-- Bank & ID (this tab only shows when the viewer may see it) --}}
             @if (isset($tabs['bank']))
-                <div x-show="tab === 'bank'" class="grid gap-x-8 gap-y-1 sm:grid-cols-2" style="display:none">
-                    <div class="{{ $row }}"><span class="text-gray-500">{{ __('ID number') }}</span><span>{{ $record->id_number ?: '—' }}</span></div>
-                    <div class="{{ $row }}"><span class="text-gray-500">{{ __('Bank') }}</span><span>{{ $record->bank_name ?: '—' }}</span></div>
-                    <div class="{{ $row }}"><span class="text-gray-500">{{ __('Bank branch') }}</span><span>{{ $record->bank_branch ?: '—' }}</span></div>
-                    <div class="{{ $row }}"><span class="text-gray-500">{{ __('Account name') }}</span><span>{{ $record->account_name ?: '—' }}</span></div>
-                    <div class="{{ $row }}"><span class="text-gray-500">{{ __('Account no. / IBAN') }}</span><span>{{ $record->account_number ?: '—' }}</span></div>
-                    <div class="{{ $row }}"><span class="text-gray-500">{{ __('SWIFT / BIC') }}</span><span>{{ $record->swift ?: '—' }}</span></div>
-                </div>
+                <dl x-show="tab === 'bank'" class="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2" style="display:none">
+                    {!! $field(__('ID number'), $record->id_number) !!}
+                    {!! $field(__('Bank'), $record->bank_name) !!}
+                    {!! $field(__('Bank branch'), $record->bank_branch) !!}
+                    {!! $field(__('Account name'), $record->account_name) !!}
+                    {!! $field(__('Account no. / IBAN'), $record->account_number) !!}
+                    {!! $field(__('SWIFT / BIC'), $record->swift) !!}
+                </dl>
             @endif
 
             {{-- Documents --}}
