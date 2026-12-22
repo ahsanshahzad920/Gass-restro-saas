@@ -8,12 +8,24 @@ use App\Filament\Restaurant\RestaurantResource;
 use App\Models\Hr\Attendance;
 use App\Models\Hr\Employee;
 use App\Models\Hr\LeaveBalance;
+use App\Models\Hr\LeaveRequest;
+use App\Models\Hr\LeaveType;
 use App\Models\Hr\Payslip;
 use App\Models\Hr\ShiftAssignment;
 use App\Support\Hr\ClockService;
+use App\Support\Hr\LeaveService;
 use BackedEnum;
+use Filament\Actions\Action;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Schemas\Components\Utilities\Get;
+use Illuminate\Validation\ValidationException;
 use UnitEnum;
 
 /** An employee's own HR: profile, shifts, clock in/out, attendance, leave balances and payslips. */
@@ -66,6 +78,66 @@ class SelfService extends Page
         Notification::make()->success()->title($type === 'in' ? __('Clocked in') : __('Clocked out'))->send();
     }
 
+    /** "Request leave" opens a form that submits a leave request into the approval flow. */
+    public function requestLeaveAction(): Action
+    {
+        return Action::make('requestLeave')->label(__('Request leave'))->icon('lucide-plane')
+            ->visible(fn (): bool => $this->employee() !== null)
+            ->modalHeading(__('Request leave'))
+            ->schema([
+                Select::make('leave_type_id')->label(__('Type'))->native()->required()->live()
+                    ->options(fn (): array => LeaveType::query()->orderBy('name')->pluck('name', 'id')->all()),
+                DatePicker::make('start_date')->label(__('From'))->native(false)->required(),
+                DatePicker::make('end_date')->label(__('To'))->native(false)->required()->afterOrEqual('start_date'),
+                Toggle::make('start_half')->label(__('Start is a half-day')),
+                Toggle::make('end_half')->label(__('End is a half-day')),
+                TextInput::make('hours')->label(__('Hours'))->numeric()->minValue(0)
+                    ->visible(fn (Get $get): bool => LeaveType::query()->whereKey($get('leave_type_id'))->value('unit') === 'hour'),
+                Textarea::make('reason')->label(__('Reason'))->maxLength(255),
+                FileUpload::make('attachment_path')->label(__('Attachment'))->disk('local')->directory(fn (): string => 'hr/'.tenant()?->getTenantKey()),
+            ])
+            ->action(function (array $data): void {
+                $employee = $this->employee();
+                if ($employee === null) {
+                    return;
+                }
+                try {
+                    $request = LeaveRequest::query()->create([
+                        'employee_id' => $employee->id,
+                        'leave_type_id' => $data['leave_type_id'],
+                        'start_date' => $data['start_date'],
+                        'end_date' => $data['end_date'],
+                        'start_half' => (bool) ($data['start_half'] ?? false),
+                        'end_half' => (bool) ($data['end_half'] ?? false),
+                        'hours' => $data['hours'] ?? null,
+                        'reason' => $data['reason'] ?? null,
+                        'attachment_path' => $data['attachment_path'] ?? null,
+                        'status' => 'draft',
+                    ]);
+                    app(LeaveService::class)->submit($request, auth()->user());
+                    Notification::make()->success()->title(__('Leave requested'))->send();
+                } catch (ValidationException $e) {
+                    Notification::make()->danger()->title(collect($e->errors())->flatten()->first())->send();
+                }
+            });
+    }
+
+    /** Cancel one of the employee's own pending or approved requests. */
+    public function cancelLeave(int $id): void
+    {
+        $employee = $this->employee();
+        $request = LeaveRequest::query()->where('employee_id', $employee?->id)->whereKey($id)->first();
+        if ($request === null || ! in_array($request->status, ['draft', 'submitted', 'approved'], true)) {
+            return;
+        }
+        try {
+            app(LeaveService::class)->cancel($request, __('Cancelled by employee'), auth()->user());
+            Notification::make()->success()->title(__('Request cancelled'))->send();
+        } catch (ValidationException $e) {
+            Notification::make()->danger()->title(collect($e->errors())->flatten()->first())->send();
+        }
+    }
+
     /** @return array<string, \Illuminate\Support\Collection<int, mixed>> */
     public function panels(): array
     {
@@ -80,6 +152,7 @@ class SelfService extends Page
                 ->with('shift')->get(),
             'attendance' => Attendance::query()->where('employee_id', $employee->id)->orderByDesc('work_date')->limit(14)->get(),
             'balances' => LeaveBalance::query()->where('employee_id', $employee->id)->with('leaveType')->orderByDesc('year')->get(),
+            'requests' => LeaveRequest::query()->where('employee_id', $employee->id)->with('leaveType')->orderByDesc('start_date')->limit(12)->get(),
             'payslips' => Payslip::query()->where('employee_id', $employee->id)->whereIn('status', ['approved', 'paid'])->with('run.period')->orderByDesc('id')->limit(12)->get(),
         ];
     }
