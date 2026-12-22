@@ -27,6 +27,12 @@ class ManageProducts extends ManageRecords
 
     protected function getHeaderActions(): array
     {
-        return [CreateAction::make()->mutateDataUsing(fn (array $data): array => Translatable::clean($data, ['name', 'description'])), ...$this->exportActions('products')];
+        return [
+            // "Create & create another" keeps the same modal (and its FilePond photo field) mounted; the
+            // second upload then hangs. Disable it so each product is created in a fresh modal.
+            CreateAction::make()->createAnother(false)
+                ->mutateDataUsing(fn (array $data): array => Translatable::clean($data, ['name', 'description'])),
+            ...$this->exportActions('products'),
+        ];
     }
 }
