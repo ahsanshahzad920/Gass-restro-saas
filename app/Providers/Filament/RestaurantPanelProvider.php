@@ -80,6 +80,9 @@ class RestaurantPanelProvider extends PanelProvider
             ->renderHook(PanelsRenderHook::CONTENT_START, fn (): string => view('filament.restaurant.announcements')->render())
             ->renderHook(PanelsRenderHook::BODY_START, fn (): string => view('filament.restaurant.impersonation-banner')->render())
             ->renderHook(PanelsRenderHook::SIDEBAR_FOOTER, fn (): string => view('filament.restaurant.sidebar-upgrade')->render())
+            // Gracefully handle a background poll that fails after the session/impersonation ends,
+            // instead of Livewire's full-screen error <dialog>.
+            ->renderHook(PanelsRenderHook::BODY_END, fn (): string => view('filament.restaurant.session-guard')->render())
             ->plugin(DineInTheme::make())
             // Rail (76px) + module panel (240px) = 316px open; rail only when collapsed.
             ->sidebarWidth('19.75rem')
