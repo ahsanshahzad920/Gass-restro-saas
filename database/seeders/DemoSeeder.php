@@ -88,6 +88,7 @@ class DemoSeeder extends Seeder
             Demo\HistoryDemo::run();
             Demo\LoyaltyExtrasDemo::run();
             Demo\SettingsDemo::run();
+            Demo\HrDemo::run();
             Demo\WebsiteDemo::run();
             if (! OnlineMenu::query()->exists()) {
                 foreach (Menu::query()->orderBy('sort')->get() as $i => $menu) {
@@ -123,10 +124,17 @@ class DemoSeeder extends Seeder
             ['saffron-house', 'Saffron House', 'saffron@example.com', 'Ravi Menon', 'AUD', 'Australia/Sydney', 'AU'],
             ['sweet-swirl', 'Sweet Swirl', 'swirl@example.com', 'Nina Ortiz', 'USD', 'America/Los_Angeles', 'US'],
             ['stackd-burgers', "Stack'd Burgers", 'stackd@example.com', 'Jay Brooks', 'USD', 'America/Chicago', 'US'],
+            ['avenue-bistro', 'Avenue', 'avenue@example.com', 'Claire Dubois', 'USD', 'America/Los_Angeles', 'US'],
+            ['sports-bar', 'The Back Nine', 'backnine@example.com', 'Danny Walsh', 'USD', 'America/Chicago', 'US'],
         ] as [$slug, $name, $email, $owner, $currency, $zone, $country]) {
             $tenant = $this->restaurant($slug, $name, $email, $owner, $currency, $zone, $country);
             $this->allModules($tenant);
-            $tenant->run(fn () => Demo\ThemeDemo::run(Demo\ThemeDemo::specs()[$slug]));
+            $spec = Demo\ThemeDemo::specs()[$slug];
+            $tenant->run(fn () => Demo\ThemeDemo::run($spec));
+            // The sports-bar theme fills its own sections (events, specials, drinks) from the saved settings.
+            if (($spec['theme'] ?? null) === 'sportsbar') {
+                $tenant->run(fn () => Demo\SportsBarDemo::run());
+            }
             // About 60 days of trading so the back-office dashboard shows real numbers.
             $tenant->run(fn () => Demo\ThemeHistoryDemo::run($slug));
         }
