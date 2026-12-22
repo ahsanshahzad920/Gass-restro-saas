@@ -27,6 +27,43 @@ final class HrDemo
         if (! Shift::query()->exists()) {
             self::shiftsAndAttendance();
         }
+        if (! \App\Models\Hr\LeaveType::query()->exists()) {
+            self::leave();
+        }
+    }
+
+    /** Leave types, a policy, balances and requests in each state. */
+    private static function leave(): void
+    {
+        $annual = \App\Models\Hr\LeaveType::query()->create(['code' => 'ANNUAL', 'name' => 'Annual leave', 'unit' => 'day', 'is_paid' => true, 'deducts_balance' => true, 'requires_approval' => true]);
+        \App\Models\Hr\LeaveType::query()->create(['code' => 'SICK', 'name' => 'Sick leave', 'unit' => 'day', 'is_paid' => true, 'deducts_balance' => true, 'requires_approval' => true, 'requires_attachment' => true]);
+        \App\Models\Hr\LeaveType::query()->create(['code' => 'UNPAID', 'name' => 'Unpaid leave', 'unit' => 'day', 'is_paid' => false, 'deducts_balance' => false, 'requires_approval' => true]);
+        \App\Models\Hr\LeavePolicy::query()->create(['leave_type_id' => $annual->id, 'accrual' => 'yearly', 'days_per_period' => 20, 'max_balance_days' => 30, 'carryover_enabled' => true, 'carryover_max_days' => 5, 'allow_negative_balance' => false, 'is_active' => true]);
+
+        $balances = app(\App\Support\Hr\Balances::class);
+        $service = app(\App\Support\Hr\LeaveService::class);
+        $employees = Employee::query()->limit(6)->get();
+        $states = ['draft', 'submitted', 'approved', 'rejected', 'cancelled'];
+
+        foreach ($employees as $i => $employee) {
+            $start = CarbonImmutable::now()->addDays(7 + $i * 3)->next(CarbonImmutable::MONDAY);
+            $balances->apply($employee, $annual, $start->year, 'accrual', 20, 'Opening balance');
+            $request = \App\Models\Hr\LeaveRequest::query()->create([
+                'employee_id' => $employee->id, 'leave_type_id' => $annual->id,
+                'start_date' => $start->toDateString(), 'end_date' => $start->addDays(2)->toDateString(),
+                'reason' => 'Family time', 'status' => 'draft',
+            ]);
+            $state = $states[$i % count($states)];
+            if ($state !== 'draft') {
+                $service->submit($request);
+            }
+            match ($state) {
+                'approved' => $service->approve($request->fresh()),
+                'rejected' => $service->reject($request->fresh(), 'Short-staffed that week'),
+                'cancelled' => $service->cancel($request->fresh(), 'Plans changed'),
+                default => null,
+            };
+        }
     }
 
     private static function organisation(): void

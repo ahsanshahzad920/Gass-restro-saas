@@ -17,6 +17,9 @@ Schedule::command('auth:clear-resets')->everyFifteenMinutes();
 
 Schedule::command('loyalty:expire')->dailyAt('03:30');
 
+// HR leave accruals (and carryover/expiry on 1 January).
+Schedule::command('hr:leave-accrual')->dailyAt('03:40')->onOneServer();
+
 // Whole-platform database backups (spatie/laravel-backup). Restaurants make their own data backups on the Backups screen.
 Schedule::command('backup:clean')->dailyAt('01:00')->onOneServer();
 Schedule::command('backup:run --only-db')->dailyAt('01:30')->onOneServer();
