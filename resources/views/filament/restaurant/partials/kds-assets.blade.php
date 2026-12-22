@@ -10,7 +10,8 @@
 .kds-avatar{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--color-primary-soft,#e3f4ea);color:var(--em,#0f8a52);font-weight:800;font-size:13px;flex:none}
 .kds-body{flex:1;min-height:0;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:16px}
 .kds-root .input{min-height:40px;border:1px solid var(--color-line,#e2eee7);border-radius:10px;padding:0 10px;background:#fff;color:inherit}
-.kds-bar .input{width:auto;flex:0 1 auto;min-width:84px;max-width:118px}
+/* Size the station / sort selects to their content so "All stations" and "Priority first" aren't cut off. */
+.kds-bar .input{width:auto;flex:0 0 auto;min-width:fit-content;max-width:220px}
 .kds-bar .kds-search{flex:1 1 130px;min-width:110px;max-width:280px}
 .kds-bar .kds-live{flex:none;white-space:nowrap}
 .kds-bar .kds-iconbtn{min-width:40px;min-height:40px;font-size:16px}

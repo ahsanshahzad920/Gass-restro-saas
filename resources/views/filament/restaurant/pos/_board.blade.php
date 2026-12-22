@@ -18,7 +18,7 @@
             <x-ui.icon name="search" class="pointer-events-none absolute start-3 top-1/2 size-5 -translate-y-1/2 text-ink-soft" />
             <input type="search" x-ref="search" wire:model.live.debounce.250ms="search" class="input min-h-12 w-full ps-10" placeholder="{{ __('Search dishes (press /)') }}">
         </label>
-        <div class="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="{{ __('Categories') }}">
+        <div class="no-scrollbar flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="{{ __('Categories') }}">
             <button type="button" role="tab" aria-selected="{{ $categoryId === null ? 'true' : 'false' }}" wire:click="$set('categoryId', null)" @class([$tile, 'shrink-0 grid-flow-col gap-2', $on => $categoryId === null, $off => $categoryId !== null])>
                 <x-ui.icon name="layout-grid" class="size-4" />{{ __('All categories') }}
             </button>
@@ -119,14 +119,15 @@
                     <button type="button" class="btn btn-quiet btn-small min-h-11" x-on:click="window.print()"><x-ui.icon name="printer" class="size-4" />{{ __('Reprint') }}</button>
                     <button type="button" class="btn btn-primary ms-auto min-h-12" wire:click="newOrder">{{ __('New order') }}</button>
                 @else
-                    <button type="button" class="btn btn-primary ms-auto min-h-14 flex-1 text-lg" wire:click="startPayment">{{ $loaded->total_minor - $this->due($loaded) > 0 && $this->due($loaded) > 0 ? __('Pay balance due') : __('Pay & Fire') }} · {{ $money($this->due($loaded)) }}</button>
+                    <button type="button" class="btn btn-primary ms-auto min-h-14 flex-1 whitespace-nowrap text-lg" wire:click="startPayment">{{ $loaded->total_minor - $this->due($loaded) > 0 && $this->due($loaded) > 0 ? __('Pay balance due') : __('Pay & Fire') }} · {{ $money($this->due($loaded)) }}</button>
                 @endif
             </div>
         @else
-            <div class="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="{{ __('Order type') }}">
+            {{-- 2 columns until the board is wide enough for 4, so "Collection" always fits on one line. --}}
+            <div class="grid grid-cols-2 gap-2 xl:grid-cols-4" role="radiogroup" aria-label="{{ __('Order type') }}">
                 @foreach (['dine_in' => ['armchair', __('Dine in')], 'pickup' => ['shopping-bag', __('Pickup')], 'delivery' => ['bike', __('Delivery')], 'collection' => ['clock', __('Collection')]] as $value => [$icon, $label])
-                    <label @class([$tile, 'cursor-pointer grid-flow-col gap-2', $on => $orderType === $value, $off => $orderType !== $value])>
-                        <input type="radio" class="sr-only" wire:model.live="orderType" value="{{ $value }}"><x-ui.icon :name="$icon" class="size-4" />{{ $label }}
+                    <label @class([$tile, 'cursor-pointer grid-flow-col gap-1.5 px-2', $on => $orderType === $value, $off => $orderType !== $value])>
+                        <input type="radio" class="sr-only" wire:model.live="orderType" value="{{ $value }}"><x-ui.icon :name="$icon" class="size-4 shrink-0" />{{ $label }}
                     </label>
                 @endforeach
             </div>
@@ -196,7 +197,7 @@
 
             <div class="grid grid-cols-2 gap-2">
                 <button type="button" class="btn btn-quiet min-h-11" x-on:click="modal = 'details'"><x-ui.icon name="clipboard-list" class="size-4" />{{ __('Order details') }}</button>
-                <button type="button" class="btn btn-quiet min-h-11" x-on:click="modal = 'discount'" @disabled(! $growth)><x-ui.icon name="badge-percent" class="size-4" />{{ __('Discount / Voucher') }}</button>
+                <button type="button" class="btn btn-quiet min-h-11 whitespace-nowrap" x-on:click="modal = 'discount'" @disabled(! $growth)><x-ui.icon name="badge-percent" class="size-4 shrink-0" />{{ __('Discount / Voucher') }}</button>
             </div>
             @error('tableId')<p class="text-danger" role="alert">{{ $message }}</p>@enderror
             @error('lines')<p class="text-danger" role="alert">{{ $message }}</p>@enderror
@@ -213,8 +214,8 @@
             <div class="flex flex-wrap items-center gap-2">
                 <button type="button" class="btn btn-danger btn-small min-h-11" wire:click="cancelOrder" @disabled($cart === [])>{{ __('Cancel order') }}</button>
                 <button type="button" class="btn btn-quiet btn-small min-h-11" wire:click="hold" @disabled($cart === [])>{{ __('Hold order') }}</button>
-                <button type="button" class="btn min-h-12 flex-1 border border-primary bg-primary-soft text-on-primary-soft" wire:click="send" wire:loading.attr="disabled" @disabled($cart === [])>{{ __('Send to kitchen') }} <kbd class="hidden text-xs opacity-75 xl:inline">F4</kbd></button>
-                <button type="button" class="btn btn-primary min-h-14 flex-1 text-lg" wire:click="startPayment" wire:loading.attr="disabled" @disabled($cart === [])>{{ __('Pay & Fire') }} <kbd class="hidden text-xs opacity-75 xl:inline">F2</kbd></button>
+                <button type="button" class="btn min-h-12 flex-1 whitespace-nowrap border border-primary bg-primary-soft text-on-primary-soft" wire:click="send" wire:loading.attr="disabled" @disabled($cart === [])>{{ __('Send to kitchen') }} <kbd class="hidden text-xs opacity-75 2xl:inline">F4</kbd></button>
+                <button type="button" class="btn btn-primary min-h-14 flex-1 whitespace-nowrap text-lg" wire:click="startPayment" wire:loading.attr="disabled" @disabled($cart === [])>{{ __('Pay & Fire') }} <kbd class="hidden text-xs opacity-75 2xl:inline">F2</kbd></button>
             </div>
         @endif
     </section>

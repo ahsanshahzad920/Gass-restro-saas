@@ -7,7 +7,7 @@
     $user = auth()->user();
     $growth = \App\Filament\Restaurant\RestaurantResource::moduleOn('growth');
     $home = \App\Filament\Restaurant\Pages\Hub::canAccess() ? \App\Filament\Restaurant\Pages\Hub::getUrl() : url('manage/'.tenant()->slug);
-    $tile = 'grid min-h-11 place-items-center rounded-xl border px-3 text-sm font-semibold transition';
+    $tile = 'grid min-h-11 place-items-center whitespace-nowrap rounded-xl border px-3 text-sm font-semibold transition';
     $on = 'border-primary bg-primary text-on-primary';
     $off = 'border-line bg-card text-ink hover:border-line-strong';
 @endphp
@@ -34,7 +34,12 @@
         if ($event.key === 'F4') { $event.preventDefault(); $wire.send(); }
         if ($event.key === 'Escape') { modal = null; $wire.set('editingItem', null); $wire.set('noteLine', null); }
     "
+    x-effect="document.body.style.overflow = (modal || $wire.editingItem) ? 'hidden' : ''"
 >
+    <style>
+        .pos .no-scrollbar{scrollbar-width:none}
+        .pos .no-scrollbar::-webkit-scrollbar{display:none}
+    </style>
     <div x-show="offline" x-cloak class="bg-danger px-4 py-1.5 text-center text-sm font-semibold text-on-danger" role="alert">{{ __('Offline — changes will retry when the connection returns.') }}</div>
     <header class="flex flex-wrap items-center gap-3 border-b border-line bg-card px-4 py-2">
         <a href="{{ $home }}" class="flex min-h-11 items-center gap-2 font-bold" aria-label="{{ __('Back to the dashboard') }}">
