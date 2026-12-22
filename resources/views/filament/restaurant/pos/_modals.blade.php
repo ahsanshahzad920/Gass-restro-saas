@@ -148,14 +148,19 @@
                 <h2 id="pay-title" class="text-xl font-bold">{{ __('Order #:n', ['n' => $payOrder->daily_number]) }}</h2>
                 <p class="text-right"><span class="block text-sm text-ink-soft">{{ __('Due') }}</span><span class="text-3xl font-extrabold text-primary-ink tabular-nums">{{ $money($due) }}</span></p>
             </div>
+            {{-- Real buttons (not sr-only radios): one tap always switches the method. --}}
             <div class="grid grid-cols-3 gap-2" role="radiogroup" aria-label="{{ __('Method') }}">
                 @foreach (array_filter(['cash' => __('Cash'), 'card' => __('Card'), 'gift_card' => $growth ? __('Gift card') : null]) as $value => $label)
-                    <label @class([$tile, 'cursor-pointer', $on => $payMethod === $value, $off => $payMethod !== $value])><input type="radio" class="sr-only" wire:model.live="payMethod" value="{{ $value }}">{{ $label }}</label>
+                    <button type="button" role="radio" aria-checked="{{ $payMethod === $value ? 'true' : 'false' }}" wire:click="$set('payMethod', '{{ $value }}')" @class([$tile, $on => $payMethod === $value, $off => $payMethod !== $value])>{{ $label }}</button>
                 @endforeach
             </div>
             @if ($payMethod === 'gift_card')
                 <label class="grid gap-1"><span class="font-medium">{{ __('Gift card code') }}</span><input type="text" wire:model="giftCode" class="input min-h-11 uppercase" maxlength="24"></label>
                 @error('code')<p class="text-danger" role="alert">{{ $message }}</p>@enderror
+            @endif
+            @if ($payMethod === 'card')
+                <label class="grid gap-1"><span class="font-medium">{{ __('Card reference (optional)') }}</span>
+                    <input type="text" wire:model="cardReference" class="input min-h-11" maxlength="40" placeholder="{{ __('Last 4 digits or terminal ref') }}"></label>
             @endif
             @if ($payMethod === 'cash')
                 <div class="flex flex-wrap gap-2">

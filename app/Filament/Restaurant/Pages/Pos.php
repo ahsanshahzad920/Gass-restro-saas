@@ -153,6 +153,9 @@ class Pos extends Page
 
     public string $cashNote = '';
 
+    /** Optional card terminal reference / last 4 digits, kept with the card payment for the records. */
+    public string $cardReference = '';
+
     public ?int $cancelReason = null;
 
     public ?int $waiterId = null;
@@ -1277,6 +1280,13 @@ class Pos extends Page
         $payment = $this->payMethod === 'gift_card'
             ? (app(GiftCards::class)->pay($this->giftCode, $order, $tendered, $operator) ?? throw ValidationException::withMessages(['payAmount' => __('Nothing is due.')]))
             : app(TakePayment::class)->pay($order, $this->payMethod, $tendered, $this->payMethod === 'cash' ? $tendered : null, by: $operator, items: $this->splitItems !== [] ? $this->splitSelection($order) : null, idempotencyKey: $this->payKey);
+
+        // Keep the typed card/terminal reference with the payment (meta, not gateway_reference, which
+        // is deduped for idempotency — two cards ending 1234 must still each take payment).
+        if ($this->payMethod === 'card' && trim($this->cardReference) !== '') {
+            $payment->forceFill(['meta' => array_merge((array) $payment->meta, ['reference' => trim($this->cardReference)])])->save();
+        }
+        $this->cardReference = '';
         $this->splitItems = [];
         $this->payKey = null;
 
@@ -1332,8 +1342,10 @@ class Pos extends Page
         abort_unless(auth()->user()?->can('cash.move'), 403);
         $session = $this->posSession() ?? throw ValidationException::withMessages(['cashAmount' => __('Open the register first.')]);
         app(RegisterSessions::class)->move($session, $this->cashType, Money::toMinor($this->cashAmount), $this->cashReason, $this->cashNote ?: null, $this->operator() ?? auth()->user());
+        // Clear the whole form so the next movement starts fresh (the reason stuck before).
         $this->cashAmount = null;
         $this->cashNote = '';
+        $this->cashReason = null;
         Notification::make()->success()->title(__('Cash recorded'))->send();
     }
 
