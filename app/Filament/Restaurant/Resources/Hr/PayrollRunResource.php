@@ -54,6 +54,17 @@ class PayrollRunResource extends HrResource
         return auth()->user()?->can('hrms.payroll.'.$ability) ?? false;
     }
 
+    /** A plain summary for confirmation dialogs, e.g. "November 2026 · Fitzroy: 7 payslips, net $28,226.60". */
+    public static function summaryLine(PayrollRun $r): string
+    {
+        $count = (int) ($r->payslips_count ?? $r->payslips()->count());
+        $net = (int) ($r->payslips_sum_net_minor ?? $r->payslips()->sum('net_minor'));
+
+        return ($r->period?->name ?? __('this run')).' · '.($r->branch?->name ?? '')
+            .': '.trans_choice(':count payslip|:count payslips', $count, ['count' => $count])
+            .', '.__('net :amount', ['amount' => Money::format($net)]);
+    }
+
     public static function form(Schema $schema): Schema
     {
         return $schema->columns(2)->components([
@@ -85,22 +96,29 @@ class PayrollRunResource extends HrResource
             ->recordActions([
                 Action::make('calculate')->label(__('Calculate'))->icon('lucide-calculator')->color('primary')
                     ->visible(fn (PayrollRun $r): bool => in_array($r->status, ['draft', 'calculated'], true) && static::permits('run'))
-                    ->requiresConfirmation()
+                    ->requiresConfirmation()->modalHeading(__('Recalculate payslips'))
+                    ->modalDescription(fn (PayrollRun $r): string => __('Recalculate :summary. This replaces the current payslips.', ['summary' => static::summaryLine($r)]))
                     ->action(fn (PayrollRun $r) => static::run(fn () => app(PayrollService::class)->generate($r), __('Payslips calculated'))),
-                Action::make('approve')->label(__('Approve'))->icon('lucide-check')->color('success')
+                Action::make('approve')->label(__('Approve'))->icon('lucide-check')->color('primary')
                     ->visible(fn (PayrollRun $r): bool => $r->status === 'calculated' && static::permits('approve'))
-                    ->requiresConfirmation()
+                    ->requiresConfirmation()->modalHeading(__('Approve payroll'))
+                    ->modalDescription(fn (PayrollRun $r): string => __('Approve :summary?', ['summary' => static::summaryLine($r)]))
                     ->action(fn (PayrollRun $r) => static::run(fn () => app(PayrollService::class)->approve($r), __('Approved'))),
                 Action::make('lock')->label(__('Lock'))->icon('lucide-lock')->color('warning')
                     ->visible(fn (PayrollRun $r): bool => $r->status === 'approved' && static::permits('lock'))
-                    ->requiresConfirmation()
+                    ->requiresConfirmation()->modalHeading(__('Lock payroll'))
+                    ->modalDescription(fn (PayrollRun $r): string => __('Lock :summary? Locked payslips can no longer be edited, only paid.', ['summary' => static::summaryLine($r)]))
                     ->action(fn (PayrollRun $r) => static::run(fn () => app(PayrollService::class)->lock($r), __('Locked'))),
-                Action::make('pay')->label(__('Pay'))->icon('lucide-banknote')->color('success')
+                Action::make('pay')->label(__('Pay'))->icon('lucide-banknote')->color('primary')
                     ->visible(fn (PayrollRun $r): bool => $r->status === 'locked' && static::permits('pay'))
+                    ->modalHeading(__('Pay payroll'))
+                    ->modalDescription(fn (PayrollRun $r): string => __('Pay :summary.', ['summary' => static::summaryLine($r)]))
                     ->schema([Select::make('method')->label(__('Method'))->native()->default('bank')->options(['bank' => __('Bank transfer'), 'cash' => __('Cash')]), TextInput::make('reference')->label(__('Reference'))->maxLength(96)])
                     ->action(fn (PayrollRun $r, array $data) => static::run(fn () => app(PayrollService::class)->pay($r, $data['method'], $data['reference'] ?? null), __('Paid'))),
-                Action::make('cancel')->label(__('Cancel'))->icon('lucide-ban')->color('gray')
+                Action::make('cancel')->label(__('Cancel'))->icon('lucide-ban')->color('danger')
                     ->visible(fn (PayrollRun $r): bool => ! in_array($r->status, ['locked', 'paid', 'cancelled'], true) && static::permits('run'))
+                    ->requiresConfirmation()->modalHeading(__('Cancel payroll run'))
+                    ->modalDescription(fn (PayrollRun $r): string => __('Cancel :summary? This cannot be undone.', ['summary' => static::summaryLine($r)]))
                     ->schema([Textarea::make('reason')->label(__('Reason'))->maxLength(255)])
                     ->action(fn (PayrollRun $r, array $data) => static::run(fn () => app(PayrollService::class)->cancel($r, $data['reason'] ?? null), __('Cancelled'))),
                 DeleteAction::make()->visible(fn (PayrollRun $r): bool => $r->status === 'draft'),
