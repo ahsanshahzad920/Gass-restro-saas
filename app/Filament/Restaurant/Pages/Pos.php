@@ -198,6 +198,9 @@ class Pos extends Page
 
     public string $closeNotes = '';
 
+    /** Denomination tally counted into the drawer at close: minor value => count. */
+    public array $closeDenominations = [];
+
     public static function getNavigationLabel(): string
     {
         return __('POS');
@@ -360,14 +363,29 @@ class Pos extends Page
         return $session === null ? [] : app(RegisterSessions::class)->report($session);
     }
 
-    /** Close the till with a counted-cash total; the service computes expected vs counted and the variance. */
+    /**
+     * Cash denominations for the drawer count, largest first, in the restaurant's currency minor units.
+     * A denomination tally at close is optional; when used it is the source of truth for the counted total.
+     *
+     * @return list<int>
+     */
+    public function denominations(): array
+    {
+        $unit = 10 ** Money::decimals();
+
+        return [100 * $unit, 50 * $unit, 20 * $unit, 10 * $unit, 5 * $unit, 2 * $unit, $unit, (int) ($unit / 2), (int) ($unit / 5), (int) ($unit / 10)];
+    }
+
+    /** Close the till with a counted-cash total (or a denomination tally); the service computes variance. */
     public function closeRegister(): void
     {
         abort_unless(auth()->user()?->can('register.close'), 403);
         $session = $this->posSession() ?? throw ValidationException::withMessages(['closeCount' => __('No open register.')]);
-        app(RegisterSessions::class)->close($session, Money::toMinor($this->closeCount), $this->operator() ?? auth()->user(), $this->closeNotes ?: null);
+        $tally = array_filter(array_map(intval(...), $this->closeDenominations), fn ($n) => $n > 0);
+        app(RegisterSessions::class)->close($session, Money::toMinor($this->closeCount), $this->operator() ?? auth()->user(), $this->closeNotes ?: null, $tally ?: null);
         $this->closeCount = null;
         $this->closeNotes = '';
+        $this->closeDenominations = [];
         $this->forgetDraft();
         Notification::make()->success()->title(__('Register closed'))->send();
     }

@@ -146,8 +146,22 @@
                     <div class="flex justify-between"><dt>{{ __('Paid out') }}</dt><dd class="tabular-nums">−{{ $money($r['movements_out'] ?? 0) }}</dd></div>
                     <div class="flex justify-between border-t border-line pt-1 font-bold"><dt>{{ __('Expected in drawer') }}</dt><dd class="tabular-nums">{{ $money($r['expected'] ?? 0) }}</dd></div>
                     <div class="flex justify-between text-ink-soft"><dt>{{ __('Card payments') }}</dt><dd class="tabular-nums">{{ $money($r['card'] ?? 0) }}</dd></div>
+                    <div class="flex justify-between text-ink-soft"><dt>{{ __('Tips') }}</dt><dd class="tabular-nums">{{ $money($r['tips'] ?? 0) }}</dd></div>
+                    <div class="flex justify-between text-ink-soft"><dt>{{ __('Discounts') }}</dt><dd class="tabular-nums">−{{ $money($r['discounts'] ?? 0) }}</dd></div>
                     <div class="flex justify-between text-ink-soft"><dt>{{ __('Orders') }}</dt><dd class="tabular-nums">{{ $r['orders'] ?? 0 }}</dd></div>
+                    @foreach (($r['sales_by_type'] ?? []) as $type => $amount)
+                        <div class="flex justify-between text-ink-soft"><dt>{{ __(\Illuminate\Support\Str::of($type)->replace('_', ' ')->ucfirst()->toString()) }}</dt><dd class="tabular-nums">{{ $money($amount) }}</dd></div>
+                    @endforeach
                 </dl>
+                <details class="rounded-xl border border-line p-2" x-data="{ denoms: @js($this->denominations()), counts: {}, sync() { let t = 0; for (const v of this.denoms) t += v * (parseInt(this.counts[v]) || 0); $wire.set('closeCount', (t / {{ 10 ** \App\Filament\Restaurant\Concerns\Money::decimals() }}).toFixed({{ \App\Filament\Restaurant\Concerns\Money::decimals() }})); } }">
+                    <summary class="cursor-pointer font-medium">{{ __('Count by denomination (optional)') }}</summary>
+                    <div class="mt-2 grid max-h-48 gap-1 overflow-y-auto">
+                        @foreach ($this->denominations() as $v)
+                            <label class="flex items-center justify-between gap-2"><span class="tabular-nums">{{ $money($v) }}</span>
+                                <input type="number" min="0" inputmode="numeric" class="input min-h-10 w-24 text-end" wire:model="closeDenominations.{{ $v }}" x-model.number="counts['{{ $v }}']" x-on:input="sync()"></label>
+                        @endforeach
+                    </div>
+                </details>
                 <label class="grid gap-1"><span class="font-medium">{{ __('Counted cash') }}</span><input type="number" step="0.01" min="0" wire:model.live="closeCount" class="input min-h-12 text-xl" required></label>
                 @php($expected = $r['expected'] ?? 0)
                 <p class="flex justify-between font-semibold" x-data>{{ __('Difference') }}

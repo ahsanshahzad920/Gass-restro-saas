@@ -43,6 +43,7 @@ class PosSession extends Model
         return [
             'opened_at' => 'datetime',
             'closed_at' => 'datetime',
+            'denominations' => 'array',
         ];
     }
 
