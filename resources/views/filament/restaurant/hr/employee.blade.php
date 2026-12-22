@@ -129,7 +129,7 @@
             {{-- Attendance --}}
             @if (isset($tabs['attendance']))
                 <div x-show="tab === 'attendance'" style="display:none">
-                    @include('filament.restaurant.hr.partials.table', ['head' => [__('Date'), __('Status'), __('Worked'), __('Late'), __('Overtime')], 'rows' => $this->attendances()->map(fn ($a) => [$date($a->work_date), __(ucfirst(str_replace('_', ' ', (string) $a->status))), number_format($a->worked_minutes / 60, 1).'h', $a->late_minutes.'m', $a->overtime_minutes.'m']), 'empty' => __('No attendance yet.')])
+                    @include('filament.restaurant.hr.partials.table', ['head' => [__('Date'), __('Status'), __('Worked'), __('Late'), __('Overtime')], 'rows' => $this->attendances()->map(fn ($a) => [$date($a->work_date), \App\Models\Hr\Attendance::statusLabel($a->status), number_format($a->worked_minutes / 60, 1).'h', $a->late_minutes.'m', $a->overtime_minutes.'m']), 'empty' => __('No attendance yet.')])
                 </div>
             @endif
 

@@ -103,6 +103,12 @@ final class LeaveService
         $tz = BusinessDay::timezone($request->employee->loadMissing('branch')->branch);
         $from = CarbonImmutable::parse((string) $request->start_date, $tz)->startOfDay();
         $to = CarbonImmutable::parse((string) $request->end_date, $tz)->startOfDay();
+        // Attendance is a record of days that have happened; approved future leave lives in the
+        // leave calendar, not as attendance rows. Never mark a day after today.
+        $today = CarbonImmutable::now($tz)->startOfDay();
+        if ($to->greaterThan($today)) {
+            $to = $today;
+        }
 
         for ($day = $from; $day->lessThanOrEqualTo($to); $day = $day->addDay()) {
             if (WorkCalendar::isWorkingDay($request->employee, $day)) {

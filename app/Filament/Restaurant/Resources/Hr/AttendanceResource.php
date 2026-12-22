@@ -74,9 +74,8 @@ class AttendanceResource extends HrResource
                 TextColumn::make('work_date')->label(__('Date'))->date()->sortable(),
                 TextColumn::make('employee.name')->label(__('Employee'))->searchable(),
                 TextColumn::make('status')->label(__('Status'))->badge()
-                    ->color(fn (string $state): string => match ($state) {
-                        'present' => 'success', 'late', 'half_day' => 'warning', 'absent' => 'danger', default => 'gray',
-                    }),
+                    ->formatStateUsing(fn (string $state): string => Attendance::statusLabel($state))
+                    ->color(fn (string $state): string => Attendance::statusColor($state)),
                 TextColumn::make('worked_minutes')->label(__('Worked'))->formatStateUsing(fn ($s): string => number_format(((int) $s) / 60, 1).'h'),
                 TextColumn::make('late_minutes')->label(__('Late'))->suffix(' min'),
                 TextColumn::make('overtime_minutes')->label(__('OT'))->suffix(' min'),

@@ -84,6 +84,11 @@ final class HrDemo
             ]);
             $run = \App\Models\Hr\PayrollRun::query()->create(['payroll_period_id' => $period->id, 'branch_id' => $branch->id, 'status' => 'draft']);
             $service->generate($run); // leaves it "calculated"
+            // Last month's run is a settled one: approve, lock and pay, so payslips are "paid" and
+            // show up in each employee's self-service.
+            $service->approve($run);
+            $service->lock($run);
+            $service->pay($run, 'bank', 'DEMO-'.$branch->id);
         }
     }
 
@@ -97,12 +102,22 @@ final class HrDemo
 
         $balances = app(\App\Support\Hr\Balances::class);
         $service = app(\App\Support\Hr\LeaveService::class);
+
+        // Every employee gets an opening annual balance for this year and next (so a request landing
+        // in January still has balance), and linked staff can see theirs in self-service.
+        foreach (Employee::query()->get() as $employee) {
+            foreach ([CarbonImmutable::now()->year, CarbonImmutable::now()->year + 1] as $year) {
+                if ((float) $balances->current($employee, $annual, $year) === 0.0) {
+                    $balances->apply($employee, $annual, $year, 'accrual', 20, 'Opening balance');
+                }
+            }
+        }
+
         $employees = Employee::query()->limit(6)->get();
         $states = ['draft', 'submitted', 'approved', 'rejected', 'cancelled'];
 
         foreach ($employees as $i => $employee) {
             $start = CarbonImmutable::now()->addDays(7 + $i * 3)->next(CarbonImmutable::MONDAY);
-            $balances->apply($employee, $annual, $start->year, 'accrual', 20, 'Opening balance');
             $request = \App\Models\Hr\LeaveRequest::query()->create([
                 'employee_id' => $employee->id, 'leave_type_id' => $annual->id,
                 'start_date' => $start->toDateString(), 'end_date' => $start->addDays(2)->toDateString(),
@@ -192,12 +207,15 @@ final class HrDemo
 
         foreach (Branch::query()->get() as $branch) {
             $shift = Shift::query()->create(['branch_id' => $branch->id, 'name' => 'Day', 'start_time' => '09:00', 'end_time' => '17:00', 'break_minutes' => 60, 'is_active' => true]);
+            // Clock times must be built in the branch's timezone, then stored as UTC, so they fall
+            // inside the branch's business day (otherwise the "out" lands past midnight and is missed).
+            $tz = $branch->timezone ?: config('app.timezone');
 
             foreach (Employee::query()->where('branch_id', $branch->id)->get() as $employee) {
-                ShiftAssignment::query()->create(['employee_id' => $employee->id, 'shift_id' => $shift->id, 'weekdays' => [1, 2, 3, 4, 5], 'effective_from' => CarbonImmutable::now()->subMonths(2)->toDateString()]);
+                ShiftAssignment::query()->create(['employee_id' => $employee->id, 'shift_id' => $shift->id, 'weekdays' => [1, 2, 3, 4, 5], 'effective_from' => CarbonImmutable::now($tz)->subMonths(2)->toDateString()]);
 
                 for ($d = 1; $d <= 30; $d++) {
-                    $day = CarbonImmutable::now()->subDays($d);
+                    $day = CarbonImmutable::now($tz)->subDays($d)->startOfDay();
                     if ($day->isWeekend() || fake()->boolean(8)) {
                         continue; // weekends off; ~8% absent
                     }

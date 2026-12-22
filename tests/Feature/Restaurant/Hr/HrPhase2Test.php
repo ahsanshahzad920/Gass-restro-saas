@@ -82,6 +82,31 @@ it('handles an overnight shift crossing midnight', function (): void {
     expect($a->worked_minutes)->toBe(480)->and($a->status)->toBe('present')->and($a->late_minutes)->toBe(0);
 })->group('browser');
 
+it('computes a normal on-time day with the break deducted (7.5h, not late)', function (): void {
+    [$branch, $employee] = p2();
+    AttendancePolicy::query()->create(['name' => 'Break', 'scope' => 'global', 'grace_minutes' => 5, 'mandatory_break_after_minutes' => 360, 'mandatory_break_minutes' => 30, 'is_active' => true]);
+    punch($employee, $branch, 'in', '2026-03-10 09:00:00');
+    punch($employee, $branch, 'out', '2026-03-10 17:00:00'); // 8h gross − 30 min break = 7.5h
+
+    $a = app(AttendanceEngine::class)->recompute($employee, '2026-03-10');
+    expect($a->worked_minutes)->toBe(450)->and($a->status)->toBe('present')
+        ->and($a->late_minutes)->toBe(0)->and($a->overtime_minutes)->toBe(0);
+})->group('browser');
+
+it('never writes an attendance row in the future for approved leave', function (): void {
+    [$branch, $employee] = p2();
+    $type = App\Models\Hr\LeaveType::query()->create(['code' => 'ANN', 'name' => 'Annual', 'unit' => 'day', 'is_paid' => true, 'deducts_balance' => false, 'requires_approval' => false, 'affects_attendance' => true]);
+    // A request that starts in the past and runs well into the future.
+    $request = App\Models\Hr\LeaveRequest::query()->create([
+        'employee_id' => $employee->id, 'leave_type_id' => $type->id,
+        'start_date' => now()->subDay()->toDateString(), 'end_date' => now()->addDays(10)->toDateString(), 'status' => 'draft',
+    ]);
+    app(App\Support\Hr\LeaveService::class)->submit($request); // auto-approves + marks attendance
+
+    $future = Attendance::query()->where('employee_id', $employee->id)->where('work_date', '>', now()->toDateString())->count();
+    expect($future)->toBe(0);
+})->group('browser');
+
 it('marks a holiday and an absent day', function (): void {
     [$branch, $employee] = p2();
     Holiday::query()->create(['name' => 'Public holiday', 'date' => '2026-03-10', 'recurring_yearly' => false]);

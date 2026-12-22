@@ -24,6 +24,29 @@ class Attendance extends Model
         return ['work_date' => 'date', 'first_in' => 'datetime', 'last_out' => 'datetime', 'is_corrected' => 'boolean'];
     }
 
+    /** Human labels for each status, for badges and selects. @return array<string, string> */
+    public static function statusLabels(): array
+    {
+        return [
+            'present' => __('Present'), 'late' => __('Late'), 'absent' => __('Absent'),
+            'on_leave' => __('On leave'), 'holiday' => __('Holiday'), 'half_day' => __('Half day'),
+        ];
+    }
+
+    /** The display label for a status value (falls back to a prettified slug). */
+    public static function statusLabel(?string $status): string
+    {
+        return static::statusLabels()[$status] ?? \Illuminate\Support\Str::of((string) $status)->replace('_', ' ')->ucfirst()->toString();
+    }
+
+    /** Tailwind/Filament colour token for a status badge. */
+    public static function statusColor(?string $status): string
+    {
+        return match ($status) {
+            'present' => 'success', 'late', 'half_day' => 'warning', 'absent' => 'danger', default => 'gray',
+        };
+    }
+
     /** @return BelongsTo<Employee, $this> */
     public function employee(): BelongsTo
     {
