@@ -56,9 +56,14 @@ class AnnouncementResource extends PlatformResource
     public static function form(Schema $schema): Schema
     {
         return $schema->columns(2)->components([
-            TextInput::make('title')->label(__('Title'))->required()->maxLength(120)->columnSpanFull(),
-            Textarea::make('body')->label(__('Message'))->required()->rows(4)->maxLength(2000)->columnSpanFull(),
-            Radio::make('tone')->label(__('Style'))->options(['info' => __('Information'), 'warning' => __('Warning'), 'success' => __('Good news')])->default('info')->inline(),
+            TextInput::make('title')->label(__('Title'))->required()->maxLength(120)->columnSpanFull()->live(onBlur: true),
+            Textarea::make('body')->label(__('Message'))->required()->rows(4)->maxLength(2000)->columnSpanFull()->live(onBlur: true),
+            Radio::make('tone')->label(__('Style'))->options(['info' => __('Information'), 'warning' => __('Warning'), 'success' => __('Good news')])->default('info')->inline()->live(),
+            // Live preview of exactly how this looks in a restaurant's dashboard before publishing.
+            \Filament\Forms\Components\Placeholder::make('preview')->label(__('Preview'))->columnSpanFull()
+                ->content(fn (\Filament\Schemas\Components\Utilities\Get $get): \Illuminate\Support\HtmlString => new \Illuminate\Support\HtmlString(
+                    view('filament.platform.announcement-preview', ['title' => $get('title'), 'body' => $get('body'), 'tone' => $get('tone') ?: 'info'])->render(),
+                )),
             Select::make('plan_ids')->label(__('Restaurants on'))->multiple()->placeholder(__('Every plan'))
                 ->options(fn (): array => Plan::query()->orderBy('sort')->pluck('name', 'id')->all()),
             Select::make('statuses')->label(__('Restaurant status'))->multiple()->placeholder(__('Any status'))
@@ -67,7 +72,7 @@ class AnnouncementResource extends PlatformResource
                 ->options(fn (): array => Tenant::query()->whereNotNull('country_code')->distinct()->orderBy('country_code')->pluck('country_code', 'country_code')->all()),
             DateTimePicker::make('starts_at')->label(__('Show from')),
             DateTimePicker::make('ends_at')->label(__('Show until'))->after('starts_at'),
-            Toggle::make('is_active')->label(__('Active'))->default(true),
+            Toggle::make('is_active')->label(__('Active'))->default(false)->helperText(__('Off = draft. Turn on to show it to restaurants.')),
             Toggle::make('send_email')->label(__('Also email owners (use "Send email" after saving)')),
         ]);
     }
