@@ -26,6 +26,7 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\HtmlString;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -47,15 +48,25 @@ class CreateTenantPage extends CreateRecord
 
     public function form(Schema $schema): Schema
     {
-        return $schema->components([
+        return $schema->columns(1)->components([
             Section::make(__('Restaurant'))->columns(2)->schema([
                 TextInput::make('name')->label(__('Restaurant name'))->required()->maxLength(120)->live(onBlur: true)
-                    ->afterStateUpdated(fn (?string $state, Get $get, Set $set) => $get('slug') ? null : $set('slug', Str::limit(Str::slug((string) $state), 40, ''))),
+                    ->afterStateUpdated(fn (?string $state, Get $get, Set $set) => $get('slug') ? null : $set('slug', Str::limit(Str::slug((string) $state), 40, '')))
+                    ->helperText(function (?string $state): ?HtmlString {
+                        if ($state === null || trim($state) === '') {
+                            return null;
+                        }
+                        $other = \App\Models\Tenant::query()->whereRaw('lower(name) = ?', [mb_strtolower(trim($state))])->first();
+
+                        return $other === null ? null : new HtmlString('<span class="text-warning-600">'.e(__('“:name” already uses this name (:host). This is only a warning.', ['name' => $other->name, 'host' => $other->slug.'.'.config('dinein.central_domain')])).'</span>');
+                    }),
                 TextInput::make('slug')->label(__('Web address'))->required()->live(debounce: 500)->suffix('.'.config('dinein.central_domain'))
                     ->rules([new AvailableSubdomain])->dehydrateStateUsing(fn ($state) => Str::lower(trim((string) $state)))
-                    ->helperText(__('Checked as you type.')),
+                    ->helperText(__('Checked as you type.'))->columnSpanFull(),
                 Select::make('country')->label(__('Country'))->required()->options(['AU' => 'Australia', 'US' => 'United States', 'NZ' => 'New Zealand', 'GB' => 'United Kingdom', 'CA' => 'Canada', 'AE' => 'United Arab Emirates', 'PK' => 'Pakistan', 'IN' => 'India']),
-                Select::make('currency')->label(__('Plan currency'))->required()->options(['AUD' => 'AUD', 'USD' => 'USD'])->live(),
+                // Changing the plan currency clears a now-mismatched plan choice (options filter by currency).
+                Select::make('currency')->label(__('Plan currency'))->required()->options(['AUD' => 'AUD', 'USD' => 'USD'])->live()
+                    ->afterStateUpdated(fn (Set $set) => $set('price', null)),
             ]),
             Section::make(__('Owner'))->columns(2)->description(__('They get an email to set their password. Existing accounts are reused.'))->schema([
                 TextInput::make('owner_name')->label(__('Name'))->required()->maxLength(120),
