@@ -43,6 +43,9 @@ return [
     'landing_show_demo' => (bool) env('LANDING_SHOW_DEMO', false),
     // Local/dev only: turn two-factor enforcement off for every account. Ignored in production.
     'two_factor_disabled' => (bool) env('DINEIN_DISABLE_2FA', false),
+    // Grace window (minutes) before an un-enrolled account that requires 2FA is forced to the setup
+    // page. 0 = enforce immediately. A short value (e.g. 120) lets dev keep working while enrolling.
+    'two_factor_grace_minutes' => (int) env('DINEIN_2FA_GRACE_MINUTES', 0),
 
     // Plan key used by restaurants that never had a subscription (empty = no plan, only core modules).
     'fallback_plan' => env('DINEIN_FALLBACK_PLAN', 'starter'),

@@ -19,6 +19,7 @@ use App\Models\TenantNote;
 use App\Models\TenantSite;
 use App\Support\Tenancy\TenantPlan;
 use App\Support\Website\ThemeRegistry;
+use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
@@ -169,6 +170,17 @@ class ViewTenant extends ViewRecord
         activity('platform')->causedBy(auth()->user())->performedOn($this->tenant())->event('tenant.note_edited')
             ->withProperties(['note_id' => $note->id, 'changes' => ['body' => ['before' => $before, 'after' => $body]]])->log('Edited a note — '.$this->tenant()->name);
         Notification::make()->title(__('Note updated.'))->success()->send();
+    }
+
+    /** Delete a note behind the standard Filament confirmation modal (not a native confirm()). */
+    public function deleteNoteAction(): Action
+    {
+        return Action::make('deleteNote')
+            ->label(__('Delete'))->link()->color('danger')
+            ->requiresConfirmation()
+            ->modalHeading(__('Delete note'))
+            ->modalDescription(__('This cannot be undone.'))
+            ->action(fn (array $arguments): mixed => $this->deleteNote((int) ($arguments['note'] ?? 0)));
     }
 
     public function deleteNote(int $id): void
