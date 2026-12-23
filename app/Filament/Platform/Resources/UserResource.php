@@ -235,6 +235,24 @@ class UserResource extends PlatformResource
                     ->action(fn (User $record) => $guard(fn () => $manager()->reactivate($record, auth()->user()))),
                 // "Log in as" is intentionally not offered for platform staff: impersonating another admin
                 // would hand over platform powers. Restaurant owners/staff use the tenant "Sign in as owner".
+                Action::make('resetTwoFactor')->label(__('Reset 2FA'))->icon('lucide-shield-x')->color('warning')
+                    ->authorize(fn (): bool => self::allowed('users.manage'))
+                    ->visible(fn (User $record): bool => $record->two_factor_confirmed_at !== null && ! $record->is(auth()->user()))
+                    ->requiresConfirmation()
+                    ->modalDescription(__('Signs the person out and makes them set up two-factor again at the next sign-in.'))
+                    ->schema([
+                        TextInput::make('reason')->label(__('Reason (logged)'))->required()->minLength(5)->maxLength(255),
+                        TextInput::make('password')->label(__('Your password'))->password()->required()->currentPassword()->autocomplete('current-password'),
+                    ])
+                    ->action(function (User $record, array $data): void {
+                        if ($record->is(auth()->user())) {
+                            Notification::make()->danger()->title(__('You cannot reset your own two-factor authentication.'))->send();
+
+                            return;
+                        }
+                        app(\App\Actions\Security\ResetTwoFactor::class)->handle($record, $data['reason'], auth()->user());
+                        Notification::make()->success()->title(__('Reset. :name will set it up again at the next sign in.', ['name' => $record->name]))->send();
+                    }),
                 Action::make('remove')->label(__('Remove'))->icon('lucide-trash-2')->color('danger')
                     ->authorize(fn (): bool => self::allowed('users.manage'))
                     ->disabled(fn (User $record): bool => self::protectedReason($record) !== null)->tooltip(fn (User $record): ?string => self::protectedReason($record))

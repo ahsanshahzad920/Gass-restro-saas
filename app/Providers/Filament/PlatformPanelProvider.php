@@ -112,11 +112,13 @@ class PlatformPanelProvider extends PanelProvider
             ->navigationGroups(array_map(fn (string $group): NavigationGroup => NavigationGroup::make($group)->label(fn (): string => __($group)), [
                 'Restaurants', 'Billing', 'Website', 'Communication', 'Reports', 'Users & Access', 'System',
             ]))
+            // Database backups now live in-panel as the Backups page (System group); two-factor resets
+            // are an action on the in-panel Users list (Users & Access). The legacy /admin/tools screens
+            // (sidebar-less) are no longer linked.
             ->navigationItems([
-                NavigationItem::make(fn (): string => __('Database backups'))->group('System')->icon('lucide-database-backup')->sort(50)
-                    ->url(fn (): string => route('admin.backups'))->visible(fn (): bool => auth()->user()?->isSuperAdmin() ?? false),
                 NavigationItem::make(fn (): string => __('Two-factor resets'))->group('System')->icon('lucide-key-round')->sort(60)
-                    ->url(fn (): string => route('admin.users'))->visible(fn (): bool => auth()->user()?->isSuperAdmin() ?? false),
+                    ->url(fn (): string => \App\Filament\Platform\Resources\UserResource::getUrl('index'))
+                    ->visible(fn (): bool => auth()->user()?->canPlatform('users.manage') ?? false),
             ])
             ->renderHook(PanelsRenderHook::BODY_START, fn (): string => view('filament.platform.impersonation-banner')->render())
             // System status lives as a compact dot in the topbar (keeps the sidebar rail foot clear).
