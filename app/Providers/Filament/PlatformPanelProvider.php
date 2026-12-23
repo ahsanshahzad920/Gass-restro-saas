@@ -23,7 +23,6 @@ use Filament\Actions\EditAction;
 use Filament\Facades\Filament;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Navigation\NavigationGroup;
-use Filament\Navigation\NavigationItem;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Tables\Table;
@@ -85,7 +84,10 @@ class PlatformPanelProvider extends PanelProvider
         });
         Event::listen(['eloquent.created: *', 'eloquent.updated: *', 'eloquent.deleted: *'], function (string $event, array $payload): void {
             $model = $payload[0] ?? null;
-            if (! $model instanceof Model || $model instanceof Activity || Filament::getCurrentPanel()?->getId() !== 'platform' || ! auth()->check()) {
+            // Models that log their own, better-worded activity (TenantNote, Domain) are skipped here so
+            // each action is recorded once, not twice.
+            if (! $model instanceof Model || $model instanceof Activity || $model instanceof \App\Models\TenantNote || $model instanceof \App\Models\Domain
+                || Filament::getCurrentPanel()?->getId() !== 'platform' || ! auth()->check()) {
                 return;
             }
 
@@ -112,14 +114,8 @@ class PlatformPanelProvider extends PanelProvider
             ->navigationGroups(array_map(fn (string $group): NavigationGroup => NavigationGroup::make($group)->label(fn (): string => __($group)), [
                 'Restaurants', 'Billing', 'Website', 'Communication', 'Reports', 'Users & Access', 'System',
             ]))
-            // Database backups now live in-panel as the Backups page (System group); two-factor resets
-            // are an action on the in-panel Users list (Users & Access). The legacy /admin/tools screens
-            // (sidebar-less) are no longer linked.
-            ->navigationItems([
-                NavigationItem::make(fn (): string => __('Two-factor resets'))->group('System')->icon('lucide-key-round')->sort(60)
-                    ->url(fn (): string => \App\Filament\Platform\Resources\UserResource::getUrl('index'))
-                    ->visible(fn (): bool => auth()->user()?->canPlatform('users.manage') ?? false),
-            ])
+            // Database backups live in-panel as the Backups page (System group); two-factor resets are a
+            // "Reset 2FA" action on the in-panel Users list (Users & Access). No extra nav items needed.
             ->renderHook(PanelsRenderHook::BODY_START, fn (): string => view('filament.platform.impersonation-banner')->render())
             // System status lives as a compact dot in the topbar (keeps the sidebar rail foot clear).
             ->renderHook(PanelsRenderHook::GLOBAL_SEARCH_AFTER, fn (): string => auth()->check() ? view('filament.platform.topbar-status')->render() : '')

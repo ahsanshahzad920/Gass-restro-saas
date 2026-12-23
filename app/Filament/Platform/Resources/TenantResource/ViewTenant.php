@@ -211,8 +211,7 @@ class ViewTenant extends ViewRecord
     {
         abort_unless(auth()->user()?->canPlatform('tenants.update') ?? false, 403);
         $this->validate(['newDomain' => ['required', 'string', 'max:255', new CustomHostname]]);
-        $domain = $add->handle($this->tenant(), $this->newDomain);
-        activity('platform')->causedBy(auth()->user())->performedOn($this->tenant())->event('tenant.domain_added')->withProperties(['domain' => $domain->domain])->log('Added custom domain '.$domain->domain.' — '.$this->tenant()->name);
+        $add->handle($this->tenant(), $this->newDomain); // AddCustomDomain records the activity itself
         $this->newDomain = '';
         Notification::make()->title(__('Domain added. Set the DNS records shown, then verify.'))->success()->send();
     }
