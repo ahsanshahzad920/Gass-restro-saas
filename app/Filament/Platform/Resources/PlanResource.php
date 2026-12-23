@@ -106,9 +106,14 @@ class PlanResource extends PlatformResource
             ->reorderable('sort')
             ->columns([
                 TextColumn::make('name')->label(__('Plan'))->description(fn (Plan $record): ?string => $record->tagline),
-                TextColumn::make('prices')->label(__('Prices'))->wrap()
-                    ->state(fn (Plan $record): string => $record->prices->where('is_active', true)->sortBy(['currency_code', 'interval'])
-                        ->map(fn ($p): string => $p->amount()->format().'/'.substr($p->interval->value, 0, 2))->implode(' · ')),
+                // One price per line, grouped by currency, so the list never wraps mid-value.
+                TextColumn::make('prices')->label(__('Prices'))->html()
+                    ->state(fn (Plan $record): string => $record->prices->where('is_active', true)
+                        ->sortBy(['currency_code', 'interval'])->groupBy('currency_code')
+                        ->map(fn ($group, string $currency): string => '<div class="mb-1 leading-tight">'
+                            .'<span class="text-xs font-semibold uppercase text-gray-500">'.e($currency).'</span>'
+                            .$group->sortBy('interval')->map(fn ($p): string => '<div class="tabular-nums">'.e($p->amount()->format().' / '.$p->interval->abbr()).'</div>')->implode('')
+                            .'</div>')->implode('') ?: '—'),
                 TextColumn::make('live_count')->label(__('Restaurants'))->numeric(),
                 IconColumn::make('is_popular')->label(__('Popular'))->boolean(),
                 IconColumn::make('is_active')->label(__('Offered'))->boolean(),

@@ -51,6 +51,12 @@ class ContactRequestResource extends PlatformResource
         return __('Contact & demo requests');
     }
 
+    /** Short label for the (narrow) sidebar panel; the page keeps the full plural label. */
+    public static function getNavigationLabel(): string
+    {
+        return __('Contact requests');
+    }
+
     public static function getNavigationBadge(): ?string
     {
         $n = ContactRequest::query()->where('status', 'new')->count();

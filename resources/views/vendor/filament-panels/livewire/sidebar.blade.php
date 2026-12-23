@@ -69,9 +69,8 @@
                 @endforeach
             </div>
 
-            <div class="rp-rail-foot">
-                <x-filament-panels::user-menu />
-            </div>
+            {{-- The signed-in user lives in the topbar (user menu). We don't repeat it in the rail foot,
+                 where the name rendered dark-on-dark and wrapped onto two lines. --}}
         </nav>
 
         {{-- B. MODULE PANEL --}}
