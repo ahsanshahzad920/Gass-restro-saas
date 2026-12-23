@@ -5,9 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\Account\ExportDownloadController;
 use App\Http\Controllers\Account\InvitationController;
 use App\Http\Controllers\Account\SecurityController;
-use App\Http\Controllers\Admin\BackupController;
 use App\Http\Controllers\Admin\RestaurantController;
-use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Billing\CheckoutReturnController;
 use App\Http\Controllers\Billing\InvoiceController;
 use App\Http\Controllers\Billing\WebhookController as BillingWebhookController;
@@ -43,7 +41,9 @@ use Laravel\Fortify\Http\Controllers\TwoFactorAuthenticationController;
 use Laravel\Fortify\Http\Controllers\VerifyEmailController;
 
 // The SaaS landing page, blog and plain pages (Platform > Website).
-Route::get('/', [LandingController::class, 'home'])->middleware(MaintenanceWindows::class.':landing')->name('home');
+// New Dine In marketing landing page. The old LandingController@home and landing/home.blade.php are kept
+// in place (unused) in case the previous page is needed again; the route name stays "home".
+Route::get('/', [LandingController::class, 'index'])->middleware(MaintenanceWindows::class.':landing')->name('home');
 Route::get('blog', [LandingController::class, 'blog'])->middleware(MaintenanceWindows::class.':landing')->name('blog');
 Route::get('blog/{slug}', [LandingController::class, 'post'])->middleware(MaintenanceWindows::class.':landing')->where('slug', '[a-z0-9-]+')->name('blog.post');
 Route::view('signup', 'landing.signup')->middleware(MaintenanceWindows::class.':landing')->name('signup');
@@ -122,18 +122,6 @@ Route::middleware(['auth:web', 'auth.session', 'account.active'])->group(functio
     Route::middleware(['verified', 'two-factor'])->group(function (): void {
         Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
-        // The original admin screens (backups, two-factor resets, approval setting) live under /admin/tools; the Platform panel owns /admin.
-        Route::prefix('admin/tools')->name('admin.')->middleware('can:platform.admin')->group(function (): void {
-            // Retired: the Platform panel owns restaurants. Old links redirect there.
-            Route::redirect('/', '/admin/tenants')->name('restaurants');
-            Route::get('users', [UserController::class, 'index'])->name('users');
-            Route::get('backups', [BackupController::class, 'index'])->name('backups');
-            Route::post('backups', [BackupController::class, 'store'])->middleware('throttle:6,1')->name('backups.store');
-            Route::post('backups/{backup}/restore', [BackupController::class, 'restore'])->middleware(['password.confirm', 'throttle:3,1'])->name('backups.restore');
-            Route::get('users/{user}', [UserController::class, 'show'])->name('users.show');
-            Route::post('users/{user}/reset-two-factor', [UserController::class, 'resetTwoFactor'])->middleware('throttle:two-factor')->name('users.reset-two-factor');
-            Route::get('restaurants/{restaurant}', fn (string $restaurant) => redirect()->to('/admin/tenants/'.$restaurant))->name('restaurants.show');
-        });
     });
 
     // Not behind "verified" or "two-factor" while impersonating: those belong to the owner.
