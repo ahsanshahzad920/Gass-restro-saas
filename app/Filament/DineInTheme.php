@@ -93,12 +93,19 @@ final class DineInTheme implements Plugin
             ->sidebarWidth('15.5rem')
             ->sidebarCollapsibleOnDesktop()
             ->collapsedSidebarWidth('4.5rem')
-            ->renderHook(PanelsRenderHook::GLOBAL_SEARCH_BEFORE, fn (): string => view('filament.topbar-search')->render())
             ->renderHook(PanelsRenderHook::USER_MENU_BEFORE, fn (): string => view('filament.topbar-user')->render())
-            ->globalSearch(false)
             ->renderHook(PanelsRenderHook::HEAD_END, fn (): HtmlString => new HtmlString(Blade::render("@vite('resources/js/dashboard.js')")))
-            ->renderHook(PanelsRenderHook::SIDEBAR_NAV_START, fn (): string => view('filament.sidebar-top', ['gauge' => ($this->gauge)()])->render())
-            ->renderHook(PanelsRenderHook::BODY_END, fn (): string => view('filament.palette', ['groups' => ($this->palette)()])->render());
+            ->renderHook(PanelsRenderHook::SIDEBAR_NAV_START, fn (): string => view('filament.sidebar-top', ['gauge' => ($this->gauge)()])->render());
+
+        // The custom nav-only command palette replaces Filament's global search on the restaurant panel.
+        // The platform panel keeps Filament's native global search, which searches records (restaurants,
+        // users, payments, contact requests…), grouped and permission-aware.
+        if ($panel->getId() !== 'platform') {
+            $panel
+                ->renderHook(PanelsRenderHook::GLOBAL_SEARCH_BEFORE, fn (): string => view('filament.topbar-search')->render())
+                ->globalSearch(false)
+                ->renderHook(PanelsRenderHook::BODY_END, fn (): string => view('filament.palette', ['groups' => ($this->palette)()])->render());
+        }
     }
 
     public function boot(Panel $panel): void
