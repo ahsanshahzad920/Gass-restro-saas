@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Filament\Platform\Resources\TenantResource;
 
+use App\Actions\Domains\AddCustomDomain;
 use App\Billing\SubscriptionService;
 use App\Enums\UsageMetric;
 use App\Filament\Platform\Resources\TenantResource;
 use App\Jobs\CheckCustomDomain;
+use App\Rules\CustomHostname;
 use App\Models\Activity;
 use App\Models\Branch;
 use App\Models\Domain;
@@ -24,6 +26,7 @@ use Filament\Actions\ActionGroup;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /** One restaurant: header with status and plan, and tabs for overview, subscription, payments, domains, staff, activity and notes. */
 class ViewTenant extends ViewRecord
@@ -33,6 +36,8 @@ class ViewTenant extends ViewRecord
     protected string $view = 'filament.platform.tenant-view';
 
     public string $note = '';
+
+    public string $newDomain = '';
 
     public function tenant(): Tenant
     {
@@ -199,5 +204,42 @@ class ViewTenant extends ViewRecord
         CheckCustomDomain::dispatch($domain->id);
         activity('platform')->causedBy(auth()->user())->performedOn($this->tenant())->event('tenant.domain_check')->log('Started a DNS check for '.$domain->domain);
         Notification::make()->title(__('Checking :domain. Refresh in a minute.', ['domain' => $domain->domain]))->success()->send();
+    }
+
+    /** Add a custom domain to this restaurant; the DNS records to set then show on the tab. */
+    public function addDomain(AddCustomDomain $add): void
+    {
+        abort_unless(auth()->user()?->canPlatform('tenants.update') ?? false, 403);
+        $this->validate(['newDomain' => ['required', 'string', 'max:255', new CustomHostname]]);
+        $domain = $add->handle($this->tenant(), $this->newDomain);
+        activity('platform')->causedBy(auth()->user())->performedOn($this->tenant())->event('tenant.domain_added')->withProperties(['domain' => $domain->domain])->log('Added custom domain '.$domain->domain.' — '.$this->tenant()->name);
+        $this->newDomain = '';
+        Notification::make()->title(__('Domain added. Set the DNS records shown, then verify.'))->success()->send();
+    }
+
+    public function makeDomainPrimary(int $id): void
+    {
+        abort_unless(auth()->user()?->canPlatform('tenants.update') ?? false, 403);
+        $domain = Domain::withoutTenancy()->where('tenant_id', $this->tenant()->id)->findOrFail($id);
+        if (! $domain->isVerified()) {
+            Notification::make()->danger()->title(__('Verify the domain before making it primary.'))->send();
+
+            return;
+        }
+        DB::transaction(function () use ($domain): void {
+            Domain::withoutTenancy()->where('tenant_id', $this->tenant()->id)->where('is_primary', true)->update(['is_primary' => false]);
+            $domain->forceFill(['is_primary' => true])->save();
+        });
+        activity('platform')->causedBy(auth()->user())->performedOn($this->tenant())->event('tenant.domain_primary')->withProperties(['domain' => $domain->domain])->log('Set primary domain '.$domain->domain.' — '.$this->tenant()->name);
+        Notification::make()->title(__(':domain is now the main address.', ['domain' => $domain->domain]))->success()->send();
+    }
+
+    public function removeDomain(int $id): void
+    {
+        abort_unless(auth()->user()?->canPlatform('tenants.update') ?? false, 403);
+        $domain = Domain::withoutTenancy()->where('tenant_id', $this->tenant()->id)->findOrFail($id);
+        activity('platform')->causedBy(auth()->user())->performedOn($this->tenant())->event('tenant.domain_removed')->withProperties(['domain' => $domain->domain])->log('Removed custom domain '.$domain->domain.' — '.$this->tenant()->name);
+        $domain->delete();
+        Notification::make()->title(__('Domain removed.'))->success()->send();
     }
 }

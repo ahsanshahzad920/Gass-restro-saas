@@ -107,18 +107,61 @@
             </section>
 
             {{-- Domains --}}
-            <section x-show="tab === 'domains'" x-cloak class="rounded-xl border bg-white dark:bg-gray-900">
-                <ul class="divide-y text-sm">
-                    <li class="p-4"><strong>{{ $t->slug.'.'.config('dinein.central_domain') }}</strong> · {{ __('subdomain') }} <span class="{{ $pill }} bg-gray-100 text-gray-700">{{ __('Always on') }}</span></li>
-                    @foreach ($this->domains() as $d)
-                        @php($type = $d->getAttributes()['type'] ?? 'custom')
-                        <li class="flex flex-wrap items-center justify-between gap-3 p-4">
-                            <span><strong>{{ $d->domain }}</strong> · {{ __($type ?: 'custom') }} @if ($d->is_primary)<span class="{{ $pill }} bg-primary-100 text-primary-800">{{ __('Primary') }}</span>@endif
-                                <br><span class="text-gray-500">DNS: {{ $d->getAttributes()['dns_status'] ?? '—' }} · SSL: {{ $d->getAttributes()['ssl_status'] ?? '—' }}</span></span>
-                            @if ($type !== 'subdomain' && auth()->user()?->canPlatform('tenants.update'))<x-filament::button size="xs" color="gray" wire:click="verifyDomain({{ $d->id }})">{{ __('Verify now') }}</x-filament::button>@endif
-                        </li>
-                    @endforeach
-                </ul>
+            @php($canDomains = auth()->user()?->canPlatform('tenants.update') ?? false)
+            @php($cname = config('dinein.dns.cname_target'))
+            @php($ips = (array) config('dinein.dns.ips'))
+            <section x-show="tab === 'domains'" x-cloak class="grid gap-4">
+                <div class="rounded-xl border bg-white dark:bg-gray-900">
+                    <ul class="divide-y text-sm">
+                        <li class="p-4"><strong>{{ $t->slug.'.'.config('dinein.central_domain') }}</strong> · {{ __('subdomain') }} <span class="{{ $pill }} bg-gray-100 text-gray-700">{{ __('Always on') }}</span></li>
+                        @foreach ($this->domains() as $d)
+                            @php($type = $d->getAttributes()['type'] ?? 'custom')
+                            @php($verified = $d->isVerified())
+                            <li class="grid gap-2 p-4">
+                                <div class="flex flex-wrap items-center justify-between gap-3">
+                                    <span><strong>{{ $d->domain }}</strong> · {{ __($type ?: 'custom') }}
+                                        @if ($d->is_primary)<span class="{{ $pill }} bg-primary-100 text-primary-800">{{ __('Primary') }}</span>@endif
+                                        <br><span class="text-gray-500">DNS: {{ $d->dns_status->value ?? $d->getAttributes()['dns_status'] ?? '—' }} · SSL: {{ $d->ssl_status->value ?? $d->getAttributes()['ssl_status'] ?? '—' }}</span>
+                                    </span>
+                                    @if ($type !== 'subdomain' && $canDomains)
+                                        <span class="flex flex-wrap gap-2">
+                                            <x-filament::button size="xs" color="gray" wire:click="verifyDomain({{ $d->id }})">{{ __('Verify now') }}</x-filament::button>
+                                            @if ($verified && ! $d->is_primary)<x-filament::button size="xs" color="gray" wire:click="makeDomainPrimary({{ $d->id }})">{{ __('Make primary') }}</x-filament::button>@endif
+                                            <x-filament::button size="xs" color="danger" wire:click="removeDomain({{ $d->id }})" wire:confirm="{{ __('Remove :domain?', ['domain' => $d->domain]) }}">{{ __('Remove') }}</x-filament::button>
+                                        </span>
+                                    @endif
+                                </div>
+                                {{-- DNS records to set (shown until verified). --}}
+                                @if ($type !== 'subdomain' && ! $verified)
+                                    <div class="rounded-lg bg-gray-50 p-3 text-xs dark:bg-white/5">
+                                        <p class="mb-1 font-semibold text-gray-600 dark:text-gray-300">{{ __('Add these DNS records at the domain registrar:') }}</p>
+                                        <table class="w-full tabular-nums">
+                                            <tbody class="align-top">
+                                                <tr><td class="pr-3 font-semibold">TXT</td><td class="pr-3 break-all">{{ $d->txtName() }}</td><td class="break-all">{{ $d->verification_token }}</td></tr>
+                                                @if ($cname)
+                                                    <tr><td class="pr-3 font-semibold">CNAME</td><td class="pr-3 break-all">{{ $d->domain }}</td><td class="break-all">{{ $cname }}</td></tr>
+                                                @else
+                                                    @foreach ($ips as $ip)<tr><td class="pr-3 font-semibold">A</td><td class="pr-3 break-all">{{ $d->domain }}</td><td class="break-all">{{ $ip }}</td></tr>@endforeach
+                                                @endif
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                @endif
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
+
+                @if ($canDomains)
+                    <form wire:submit="addDomain" class="flex flex-wrap items-end gap-2 rounded-xl border bg-white p-4 dark:bg-gray-900">
+                        <label class="grid gap-1 text-sm">
+                            <span class="font-semibold">{{ __('Add custom domain') }}</span>
+                            <input type="text" wire:model="newDomain" placeholder="shop.example.com" class="fi-input rounded-lg border px-3 py-2" />
+                        </label>
+                        <x-filament::button type="submit">{{ __('Add domain') }}</x-filament::button>
+                        @error('newDomain')<p class="w-full text-sm text-danger-600">{{ $message }}</p>@enderror
+                    </form>
+                @endif
             </section>
 
             {{-- Staff --}}
