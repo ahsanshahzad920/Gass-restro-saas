@@ -86,11 +86,11 @@ class Dashboard extends BaseDashboard
         }
         $oldest = DB::table('jobs')->min('created_at');
         if ($oldest !== null && (int) $oldest < now()->subMinutes(10)->getTimestamp()) {
-            $items[] = ['key' => 'queue', 'text' => __(':n jobs are waiting; emails, webhooks and invoices are not being processed.', ['n' => DB::table('jobs')->count()]), 'action' => __('Start queue worker'), 'url' => url('admin/health'), 'dismissable' => app()->isLocal()];
+            $items[] = ['key' => 'queue', 'text' => __(':n jobs are waiting; emails, webhooks and invoices are not being processed.', ['n' => DB::table('jobs')->count()]), 'action' => __('Start queue worker'), 'url' => url('admin/health').'#queue', 'dismissable' => app()->isLocal()];
         }
         $beat = Cache::get('scheduler:heartbeat');
         if ($beat === null || CarbonImmutable::parse((string) $beat)->lt(now()->subMinutes(5))) {
-            $items[] = ['key' => 'scheduler', 'text' => $beat === null ? __('The scheduler has never run on this server.') : __('The scheduler last ran :t.', ['t' => CarbonImmutable::parse((string) $beat)->diffForHumans()]), 'action' => __('Start scheduler'), 'url' => url('admin/health'), 'dismissable' => app()->isLocal()];
+            $items[] = ['key' => 'scheduler', 'text' => $beat === null ? __('The scheduler has never run on this server.') : __('The scheduler last ran :t.', ['t' => CarbonImmutable::parse((string) $beat)->diffForHumans()]), 'action' => __('Start scheduler'), 'url' => url('admin/health').'#scheduler', 'dismissable' => app()->isLocal()];
         }
 
         return array_values(array_filter($items, fn (array $i): bool => ! Cache::has('dash-alert:'.auth()->id().':'.$i['key'])));
