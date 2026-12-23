@@ -53,6 +53,34 @@ final class SidebarModules
     ];
 
     /**
+     * The platform (/admin) rail modules, in order. `rail` is the short label shown on the rail;
+     * `label` is the full name used in the tooltip and the module-panel header.
+     *
+     * @var array<string, array{label: string, rail: string, icon: string, subtitle: string, feature: ?string}>
+     */
+    private const PLATFORM_MODULES = [
+        'overview' => ['label' => 'Overview', 'rail' => 'Overview', 'icon' => 'lucide-gauge', 'subtitle' => 'Platform overview', 'feature' => null],
+        'restaurants' => ['label' => 'Restaurants', 'rail' => 'Tenants', 'icon' => 'lucide-store', 'subtitle' => 'Restaurants & demo requests', 'feature' => null],
+        'billing' => ['label' => 'Billing', 'rail' => 'Billing', 'icon' => 'lucide-wallet', 'subtitle' => 'Plans, subscriptions & payments', 'feature' => null],
+        'communication' => ['label' => 'Communication', 'rail' => 'Comms', 'icon' => 'lucide-megaphone', 'subtitle' => 'Announcements & contact', 'feature' => null],
+        'website' => ['label' => 'Website', 'rail' => 'Website', 'icon' => 'lucide-globe', 'subtitle' => 'Landing & marketing', 'feature' => null],
+        'reports' => ['label' => 'Reports', 'rail' => 'Reports', 'icon' => 'lucide-chart-pie', 'subtitle' => 'Revenue & growth', 'feature' => null],
+        'users' => ['label' => 'Users & Access', 'rail' => 'Users', 'icon' => 'lucide-shield-check', 'subtitle' => 'Admins & roles', 'feature' => null],
+        'system' => ['label' => 'System', 'rail' => 'System', 'icon' => 'lucide-server-cog', 'subtitle' => 'Settings, health & backups', 'feature' => null],
+    ];
+
+    /** Platform Filament group label => module key. Ungrouped items (the dashboard) go to Overview. */
+    private const PLATFORM_GROUP_MODULE = [
+        'Restaurants' => 'restaurants',
+        'Billing' => 'billing',
+        'Communication' => 'communication',
+        'Website' => 'website',
+        'Reports' => 'reports',
+        'Users & Access' => 'users',
+        'System' => 'system',
+    ];
+
+    /**
      * Accordion clusters per module: label, icon and the slugs (or slug prefixes ending in `/`)
      * that belong to the cluster. Items not matched stay top-level, in navigation order.
      *
@@ -98,9 +126,12 @@ final class SidebarModules
     {
         $panel = Filament::getCurrentPanel();
         $tenant = Filament::getTenant();
+        $isPlatform = $panel?->getId() === 'platform';
+        $modulesDef = $isPlatform ? self::PLATFORM_MODULES : self::MODULES;
+        $clustersMap = $isPlatform ? [] : self::CLUSTERS;
 
         // Collect raw items per module key, preserving navigation order.
-        $raw = array_fill_keys(array_keys(self::MODULES), []);
+        $raw = array_fill_keys(array_keys($modulesDef), []);
         $extra = []; // unknown groups => their own module so nothing is lost
 
         foreach (Filament::getNavigation() as $group) {
@@ -108,7 +139,7 @@ final class SidebarModules
 
             foreach ($group->getItems() as $item) {
                 $slug = self::slug($item, $panel);
-                $moduleKey = self::moduleFor($groupLabel, $slug);
+                $moduleKey = self::moduleFor($groupLabel, $slug, $isPlatform);
 
                 if (! array_key_exists($moduleKey, $raw) && ! array_key_exists($moduleKey, $extra)) {
                     $extra[$moduleKey] = ['label' => $groupLabel ?: 'More', 'icon' => 'lucide-square-dashed', 'subtitle' => '', 'feature' => null, 'items' => []];
@@ -125,8 +156,8 @@ final class SidebarModules
         $modules = [];
         $activeModule = null;
 
-        foreach (self::MODULES as $key => $def) {
-            $built = self::assemble($key, $def, $raw[$key], $tenant);
+        foreach ($modulesDef as $key => $def) {
+            $built = self::assemble($key, $def, $raw[$key], $tenant, $clustersMap);
             if ($built === null) {
                 continue;
             }
@@ -137,7 +168,7 @@ final class SidebarModules
         }
 
         foreach ($extra as $key => $def) {
-            $built = self::assemble($key, $def, $def['items'], $tenant);
+            $built = self::assemble($key, $def, $def['items'], $tenant, $clustersMap);
             if ($built === null) {
                 continue;
             }
@@ -159,9 +190,9 @@ final class SidebarModules
      * @param  list<array{0: string, 1: NavigationItem}>  $rawItems
      * @return array<string, mixed>|null  null => hide the module
      */
-    private static function assemble(string $key, array $def, array $rawItems, ?object $tenant): ?array
+    private static function assemble(string $key, array $def, array $rawItems, ?object $tenant, array $clustersMap = []): ?array
     {
-        $clusters = self::CLUSTERS[$key] ?? [];
+        $clusters = $clustersMap[$key] ?? [];
         $entries = []; // ordered: leaves and cluster placeholders
         $clusterPos = []; // cluster key => index in $entries
         $active = false;
@@ -191,7 +222,8 @@ final class SidebarModules
             $feature = $def['feature'] ?? null;
             if ($feature !== null && $tenant instanceof Tenant && ! app(TenantModules::class)->entitled($tenant, $feature)) {
                 return [
-                    'key' => $key, 'label' => __($def['label']), 'icon' => $def['icon'], 'subtitle' => __($def['subtitle'] ?: ''),
+                    'key' => $key, 'label' => __($def['label']), 'rail' => __($def['rail'] ?? $def['label']),
+                    'icon' => $def['icon'], 'subtitle' => __($def['subtitle'] ?: ''),
                     'pinned' => $def['pinned'] ?? false, 'active' => false, 'addon' => true,
                     'addonUrl' => self::billingUrl(), 'entries' => [], 'itemCount' => 0,
                 ];
@@ -201,7 +233,8 @@ final class SidebarModules
         }
 
         return [
-            'key' => $key, 'label' => __($def['label']), 'icon' => $def['icon'], 'subtitle' => __($def['subtitle'] ?: ''),
+            'key' => $key, 'label' => __($def['label']), 'rail' => __($def['rail'] ?? $def['label']),
+            'icon' => $def['icon'], 'subtitle' => __($def['subtitle'] ?: ''),
             'pinned' => $def['pinned'] ?? false, 'active' => $active, 'addon' => false, 'addonUrl' => null,
             'entries' => $entries, 'itemCount' => self::countLeaves($entries),
         ];
@@ -233,8 +266,15 @@ final class SidebarModules
         ];
     }
 
-    private static function moduleFor(?string $groupLabel, string $slug): string
+    private static function moduleFor(?string $groupLabel, string $slug, bool $isPlatform = false): string
     {
+        if ($isPlatform) {
+            // Ungrouped platform items (the dashboard) sit under Overview; the rest map by group.
+            return $groupLabel === null || $groupLabel === ''
+                ? 'overview'
+                : (self::PLATFORM_GROUP_MODULE[$groupLabel] ?? 'overview');
+        }
+
         if ($groupLabel === 'Today') {
             return match (true) {
                 in_array($slug, ['hub', 'getting-started'], true) => 'hub',

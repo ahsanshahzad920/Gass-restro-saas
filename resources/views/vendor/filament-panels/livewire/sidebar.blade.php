@@ -60,7 +60,7 @@
                         @endif
                     >
                         <x-filament::icon :icon="$m['icon']" class="rp-rail-icon" />
-                        <span class="rp-rail-label">{{ $m['label'] }}</span>
+                        <span class="rp-rail-label">{{ $m['rail'] ?? $m['label'] }}</span>
                         @if ($m['addon'])
                             <span class="rp-addon-pill">{{ __('Add-on') }}</span>
                         @endif

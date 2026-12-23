@@ -119,7 +119,8 @@ class PlatformPanelProvider extends PanelProvider
                     ->url(fn (): string => route('admin.users'))->visible(fn (): bool => auth()->user()?->isSuperAdmin() ?? false),
             ])
             ->renderHook(PanelsRenderHook::BODY_START, fn (): string => view('filament.platform.impersonation-banner')->render())
-            ->renderHook(PanelsRenderHook::SIDEBAR_FOOTER, fn (): string => auth()->check() ? view('filament.platform.sidebar-status')->render() : '')
+            // System status lives as a compact dot in the topbar (keeps the sidebar rail foot clear).
+            ->renderHook(PanelsRenderHook::GLOBAL_SEARCH_AFTER, fn (): string => auth()->check() ? view('filament.platform.topbar-status')->render() : '')
             // First sign-in: default the display timezone from the browser (once).
             ->renderHook(PanelsRenderHook::BODY_END, fn (): string => UserTime::needsBrowserDefault()
                 ? '<script>fetch('.json_encode(route('account.browser-timezone')).', {method: "POST", headers: {"Content-Type": "application/json", "X-CSRF-TOKEN": '.json_encode(csrf_token()).', "Accept": "application/json"}, body: JSON.stringify({tz: Intl.DateTimeFormat().resolvedOptions().timeZone})}).then(r => r.json()).then(d => d.changed && location.reload()).catch(() => {});</script>'
@@ -130,6 +131,9 @@ class PlatformPanelProvider extends PanelProvider
             ->globalSearchKeyBindings(['mod+k'])
             ->globalSearchFieldKeyBindingSuffix()
             ->plugin(DineInTheme::make())
+            // After the theme: match the restaurant rail (76px) + module panel (240px) = 316px.
+            ->sidebarWidth('19.75rem')
+            ->collapsedSidebarWidth('4.75rem')
             ->middleware(['web', EnsureCentralContext::class, ScopeSessionToHost::class, AuthenticateSession::class, RedirectNonPlatformUsers::class, PlatformSecurity::class], isPersistent: true)
             ->authGuard('web')
             ->authMiddleware([Authenticate::class, EnsureAccountIsActive::class, EnsurePanelUserIsVerified::class, EnsureTwoFactorEnrolled::class, PlatformTimezone::class], isPersistent: true);
