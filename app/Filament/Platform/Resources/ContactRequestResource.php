@@ -57,6 +57,28 @@ class ContactRequestResource extends PlatformResource
         return __('Contact requests');
     }
 
+    /** @return array<int, string> */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['name', 'email', 'restaurant'];
+    }
+
+    public static function getGlobalSearchResultTitle(\Illuminate\Database\Eloquent\Model $record): string
+    {
+        return $record->name.($record->restaurant ? ' · '.$record->restaurant : '');
+    }
+
+    /** @return array<string, string> */
+    public static function getGlobalSearchResultDetails(\Illuminate\Database\Eloquent\Model $record): array
+    {
+        return [__('Email') => (string) $record->email, __('Type') => $record->type === 'demo' ? __('Demo') : __('Contact')];
+    }
+
+    public static function getGlobalSearchResultUrl(\Illuminate\Database\Eloquent\Model $record): string
+    {
+        return static::getUrl('index');
+    }
+
     public static function getNavigationBadge(): ?string
     {
         $n = ContactRequest::query()->where('status', 'new')->count();

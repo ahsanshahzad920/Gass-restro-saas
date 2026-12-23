@@ -92,7 +92,10 @@
                             </span>
                         </header>
 
-                        <button type="button" data-palette-open class="rp-search">
+                        {{-- Opens the command palette when present (restaurant panel); otherwise focuses
+                             Filament's native global search (platform panel). --}}
+                        <button type="button" data-palette-open class="rp-search"
+                            x-on:click="if (! document.querySelector('[data-palette]')) { $nextTick(() => document.querySelector('.fi-global-search-field input, .fi-global-search input, input[type=search]')?.focus()) }">
                             <x-filament::icon icon="lucide-search" class="size-4" />
                             <span>{{ __('Find or go to') }}</span>
                             <kbd class="rp-kbd">Ctrl K</kbd>
