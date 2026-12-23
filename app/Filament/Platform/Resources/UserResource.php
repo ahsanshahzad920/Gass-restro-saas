@@ -233,11 +233,8 @@ class UserResource extends PlatformResource
                 Action::make('reactivate')->label(__('Reactivate'))->icon('lucide-user-check')
                     ->authorize(fn (): bool => self::allowed('users.manage'))->visible(fn (User $record): bool => $record->deactivated_at !== null)
                     ->action(fn (User $record) => $guard(fn () => $manager()->reactivate($record, auth()->user()))),
-                Action::make('impersonate')->label(__('Log in as'))->icon('lucide-log-in')
-                    ->authorize(fn (): bool => self::allowed('users.impersonate'))
-                    ->visible(fn (User $record): bool => $record->id !== auth()->id() && $record->deactivated_at === null && (! $record->isSuperAdmin() || (auth()->user()?->isSuperAdmin() ?? false)))
-                    ->requiresConfirmation()
-                    ->action(fn (User $record) => redirect(URL::temporarySignedRoute('platform.impersonate', now()->addMinute(), ['user' => $record->ulid]))),
+                // "Log in as" is intentionally not offered for platform staff: impersonating another admin
+                // would hand over platform powers. Restaurant owners/staff use the tenant "Sign in as owner".
                 Action::make('remove')->label(__('Remove'))->icon('lucide-trash-2')->color('danger')
                     ->authorize(fn (): bool => self::allowed('users.manage'))
                     ->disabled(fn (User $record): bool => self::protectedReason($record) !== null)->tooltip(fn (User $record): ?string => self::protectedReason($record))

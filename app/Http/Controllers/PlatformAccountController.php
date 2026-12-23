@@ -53,19 +53,9 @@ final class PlatformAccountController extends Controller
 
     public function impersonate(Request $request, string $user): RedirectResponse
     {
-        $admin = $request->user();
-        $target = User::query()->where('ulid', $user)->firstOrFail();
-        abort_unless($admin instanceof User && $admin->canPlatform('users.impersonate'), 403, __('You do not have permission to log in as other users.'));
-        abort_if($target->is($admin) || $target->deactivated_at !== null || $target->platformRole() === null, 422);
-        abort_if($target->isSuperAdmin() && ! $admin->isSuperAdmin(), 403, __('Only a Super admin can log in as a Super admin.'));
-        abort_if($request->session()->has('platform_impersonator'), 422, __('Return to your own account first.'));
-
-        app(AccessManager::class)->log($admin, $target, 'user.impersonation_started', $admin->email.' logged in as '.$target->email);
-        Auth::guard('web')->login($target);
-        $request->session()->put('platform_impersonator', $admin->id);
-        $request->session()->put('platform_seen', time());
-
-        return redirect()->to(url('admin'));
+        // Logging in as another platform admin is never allowed — it would hand over platform powers.
+        // Restaurant owners/staff are impersonated from the tenant's "Sign in as owner" instead.
+        abort(403, __('Logging in as another platform admin is not allowed.'));
     }
 
     public function stopImpersonating(Request $request): RedirectResponse

@@ -81,4 +81,12 @@ return [
     | because a public page cannot sign a URL. Private files belong on the `local` disk instead.
     */
     'media_disk' => env('MEDIA_DISK', 'public'),
+
+    /*
+    | A content language only appears in the public language switcher when at least this share of the
+    | keys in lang/{code}.json are actually translated (value differs from the English key). This keeps
+    | a half-finished translation from flipping the layout to RTL while the text is still English.
+    | Typing ?lang=ar in the URL still works regardless.
+    */
+    'lang_switcher_min_translated' => (float) env('LANG_SWITCHER_MIN_TRANSLATED', 0.8),
 ];
