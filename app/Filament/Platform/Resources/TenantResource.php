@@ -80,6 +80,12 @@ class TenantResource extends PlatformResource
         return ['name', 'slug', 'owner.email', 'owner.phone'];
     }
 
+    /** Show the Restaurants group first in global search (lower sorts earlier; default is 0). */
+    public static function getGlobalSearchSort(): int
+    {
+        return -10;
+    }
+
     public static function getGlobalSearchResultDetails(Model $record): array
     {
         /** @var Tenant $record */
@@ -89,7 +95,16 @@ class TenantResource extends PlatformResource
     public static function form(Schema $schema): Schema
     {
         return $schema->columns(2)->components([
-            TextInput::make('name')->label(__('Name'))->required()->maxLength(120),
+            TextInput::make('name')->label(__('Name'))->required()->maxLength(120)->live(onBlur: true)
+                ->helperText(function (?string $state, ?Model $record): ?HtmlString {
+                    if ($state === null || trim($state) === '') {
+                        return null;
+                    }
+                    $other = Tenant::query()->whereRaw('lower(name) = ?', [mb_strtolower(trim($state))])
+                        ->when($record, fn ($q) => $q->whereKeyNot($record->getKey()))->first();
+
+                    return $other === null ? null : new HtmlString('<span class="text-warning-600">'.e(__('“:name” already uses this name (:host). This is only a warning.', ['name' => $other->name, 'host' => $other->slug.'.'.config('dinein.central_domain')])).'</span>');
+                }),
             TextInput::make('cuisine')->label(__('Cuisine'))->maxLength(64),
             Toggle::make('show_on_landing')->label(__('Show on the landing page'))->helperText(__('Only with the owner\'s permission.')),
             TextInput::make('featured_sort')->label(__('Landing order'))->numeric()->minValue(0)->default(0),

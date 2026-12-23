@@ -7,6 +7,9 @@
 
     $hasTenantMenu = filament()->hasTenancy() && filament()->hasTenantMenu();
     $homeUrl = filament()->getHomeUrl();
+    // The platform panel uses the topbar's native global search; the restaurant panel uses the
+    // in-panel command palette. Only show the "Find or go to" button where the palette exists.
+    $hasPalette = filament()->getId() !== 'platform';
 
     // Single-item modules navigate straight from the rail.
     $singleUrl = function (array $m): ?string {
@@ -92,14 +95,15 @@
                             </span>
                         </header>
 
-                        {{-- Opens the command palette when present (restaurant panel); otherwise focuses
-                             Filament's native global search (platform panel). --}}
-                        <button type="button" data-palette-open class="rp-search"
-                            x-on:click="if (! document.querySelector('[data-palette]')) { $nextTick(() => document.querySelector('.fi-global-search-field input, .fi-global-search input, input[type=search]')?.focus()) }">
-                            <x-filament::icon icon="lucide-search" class="size-4" />
-                            <span>{{ __('Find or go to') }}</span>
-                            <kbd class="rp-kbd">Ctrl K</kbd>
-                        </button>
+                        {{-- Only on the restaurant panel (command palette). The platform panel relies on the
+                             topbar's native global search, so we don't show a second search entry point. --}}
+                        @if ($hasPalette)
+                            <button type="button" data-palette-open class="rp-search">
+                                <x-filament::icon icon="lucide-search" class="size-4" />
+                                <span>{{ __('Find or go to') }}</span>
+                                <kbd class="rp-kbd">Ctrl K</kbd>
+                            </button>
+                        @endif
 
                         <ul class="rp-items" x-on:keydown="panelKeys($event)">
                             @foreach ($m['entries'] as $entry)
