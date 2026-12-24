@@ -86,7 +86,18 @@
                 {!! \App\Support\Design\Icon::svg('bell', 'size-5') !!}
                 @if (($unread = $this->unreadNotifications()) > 0)<span class="kds-badge">{{ $unread }}</span>@endif
             </button>
-            <span class="kds-avatar" title="{{ $user?->name }}" aria-label="{{ $user?->name }}">{{ $initials }}</span>
+            <div class="kds-account" x-data="{ open: false }">
+                <button type="button" class="kds-avatar" x-on:click="open = ! open" title="{{ $user?->name }}" aria-haspopup="menu" x-bind:aria-expanded="open ? 'true' : 'false'" aria-label="{{ __('Account') }}">{{ $initials }}</button>
+                <div x-show="open" x-cloak x-transition x-on:click.outside="open = false" x-on:keydown.escape.window="open = false" class="kds-account-menu" role="menu">
+                    <div class="kds-account-who">
+                        <p class="kds-account-name">{{ $user?->name }}</p>
+                        <p class="kds-account-email">{{ $user?->email }}</p>
+                    </div>
+                    <form method="POST" action="{{ route('filament.restaurant.auth.logout') }}">@csrf
+                        <button type="submit" class="kds-account-logout" role="menuitem">{!! \App\Support\Design\Icon::svg('log-out', 'size-4') !!}{{ __('Log out') }}</button>
+                    </form>
+                </div>
+            </div>
         </div>
     </header>
 

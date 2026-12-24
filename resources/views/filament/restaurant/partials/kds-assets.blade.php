@@ -8,6 +8,19 @@
 .kds-bar-r{display:inline-flex;align-items:center;gap:8px;margin-inline-start:auto;flex:none}
 .kds-badge{position:absolute;top:-4px;inset-inline-end:-4px;min-width:18px;height:18px;display:grid;place-items:center;border-radius:999px;background:#dc2626;color:#fff;font-size:11px;font-weight:700;padding:0 4px}
 .kds-avatar{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--color-primary-soft,#e3f4ea);color:var(--em,#0f8a52);font-weight:800;font-size:13px;flex:none}
+button.kds-avatar{border:0;cursor:pointer;font-family:inherit}
+[x-cloak]{display:none!important}
+.kds-account{position:relative;flex:none}
+.kds-account-menu{position:absolute;inset-inline-end:0;top:46px;z-index:50;width:224px;background:#fff;border:1px solid var(--color-line,#e2eee7);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.16);padding:8px}
+.kds-account-who{padding:8px 10px;border-bottom:1px solid var(--color-line,#e2eee7);margin-bottom:4px}
+.kds-account-name{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kds-account-email{font-size:12px;color:#64748b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kds-account-logout{display:flex;align-items:center;gap:8px;width:100%;padding:9px 10px;border:0;background:transparent;border-radius:8px;cursor:pointer;font-weight:600;color:inherit;text-align:start}
+.kds-account-logout:hover{background:var(--color-primary-soft,#e3f4ea)}
+.kds-root.kds-dark .kds-account-menu{background:#1b2742;border-color:#2a3550;color:#e5edff}
+.kds-root.kds-dark .kds-account-who{border-color:#2a3550}
+.kds-root.kds-dark .kds-account-email{color:#94a3b8}
+.kds-root.kds-dark .kds-account-logout:hover{background:#2a3550}
 .kds-body{flex:1;min-height:0;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:16px}
 .kds-root .input{min-height:40px;border:1px solid var(--color-line,#e2eee7);border-radius:10px;padding:0 10px;background:#fff;color:inherit}
 /* Size the station / sort selects to their content so "All stations" and "Priority first" aren't cut off. */

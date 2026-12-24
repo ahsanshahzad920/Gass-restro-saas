@@ -51,7 +51,20 @@
                 x-on:click="document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()">
                 <x-ui.icon name="maximize" class="size-5" />
             </button>
-            <span class="grid size-10 place-items-center rounded-full bg-primary-soft font-bold text-on-primary-soft" title="{{ $user?->name }}" aria-label="{{ $user?->name }}">{{ \Illuminate\Support\Str::of((string) $user?->name)->explode(' ')->map(fn ($p) => mb_substr($p, 0, 1))->take(2)->implode('') }}</span>
+            <div class="relative" x-data="{ open: false }">
+                <button type="button" x-on:click="open = ! open" class="grid size-10 place-items-center rounded-full bg-primary-soft font-bold text-on-primary-soft" title="{{ $user?->name }}" aria-haspopup="menu" x-bind:aria-expanded="open ? 'true' : 'false'" aria-label="{{ __('Account') }}">{{ \Illuminate\Support\Str::of((string) $user?->name)->explode(' ')->map(fn ($p) => mb_substr($p, 0, 1))->take(2)->implode('') }}</button>
+                <div x-show="open" x-cloak x-transition x-on:click.outside="open = false" x-on:keydown.escape.window="open = false" class="absolute end-0 top-12 z-50 w-56 rounded-xl border border-line bg-card p-2 text-ink shadow-lg" role="menu">
+                    <div class="px-3 py-2">
+                        <p class="truncate font-semibold">{{ $user?->name }}</p>
+                        <p class="truncate text-xs text-ink-soft">{{ $user?->email }}</p>
+                    </div>
+                    <form method="POST" action="{{ route('filament.restaurant.auth.logout') }}">@csrf
+                        <button type="submit" class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start font-semibold hover:bg-primary-soft" role="menuitem">
+                            <x-ui.icon name="log-out" class="size-4" />{{ __('Log out') }}
+                        </button>
+                    </form>
+                </div>
+            </div>
         </div>
     </header>
 
