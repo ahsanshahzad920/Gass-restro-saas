@@ -144,6 +144,11 @@ Route::middleware(['auth:web', 'auth.session', 'account.active'])->group(functio
             Route::get('orders/{order}/kitchen-ticket', [ReceiptController::class, 'kitchen'])->name('orders.kitchen-ticket');
         });
 
+        // X/Z register report as a thermal strip.
+        Route::middleware('can:registers.view')->group(function (): void {
+            Route::get('registers/sessions/{session}/report', [ReceiptController::class, 'registerReport'])->name('registers.report');
+        });
+
         Route::middleware('can:domains.manage')->group(function (): void {
             Route::get('domains', [DomainController::class, 'index'])->name('domains');
             Route::post('domains', [DomainController::class, 'store'])->middleware('throttle:domain-check')->name('domains.store');

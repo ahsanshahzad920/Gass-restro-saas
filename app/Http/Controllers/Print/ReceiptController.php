@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Print;
 
+use App\Actions\Pos\RegisterSessions;
 use App\Models\Order;
+use App\Models\PosSession;
+use App\Models\Register;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 
@@ -15,10 +18,29 @@ use Illuminate\Http\Request;
  */
 final class ReceiptController
 {
-    /** Allowed thermal paper widths; default 80mm (58mm via ?paper=58). */
-    private function width(Request $request): int
+    /**
+     * Thermal paper width. An explicit ?paper=58|80 wins; otherwise fall back to the register's own
+     * setting (each till may print to a different printer), then 80mm.
+     */
+    private function width(Request $request, ?int $registerWidth = null): int
     {
-        return (string) $request->query('paper') === '58' ? 58 : 80;
+        $paper = (string) $request->query('paper');
+        if ($paper === '58' || $paper === '80') {
+            return (int) $paper;
+        }
+
+        return $registerWidth === 58 ? 58 : 80;
+    }
+
+    /** The paper width set on the register that owns this order's session, if any. */
+    private function registerWidthForOrder(?int $posSessionId): ?int
+    {
+        if ($posSessionId === null) {
+            return null;
+        }
+        $registerId = PosSession::query()->whereKey($posSessionId)->value('register_id');
+
+        return $registerId === null ? null : (int) Register::withTrashed()->whereKey($registerId)->value('paper_width');
     }
 
     public function receipt(Request $request, string $order): View
@@ -29,7 +51,7 @@ final class ReceiptController
 
         return view('print.receipt', [
             'order' => $order,
-            'width' => $this->width($request),
+            'width' => $this->width($request, $this->registerWidthForOrder($order->pos_session_id)),
             'preview' => $request->boolean('preview'),
             'reprint' => $request->boolean('reprint'),
         ]);
@@ -41,9 +63,23 @@ final class ReceiptController
 
         return view('print.kitchen-ticket', [
             'order' => $order,
-            'width' => $this->width($request),
+            'width' => $this->width($request, $this->registerWidthForOrder($order->pos_session_id)),
             'preview' => $request->boolean('preview'),
             'station' => $request->query('station'),
+        ]);
+    }
+
+    /** The X (open) / Z (closed) register report as a thermal strip. */
+    public function registerReport(Request $request, string $session): View
+    {
+        $session = PosSession::query()->findOrFail($session);
+        $registerWidth = $session->register_id === null ? null : (int) Register::withTrashed()->whereKey($session->register_id)->value('paper_width');
+
+        return view('print.register-report', [
+            'session' => $session,
+            'report' => app(RegisterSessions::class)->report($session),
+            'width' => $this->width($request, $registerWidth),
+            'preview' => $request->boolean('preview'),
         ]);
     }
 }

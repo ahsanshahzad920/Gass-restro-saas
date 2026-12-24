@@ -56,6 +56,7 @@
         @if ($addr)<div class="wrap">{{ $addr }}</div>@endif
         @if ($branch?->phone)<div>{{ $branch->phone }}</div>@endif
         @if ($branch?->tax_number)<div>ABN {{ $branch->tax_number }}</div>@endif
+        @if ($branch?->receipt_header)<div class="wrap" style="margin-top:3px">{{ $branch->receipt_header }}</div>@endif
     </div>
     <div class="hr"></div>
 

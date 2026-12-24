@@ -103,6 +103,14 @@ class BranchResource extends RestaurantResource
             ->filters([TernaryFilter::make('is_active')->label(__('Open'))])
             ->recordActions([
                 EditAction::make(),
+                // Print preview: the branch's latest receipt rendered in the thermal view (?preview=1 so it
+                // shows without auto-printing), to check the header/footer and paper width.
+                Action::make('previewReceipt')->label(__('Preview receipt'))->icon('lucide-receipt')->color('gray')
+                    ->visible(fn (Branch $record): bool => (auth()->user()?->can('orders.view') ?? false)
+                        && \App\Models\Order::query()->where('branch_id', $record->id)->exists())
+                    ->url(fn (Branch $record): string => route('panel.orders.receipt', [
+                        tenant()->slug, \App\Models\Order::query()->where('branch_id', $record->id)->latest('id')->value('id'),
+                    ]).'?preview=1', shouldOpenInNewTab: true),
                 Action::make('remove')
                     ->label(__('Remove'))->icon('lucide-trash-2')->color('danger')
                     ->visible(fn (Branch $record): bool => static::allowed('delete') && ! $record->is_default && $record->is_active)
