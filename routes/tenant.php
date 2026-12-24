@@ -19,8 +19,9 @@ use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
 
 // The back office lives on the central domain. A staff member who opens a /manage/* link on the
-// restaurant's own domain is sent to the same path on the central panel instead of hitting a 404.
-Route::get('manage/{path?}', function (?string $path = null) {
+// restaurant's own subdomain is sent to the same path on the central panel instead of hitting a 404.
+// Scoped to the subdomain host so it never shadows the real panel routes on the central domain itself.
+Route::domain('{restaurant}.'.config('dinein.central_domain'))->get('manage/{path?}', function (string $restaurant, ?string $path = null) {
     $port = config('dinein.port');
     $base = config('dinein.scheme').'://'.config('dinein.central_domain').($port ? ':'.$port : '');
     $query = request()->getQueryString();
