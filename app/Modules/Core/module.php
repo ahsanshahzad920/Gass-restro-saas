@@ -53,6 +53,7 @@ return [
         'taxes.inclusive' => ['type' => 'bool', 'default' => false, 'label' => 'Prices include tax'],
         'taxes.rounding' => ['type' => 'enum', 'options' => ['line', 'order'], 'default' => 'line', 'label' => 'Round tax'],
         'orders.reference_prefix' => ['type' => 'string', 'default' => 'ORD', 'max' => 6, 'label' => 'Order reference prefix'],
+        'ordering.scheduled_when_closed' => ['type' => 'bool', 'default' => true, 'label' => 'Take scheduled orders while closed', 'help' => 'While you are closed, let guests pre-order for your next open slots. Turn off to show “We’re closed” with the next opening time instead.'],
         'locale.content_languages' => ['type' => 'list', 'default' => ['en'], 'page' => 'localization', 'label' => 'Content languages'],
         'locale.date_format' => ['type' => 'enum', 'options' => ['d/m/Y', 'm/d/Y', 'Y-m-d', 'd M Y'], 'default' => 'd/m/Y', 'page' => 'localization', 'label' => 'Date format'],
         'locale.time_format' => ['type' => 'enum', 'options' => ['H:i', 'g:i a'], 'default' => 'g:i a', 'page' => 'localization', 'label' => 'Time format'],

@@ -14,6 +14,7 @@ use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\OnlineMenu;
 use App\Models\Order;
+use App\Support\Settings\TenantSettings;
 use App\Support\Website\Hours;
 use App\Support\Website\SiteCart;
 use App\Support\Website\Website;
@@ -174,6 +175,12 @@ class OnlineOrderPage extends Component
      */
     public function canSchedule(): bool
     {
+        // Honour the "Take scheduled orders while closed" setting: when off, a closed branch shows its
+        // next opening time instead of letting guests pre-order. Staff test mode still bypasses it.
+        if (! $this->testMode() && ! (bool) app(TenantSettings::class)->get('ordering.scheduled_when_closed', $this->branch())) {
+            return false;
+        }
+
         return ! $this->orderingOpen() && Hours::state($this->branch())['week']->isNotEmpty();
     }
 
