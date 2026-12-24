@@ -82,11 +82,25 @@ abstract class CouponKindResource extends RestaurantResource
     {
         $days = [1 => __('Mon'), 2 => __('Tue'), 3 => __('Wed'), 4 => __('Thu'), 5 => __('Fri'), 6 => __('Sat'), 7 => __('Sun')];
 
-        return $schema->components([
-            Section::make(__('Offer'))->columns(3)->schema([
+        // One column at the top level so the Section cards stack full width; each lays out its own
+        // fields in 2–3 columns (otherwise the sections share a narrow grid and labels wrap per letter).
+        return $schema->columns(1)->components([
+            Section::make(__('Offer'))->columnSpanFull()->columns(3)->schema([
                 TextInput::make('name')->label(__('Name'))->required()->maxLength(96),
                 TextInput::make('code')->label(__('Code'))->maxLength(40)->visible(static::$kind === 'voucher')->required(static::$kind === 'voucher')
-                    ->helperText(__('Guests type this. Generate many single-use codes from the list.')),
+                    ->extraInputAttributes(['style' => 'text-transform:uppercase'])
+                    ->helperText(__('Guests type this. Generate many single-use codes from the list.'))
+                    // Case-insensitive, per-tenant uniqueness surfaced as a field error (not a silent DB clash).
+                    ->rule(fn (Get $get): \Closure => function (string $attribute, mixed $value, \Closure $fail) use ($get): void {
+                        if (blank($value)) {
+                            return;
+                        }
+                        $exists = \App\Models\Coupon::query()->whereRaw('UPPER(code) = ?', [strtoupper(trim((string) $value))])
+                            ->when($get('id'), fn ($q, $id) => $q->whereKeyNot($id))->exists();
+                        if ($exists) {
+                            $fail(__('A voucher with this code already exists (codes are case-insensitive).'));
+                        }
+                    }),
                 Select::make('type')->label(__('Type'))->native()->required()->live()->default(CouponType::Percentage->value)
                     ->options([CouponType::Percentage->value => __('Percent off'), CouponType::FixedAmount->value => __('Amount off')]),
                 TextInput::make('percent')->label(__('Percent'))->numeric()->minValue(1)->maxValue(100)->suffix('%')
@@ -99,20 +113,21 @@ abstract class CouponKindResource extends RestaurantResource
                     ->dehydrateStateUsing(fn ($state): int => $state === null || $state === '' ? 0 : Money::toMinor($state)),
                 Toggle::make('is_active')->label(__('Active'))->default(true),
             ]),
-            Section::make(__('When and for what'))->columns(3)->schema([
-                DateTimePicker::make('starts_at')->label(__('Starts'))->seconds(false),
-                DateTimePicker::make('ends_at')->label(__('Ends'))->seconds(false)->after('starts_at'),
+            Section::make(__('When and for what'))->columnSpanFull()->columns(3)->schema([
+                DateTimePicker::make('starts_at')->label(__('Starts'))->seconds(false)->extraInputAttributes(['style' => 'min-width:12rem']),
+                DateTimePicker::make('ends_at')->label(__('Ends'))->seconds(false)->after('starts_at')->extraInputAttributes(['style' => 'min-width:12rem']),
                 CheckboxList::make('order_types')->label(__('Order types'))->options(collect(OrderType::cases())->mapWithKeys(fn ($t) => [$t->value => __(ucfirst(str_replace('_', ' ', $t->value)))])->all())
                     ->helperText(__('None ticked means every kind of order.')),
-                CheckboxList::make('rule_weekdays')->label(__('Days'))->options($days)->columns(4)->helperText(__('None ticked means every day.')),
-                TimePicker::make('rule_from')->label(__('From'))->seconds(false),
-                TimePicker::make('rule_until')->label(__('Until'))->seconds(false),
-                CheckboxList::make('rule_categories')->label(__('Only these categories'))->columns(2)
+                // Day chips across one row; category list in 3 columns + searchable.
+                CheckboxList::make('rule_weekdays')->label(__('Days'))->options($days)->columns(7)->gridDirection('row')->columnSpanFull()->helperText(__('None ticked means every day.')),
+                TimePicker::make('rule_from')->label(__('From'))->seconds(false)->extraInputAttributes(['style' => 'min-width:12rem']),
+                TimePicker::make('rule_until')->label(__('Until'))->seconds(false)->extraInputAttributes(['style' => 'min-width:12rem']),
+                CheckboxList::make('rule_categories')->label(__('Only these categories'))->columns(3)->searchable()->columnSpanFull()
                     ->options(fn (): array => MenuCategory::query()->orderBy('sort')->get()->mapWithKeys(fn ($c) => [$c->id => $c->name])->all()),
-                Select::make('rule_products')->label(__('Only these products'))->multiple()->searchable()
+                Select::make('rule_products')->label(__('Only these products'))->multiple()->searchable()->columnSpanFull()
                     ->options(fn (): array => MenuItem::query()->orderBy('search_name')->get()->mapWithKeys(fn ($m) => [$m->id => $m->name])->all()),
             ]),
-            Section::make(__('Limits'))->columns(2)->visible(static::$kind !== 'promotion')->schema([
+            Section::make(__('Limits'))->columnSpanFull()->columns(2)->visible(static::$kind !== 'promotion')->schema([
                 TextInput::make('max_uses')->label(__('Uses in total'))->integer()->minValue(1),
                 TextInput::make('max_uses_per_customer')->label(__('Uses per customer'))->integer()->minValue(1)->helperText(__('Needs the customer to be chosen at checkout.')),
             ]),
@@ -131,7 +146,8 @@ abstract class CouponKindResource extends RestaurantResource
             ])
             ->filters([TrashedFilter::make()])
             ->recordActions([
-                EditAction::make()->mutateRecordDataUsing(fn (array $data, Coupon $record): array => static::fill($data, $record))
+                EditAction::make()->modalWidth(\Filament\Support\Enums\Width::FourExtraLarge)
+                    ->mutateRecordDataUsing(fn (array $data, Coupon $record): array => static::fill($data, $record))
                     ->mutateDataUsing(fn (array $data): array => static::prepare($data)),
                 DeleteAction::make(),
                 RestoreAction::make(),

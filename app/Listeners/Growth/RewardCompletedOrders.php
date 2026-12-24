@@ -26,11 +26,16 @@ final class RewardCompletedOrders extends ModuleListener
 
         $order = Order::query()->findOrFail($event->order->id);
 
+        // QA test orders never earn loyalty points or move customer totals.
+        if ($order->is_test) {
+            return;
+        }
+
         if ($order->customer_id !== null) {
             $customer = Customer::query()->find($order->customer_id);
             $customer?->forceFill([
-                'orders_count' => Order::query()->where('customer_id', $customer->id)->where('status', 'completed')->count(),
-                'total_spent_minor' => (int) Order::query()->where('customer_id', $customer->id)->where('status', 'completed')->sum('total_minor'),
+                'orders_count' => Order::query()->where('customer_id', $customer->id)->where('status', 'completed')->where('is_test', false)->count(),
+                'total_spent_minor' => (int) Order::query()->where('customer_id', $customer->id)->where('status', 'completed')->where('is_test', false)->sum(\Illuminate\Support\Facades\DB::raw('total_minor - refunded_minor')),
                 'last_order_at' => $order->completed_at,
             ])->save();
         }

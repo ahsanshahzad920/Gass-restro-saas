@@ -20,6 +20,7 @@ use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Notifications\Notification;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
@@ -118,13 +119,50 @@ class ReservationResource extends RestaurantResource
             throw ValidationException::withMessages(['party_size' => __('Parties of more than :max need a call to the restaurant.', ['max' => $max])]);
         }
 
-        if (! empty($data['dining_table_id']) && TableBlock::query()->where('dining_table_id', $data['dining_table_id'])
-            ->overlapping($starts, CarbonImmutable::parse($data['ends_at']))
-            ->where(fn ($q) => $q->whereNull('reservation_id')->orWhere('reservation_id', '!=', $record->id ?? 0))->exists()) {
-            throw ValidationException::withMessages(['dining_table_id' => __('That table is already held at that time.')]);
+        // A past booking can't be Pending/Confirmed — it already happened; record it as Completed or No-show.
+        $status = (string) ($data['status'] ?? 'pending');
+        if ($starts->isPast() && in_array($status, ['pending', 'confirmed'], true)) {
+            throw ValidationException::withMessages(['starts_at' => __('This time is in the past — record it as Completed or No-show, not :status.', ['status' => __($status)])]);
+        }
+
+        if (! empty($data['dining_table_id'])) {
+            $conflict = TableBlock::query()->where('dining_table_id', $data['dining_table_id'])
+                ->overlapping($starts, CarbonImmutable::parse($data['ends_at']))
+                ->where(fn ($q) => $q->whereNull('reservation_id')->orWhere('reservation_id', '!=', $record->id ?? 0))
+                ->with('reservation')->first();
+            if ($conflict !== null) {
+                $tz = BusinessDay::timezone($branch);
+                $name = DiningTable::query()->whereKey($data['dining_table_id'])->value('name') ?? __('That table');
+                $by = $conflict->reservation?->customer_name;
+                throw ValidationException::withMessages(['dining_table_id' => __(':table is booked :from–:until:by', [
+                    'table' => $name,
+                    'from' => CarbonImmutable::parse($conflict->starts_at)->setTimezone($tz)->format('H:i'),
+                    'until' => CarbonImmutable::parse($conflict->ends_at)->setTimezone($tz)->format('H:i'),
+                    'by' => $by ? ' '.__('by :name', ['name' => $by]) : '',
+                ])]);
+            }
         }
 
         return $data;
+    }
+
+    /**
+     * Wraps prepare() for the Create/Edit modals: its ValidationException keys don't map to the action
+     * modal's nested field path, so Filament couldn't show them and the modal sat there silently. We
+     * surface the first message as a danger toast and halt the save.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public static function guarded(array $data, ?Reservation $record = null): array
+    {
+        try {
+            return static::prepare($data, $record);
+        } catch (ValidationException $e) {
+            Notification::make()->danger()->title(collect($e->errors())->flatten()->first())->send();
+
+            throw new \Filament\Support\Exceptions\Halt;
+        }
     }
 
     public static function table(Table $table): Table
@@ -162,7 +200,11 @@ class ReservationResource extends RestaurantResource
                     ->query(function (Builder $query, array $data): Builder {
                         $start = CarbonImmutable::now(tenant()?->timezone ?? config('app.timezone'))->startOfDay()->utc();
 
-                        return match ($data['value'] ?? 'upcoming') {
+                        // Fall back to 'all', not 'upcoming': when a saved "All" state comes back empty on
+                        // reload, hardcoding 'upcoming' here silently re-filtered the table (and showed "No
+                        // results") while the dropdown still read "All". The 'upcoming' default is applied by
+                        // the filter itself on a fresh load, so it only needs to win when there's no state.
+                        return match ($data['value'] ?? 'all') {
                             'upcoming' => $query->where('starts_at', '>=', $start),
                             'today' => $query->whereBetween('starts_at', [$start, $start->addDay()]),
                             'past' => $query->where('starts_at', '<', $start),
@@ -181,7 +223,7 @@ class ReservationResource extends RestaurantResource
                     $move('complete', 'Finished', 'lucide-check-check', ReservationStatus::Completed, [ReservationStatus::Seated]),
                     $move('noShow', 'No-show', 'lucide-user-x', ReservationStatus::NoShow, [ReservationStatus::Pending, ReservationStatus::Confirmed]),
                     $move('cancel', 'Cancel', 'lucide-x-circle', ReservationStatus::Canceled, [ReservationStatus::Pending, ReservationStatus::Confirmed]),
-                    EditAction::make()->mutateDataUsing(fn (array $data, Reservation $record): array => static::prepare($data, $record)),
+                    EditAction::make()->color('gray')->mutateDataUsing(fn (array $data, Reservation $record): array => static::guarded($data, $record)),
                     DeleteAction::make(),
                 ]),
             ]);

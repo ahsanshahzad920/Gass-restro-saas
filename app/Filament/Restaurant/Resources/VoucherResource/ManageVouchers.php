@@ -22,7 +22,7 @@ class ManageVouchers extends ManageRecords
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make()->mutateDataUsing(fn (array $data): array => VoucherResource::prepare($data)),
+            CreateAction::make()->modalWidth(\Filament\Support\Enums\Width::FourExtraLarge)->mutateDataUsing(fn (array $data): array => VoucherResource::prepare($data)),
             Action::make('bulk')->label(__('Generate codes'))->icon('lucide-ticket')->color('gray')
                 ->visible(fn (): bool => VoucherResource::allowed('create'))
                 ->schema([

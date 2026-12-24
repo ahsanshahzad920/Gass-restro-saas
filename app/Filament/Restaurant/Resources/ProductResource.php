@@ -92,10 +92,22 @@ class ProductResource extends RestaurantResource
                     SpatieMediaLibraryFileUpload::make('photo')->label(__('Photo'))->collection('photo')->image()->maxSize(5120)->imageEditor()->columnSpanFull(),
                 ]),
                 Tab::make(__('Price and tax'))->columns(3)->schema([
-                    Money::field('price_minor', 'Price')->required(),
+                    Money::field('price_minor', 'Price')->required()->live(onBlur: true),
                     Money::field('compare_at_minor', 'Was'),
-                    Money::field('cost_minor', 'Cost'),
+                    // Warn if the cost is at or above the price — selling at a loss.
+                    Money::field('cost_minor', 'Cost')->live(onBlur: true)
+                        ->helperText(function (\Filament\Schemas\Components\Utilities\Get $get): ?string {
+                            $price = Money::toMinor((string) $get('price_minor'));
+                            $cost = Money::toMinor((string) $get('cost_minor'));
+                            if ($cost > 0 && $price > 0 && $cost >= $price) {
+                                return __('You lose :amount per sale.', ['amount' => Money::format($cost - $price)]);
+                            }
+
+                            return null;
+                        }),
+                    // Default to the restaurant's default tax (e.g. GST), not "No tax".
                     Select::make('tax_id')->label(__('Tax'))->relationship('tax', 'name', fn (Builder $query) => $query->where('is_active', true))->native()
+                        ->default(fn () => \App\Models\Tax::query()->where('is_active', true)->where('is_default', true)->value('id'))
                         ->placeholder(__('No tax')),
                     TextInput::make('prep_minutes')->label(__('Preparation minutes'))->integer()->minValue(0),
                     Toggle::make('is_active')->label(__('On sale'))->default(true),

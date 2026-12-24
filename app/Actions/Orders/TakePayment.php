@@ -107,6 +107,8 @@ final class TakePayment
             $order = Order::query()->lockForUpdate()->findOrFail($payment->order_id);
             $order->forceFill(['refunded_minor' => $order->refunded_minor + $amount])->save();
             $this->refreshStatus($order);
+            // Keep the customer's spend net of refunds and claw back the proportional loyalty points.
+            app(\App\Support\Growth\Loyalty::class)->reverseForRefund($order, $amount);
 
             activity('orders')->causedBy($by)->performedOn($order)->event('order.refunded')->withProperties(['amount' => $amount, 'reason' => $reason])->log('Refund');
             DB::afterCommit(fn () => OrderRefunded::dispatch($order));

@@ -199,6 +199,47 @@ final class Loyalty
         });
     }
 
+    /**
+     * On a refund: keep the customer's spend net of refunds, and claw back the points earned for the
+     * order in proportion to the refunded share of its eligible spend (recording a reversal transaction).
+     */
+    public function reverseForRefund(Order $order, int $refundAmount): void
+    {
+        if ($order->customer_id === null || $order->is_test || $refundAmount <= 0) {
+            return;
+        }
+
+        DB::transaction(function () use ($order): void {
+            $customer = Customer::query()->lockForUpdate()->find($order->customer_id);
+            if ($customer === null) {
+                return;
+            }
+
+            // Spend, net of refunds, across the customer's completed non-test orders.
+            $customer->forceFill(['total_spent_minor' => (int) Order::query()->where('customer_id', $customer->id)
+                ->where('status', OrderStatus::Completed)->where('is_test', false)->sum(DB::raw('total_minor - refunded_minor'))])->save();
+
+            // Reverse points proportional to the total refunded so far, net of any already reversed.
+            $earned = (int) LoyaltyTransaction::query()->where('order_id', $order->id)->where('type', 'earn')->sum('points');
+            if ($earned <= 0) {
+                return;
+            }
+            $eligible = max(1, (int) $order->total_minor - (int) $order->tip_minor);
+            $shouldReverse = (int) round($earned * min((int) $order->refunded_minor, $eligible) / $eligible);
+            $alreadyReversed = -1 * (int) LoyaltyTransaction::query()->where('order_id', $order->id)->where('type', 'refund')->sum('points');
+            $delta = max(0, min($earned - $alreadyReversed, $shouldReverse - $alreadyReversed));
+            if ($delta <= 0) {
+                return;
+            }
+
+            LoyaltyTransaction::query()->create([
+                'customer_id' => $customer->id, 'type' => 'refund', 'points' => -$delta, 'order_id' => $order->id,
+                'note' => __('Reversed on refund'),
+            ]);
+            $this->apply($customer, -$delta, -$delta);
+        });
+    }
+
     public function adjust(Customer $customer, int $points, string $note, User $by): LoyaltyTransaction
     {
         return DB::transaction(function () use ($customer, $points, $note, $by): LoyaltyTransaction {

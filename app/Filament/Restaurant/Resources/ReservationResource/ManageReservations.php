@@ -14,6 +14,6 @@ class ManageReservations extends ManageRecords
 
     protected function getHeaderActions(): array
     {
-        return [CreateAction::make()->mutateDataUsing(fn (array $data): array => ReservationResource::prepare($data))];
+        return [CreateAction::make()->mutateDataUsing(fn (array $data): array => ReservationResource::guarded($data))];
     }
 }
