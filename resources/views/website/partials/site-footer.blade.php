@@ -25,6 +25,9 @@
     $tenant = tenant();
     $whiteLabel = $tenant instanceof \App\Models\Tenant && \App\Support\Tenancy\TenantPlan::grants(app(\App\Support\Tenancy\TenantPlan::class)->current($tenant), 'website.white_label');
     $newsletter = $website->setting('newsletter_enabled', $site) !== '0';
+    // Staff (cashier, waiter, kitchen, manager, owner) sign in to the back office on the central domain.
+    $staffPort = config('dinein.port');
+    $staffLoginUrl = config('dinein.scheme').'://'.config('dinein.central_domain').($staffPort ? ':'.$staffPort : '').'/login';
 @endphp
 <footer class="sf">
     <div class="ws-container sf-grid">
@@ -49,6 +52,7 @@
                 <li><a href="{{ route('tenant.site.contact') }}">{{ __('Contact') }}</a></li>
                 @if (\App\Filament\Restaurant\RestaurantResource::moduleOn('reservations'))<li><a href="{{ route('tenant.site.reservations') }}">{{ __('Reservations') }}</a></li>@endif
                 @foreach ($legal as $p)<li><a href="{{ route('tenant.site.page', $p->slug) }}">{{ $p->title }}</a></li>@endforeach
+                <li><a href="{{ $staffLoginUrl }}">{{ __('Staff login') }}</a></li>
             </ul>
         </div>
 
