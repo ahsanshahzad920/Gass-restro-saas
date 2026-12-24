@@ -25,9 +25,8 @@
     $tenant = tenant();
     $whiteLabel = $tenant instanceof \App\Models\Tenant && \App\Support\Tenancy\TenantPlan::grants(app(\App\Support\Tenancy\TenantPlan::class)->current($tenant), 'website.white_label');
     $newsletter = $website->setting('newsletter_enabled', $site) !== '0';
-    // Staff (cashier, waiter, kitchen, manager, owner) sign in to the back office on the central domain.
-    $staffPort = config('dinein.port');
-    $staffLoginUrl = config('dinein.scheme').'://'.config('dinein.central_domain').($staffPort ? ':'.$staffPort : '').'/login';
+    // Staff (owner, manager, cashier, waiter, kitchen) sign in from this restaurant's own domain.
+    $staffLoginUrl = route('tenant.staff.login');
 @endphp
 <footer class="sf">
     <div class="ws-container sf-grid">

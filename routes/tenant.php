@@ -7,6 +7,7 @@ use App\Http\Controllers\Site\CartController;
 use App\Http\Controllers\Site\CustomerAccountController;
 use App\Http\Controllers\Site\CustomerAuthController;
 use App\Http\Controllers\Site\MenuLinkController;
+use App\Http\Controllers\Site\StaffLoginController;
 use App\Http\Controllers\Site\TableMenuController;
 use App\Http\Controllers\Site\WebsiteController;
 use App\Http\Controllers\Site\WebsiteFormController;
@@ -80,6 +81,11 @@ Route::get('checkout', CheckoutPage::class)->name('site.checkout');
 Route::get('order/{reference}', OrderStatusPage::class)->where('reference', '[0-9A-Za-z-]{6,24}')->middleware('throttle:60,1')->name('site.order');
 // Old link: /order (with ?table, ?add, ?cat) is now /menu.
 Route::get('order', [MenuLinkController::class, 'order'])->name('order');
+
+// Staff sign-in from the restaurant's own domain (subdomain or custom domain). Credentials are checked
+// here; the back office itself opens on the central domain via a signed hand-off (see StaffLoginController).
+Route::get('staff-login', [StaffLoginController::class, 'show'])->name('staff.login');
+Route::post('staff-login', [StaffLoginController::class, 'login'])->middleware('throttle:login')->name('staff.login.store');
 
 Route::middleware('guest:customer')->group(function (): void {
     Route::get('login', [CustomerAuthController::class, 'showLogin'])->name('login');

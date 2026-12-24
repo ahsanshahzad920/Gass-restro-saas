@@ -20,8 +20,7 @@
         <div class="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-4">
             <a href="{{ route('tenant.home') }}" class="truncate font-display text-xl font-extrabold">{{ tenant()->name }}</a>
             <div class="flex shrink-0 items-center gap-2">
-                @php($staffPort = config('dinein.port'))
-                <a href="{{ config('dinein.scheme').'://'.config('dinein.central_domain').($staffPort ? ':'.$staffPort : '').'/login' }}" class="btn btn-quiet">{{ __('Staff login') }}</a>
+                <a href="{{ route('tenant.staff.login') }}" class="btn btn-quiet">{{ __('Staff login') }}</a>
                 <a href="{{ auth('customer')->check() ? route('tenant.account') : route('tenant.login') }}" class="btn btn-quiet">{{ auth('customer')->check() ? __('My account') : __('Sign in') }}</a>
             </div>
         </div>

@@ -39,7 +39,7 @@ class CustomerAuthController extends Controller
             // A staff/admin account (in the users table, not customers) can't use the storefront login —
             // point them to the back office instead of a generic "credentials don't match".
             if (\App\Models\User::query()->where('email', Str::lower($data['email']))->exists()) {
-                return back()->withInput($request->only('email'))->with('staff_login_url', $this->backOfficeLoginUrl());
+                return back()->withInput($request->only('email'))->with('staff_login_url', route('tenant.staff.login'));
             }
 
             throw ValidationException::withMessages(['email' => __('auth.failed')]);
@@ -48,14 +48,6 @@ class CustomerAuthController extends Controller
         $request->session()->regenerate();
 
         return redirect()->intended(route('tenant.account', absolute: false));
-    }
-
-    /** The staff/back-office sign-in page on the central domain. */
-    private function backOfficeLoginUrl(): string
-    {
-        $port = config('dinein.port');
-
-        return config('dinein.scheme').'://'.config('dinein.central_domain').($port ? ':'.$port : '').'/login';
     }
 
     public function showRegister(): View

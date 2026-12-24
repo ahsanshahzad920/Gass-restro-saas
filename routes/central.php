@@ -23,6 +23,7 @@ use App\Http\Controllers\Panel\DashboardController;
 use App\Http\Controllers\Panel\DomainController;
 use App\Http\Controllers\Panel\StaffController;
 use App\Http\Controllers\PlatformAccountController;
+use App\Http\Controllers\StaffSsoController;
 use App\Http\Controllers\StyleguideController;
 use App\Http\Controllers\ThemePreviewController;
 use App\Http\Middleware\MaintenanceWindows;
@@ -59,6 +60,10 @@ Route::middleware(['signed', 'throttle:20,1'])->group(function (): void {
     Route::get('platform/invite/{user}/{token}', [PlatformAccountController::class, 'showInvite'])->name('platform.invite');
     Route::post('platform/invite/{user}/{token}', [PlatformAccountController::class, 'acceptInvite'])->name('platform.invite.accept');
 });
+
+// Staff signing in from a restaurant's own domain are handed off here with a short-lived signed URL,
+// which this endpoint verifies before logging them into the back office (see Site\StaffLoginController).
+Route::get('back-office/sso', [StaffSsoController::class, 'login'])->middleware(['signed', 'throttle:login'])->name('back-office.sso');
 Route::middleware(['auth:web', 'throttle:20,1'])->group(function (): void {
     Route::get('platform/impersonate/{user}', [PlatformAccountController::class, 'impersonate'])->middleware('signed')->name('platform.impersonate');
     Route::post('platform/impersonate/stop', [PlatformAccountController::class, 'stopImpersonating'])->name('platform.impersonate.stop');
