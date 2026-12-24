@@ -18,6 +18,16 @@ use App\Livewire\Site\OrderStatusPage;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
 
+// The back office lives on the central domain. A staff member who opens a /manage/* link on the
+// restaurant's own domain is sent to the same path on the central panel instead of hitting a 404.
+Route::get('manage/{path?}', function (?string $path = null) {
+    $port = config('dinein.port');
+    $base = config('dinein.scheme').'://'.config('dinein.central_domain').($port ? ':'.$port : '');
+    $query = request()->getQueryString();
+
+    return redirect()->away($base.'/manage'.($path !== null && $path !== '' ? '/'.$path : '').($query ? '?'.$query : ''));
+})->where('path', '.*')->name('manage.redirect');
+
 // The restaurant's public website (themes). Off: these pages lead to the default online menu.
 Route::middleware(ServeWebsite::class)->group(function (): void {
     Route::get('/', [WebsiteController::class, 'home'])->name('home');
