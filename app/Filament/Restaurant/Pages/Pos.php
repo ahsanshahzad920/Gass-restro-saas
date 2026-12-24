@@ -920,6 +920,40 @@ class Pos extends Page
         Notification::make()->success()->title(__('Order #:n accepted', ['n' => $accepted->daily_number]))->send();
     }
 
+    /**
+     * Close out a settled order from the POS: walk it to Completed so it leaves the live board and its
+     * table is freed (ChangeOrderStatus frees the table on a final status). Payment alone never completes
+     * an order — the kitchen flow does — so this gives the counter an explicit "we're done here" action.
+     */
+    public function completeOrder(): void
+    {
+        abort_unless(auth()->user()?->can('orders.status'), 403);
+        $order = $this->order() ?? throw ValidationException::withMessages(['status' => __('Choose an order to complete.')]);
+
+        if (in_array($order->status, [OrderStatus::Completed, OrderStatus::Cancelled], true)) {
+            return;
+        }
+        if ($order->balanceDue() > 0) {
+            throw ValidationException::withMessages(['status' => __('Take the payment before closing the order.')]);
+        }
+
+        $by = $this->operator() ?? auth()->user();
+
+        // Step through the allowed transitions to Completed (dine-in/pickup: … → Ready → Completed;
+        // delivery: … → Ready → Out for delivery → Completed). Each step is guarded by ChangeOrderStatus.
+        $guard = 0;
+        while (! in_array($order->status, [OrderStatus::Completed, OrderStatus::Cancelled], true) && $guard++ < 8) {
+            $next = collect($order->status->nextStatuses($order->type))->first(fn (OrderStatus $s): bool => $s !== OrderStatus::Cancelled);
+            if ($next === null) {
+                break;
+            }
+            app(ChangeOrderStatus::class)->handle($order, $next, $by);
+            $order = $order->refresh();
+        }
+
+        Notification::make()->success()->title(__('Order #:n completed', ['n' => $order->daily_number]))->send();
+    }
+
     /** Reject an incoming order with a reason (cancels it). */
     public function rejectOrder(int $id, string $reason): void
     {

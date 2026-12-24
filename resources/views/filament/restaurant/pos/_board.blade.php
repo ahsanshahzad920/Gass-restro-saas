@@ -120,6 +120,9 @@
                 @if ($loaded->payments()->exists()) @can('orders.refund')<button type="button" class="btn btn-quiet btn-small min-h-11" x-on:click="modal = 'refund'">{{ __('Refund') }}</button>@endcan @endif
                 @if ($settled)
                     <button type="button" class="btn btn-quiet btn-small min-h-11" x-on:click="window.posPrint(@js(route('panel.orders.receipt', [tenant()->slug, $loaded->id]).'?reprint=1'))"><x-ui.icon name="printer" class="size-4" />{{ __('Reprint') }}</button>
+                    @if (! in_array($loaded->status->value, ['completed', 'cancelled'], true)) @can('orders.status')
+                        <button type="button" class="btn btn-quiet btn-small min-h-11" wire:click="completeOrder" wire:confirm="{{ $loaded->dining_table_id ? __('Complete this order and free the table?') : __('Complete this order?') }}"><x-ui.icon name="check-check" class="size-4" />{{ __('Complete order') }}</button>
+                    @endcan @endif
                     <button type="button" class="btn btn-primary ms-auto min-h-12" wire:click="newOrder">{{ __('New order') }}</button>
                 @else
                     <button type="button" class="btn btn-primary ms-auto min-h-14 flex-1 whitespace-nowrap text-lg" wire:click="startPayment">{{ $loaded->total_minor - $this->due($loaded) > 0 && $this->due($loaded) > 0 ? __('Pay balance due') : __('Pay & Fire') }} · {{ $money($this->due($loaded)) }}</button>
