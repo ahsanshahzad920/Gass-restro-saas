@@ -18,17 +18,18 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int $branch_id
  * @property string $name
  * @property bool $is_active
+ * @property int $paper_width
  */
 class Register extends Model
 {
     use BelongsToTenant, SoftDeletes;
 
-    protected $fillable = ['branch_id', 'name', 'is_active'];
+    protected $fillable = ['branch_id', 'name', 'is_active', 'paper_width'];
 
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['is_active' => 'boolean'];
+        return ['is_active' => 'boolean', 'paper_width' => 'integer'];
     }
 
     /** @return BelongsTo<Branch, $this> */

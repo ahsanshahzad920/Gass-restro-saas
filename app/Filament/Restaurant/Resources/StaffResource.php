@@ -22,6 +22,7 @@ use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
+use Filament\Support\Exceptions\Halt;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -87,15 +88,24 @@ class StaffResource extends RestaurantResource
                             ->options(fn (): array => Branch::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id')->all()),
                     ])
                     ->action(function (Membership $m, array $data): void {
-                        $roles = app(AssignableRoles::class);
-                        foreach ($data['roles'] as $name) {
-                            $role = $roles->find($name);
-                            if ($role === null || ! $roles->mayGrant(auth()->user(), $role)) {
-                                throw ValidationException::withMessages(['roles' => __('You cannot give someone this role.')]);
+                        // Guard failures here (an un-grantable role, or stripping the last Owner) throw a
+                        // ValidationException whose key doesn't map to the nested action-modal field path, so
+                        // Filament can't show it and the modal sat silent. Surface it as a toast and halt.
+                        try {
+                            $roles = app(AssignableRoles::class);
+                            foreach ($data['roles'] as $name) {
+                                $role = $roles->find($name);
+                                if ($role === null || ! $roles->mayGrant(auth()->user(), $role)) {
+                                    throw ValidationException::withMessages(['roles' => __('You cannot give someone this role.')]);
+                                }
                             }
+                            app(ChangeStaffRoles::class)->roles($m, array_values($data['roles']), auth()->user());
+                            app(BranchAccess::class)->limit($m, array_map(intval(...), $data['branches'] ?? []));
+                        } catch (ValidationException $e) {
+                            Notification::make()->danger()->title(collect($e->errors())->flatten()->first())->send();
+
+                            throw new Halt;
                         }
-                        app(ChangeStaffRoles::class)->roles($m, array_values($data['roles']), auth()->user());
-                        app(BranchAccess::class)->limit($m, array_map(intval(...), $data['branches'] ?? []));
                         Notification::make()->success()->title(__('Access saved'))->send();
                     }),
                 Action::make('pin')->label(__('Set POS PIN'))->icon('lucide-key-round')
@@ -122,7 +132,14 @@ class StaffResource extends RestaurantResource
                     ->requiresConfirmation()
                     ->action(function (Membership $m): void {
                         $next = $m->status === MembershipStatus::Active ? MembershipStatus::Disabled : MembershipStatus::Active;
-                        app(ChangeStaffRoles::class)->status($m, $next, auth()->user());
+                        // Suspending the last active Owner is refused in ChangeStaffRoles; show that as a toast.
+                        try {
+                            app(ChangeStaffRoles::class)->status($m, $next, auth()->user());
+                        } catch (ValidationException $e) {
+                            Notification::make()->danger()->title(collect($e->errors())->flatten()->first())->send();
+
+                            throw new Halt;
+                        }
                         if ($next !== MembershipStatus::Active) {
                             app(SignOutEverywhere::class)->handle($m->user()->firstOrFail(), auth()->user());
                         }

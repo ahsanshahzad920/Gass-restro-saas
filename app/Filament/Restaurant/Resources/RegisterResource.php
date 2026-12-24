@@ -22,11 +22,13 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Schema;
+use Filament\Support\Exceptions\Halt;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Support\HtmlString;
+use Illuminate\Validation\ValidationException;
 use UnitEnum;
 
 class RegisterResource extends RestaurantResource
@@ -58,6 +60,9 @@ class RegisterResource extends RestaurantResource
         return $schema->columns(3)->components([
             FloorResource::branchField(),
             TextInput::make('name')->label(__('Name'))->required()->maxLength(64)->placeholder(__('Front counter')),
+            Select::make('paper_width')->label(__('Receipt paper'))->native()->default(80)
+                ->options([80 => __('80 mm'), 58 => __('58 mm')])
+                ->helperText(__('The width of this till\'s receipt printer.')),
             Toggle::make('is_active')->label(__('In use'))->default(true),
         ]);
     }
@@ -82,7 +87,13 @@ class RegisterResource extends RestaurantResource
                     ->visible(fn (Register $r): bool => $can('register.open') && $r->is_active && $r->openSession() === null)
                     ->schema([Money::field('float', 'Opening float')->required()->default(20000)])
                     ->action(function (Register $r, array $data): void {
-                        app(RegisterSessions::class)->open($r, (int) $data['float'], auth()->user());
+                        try {
+                            app(RegisterSessions::class)->open($r, (int) $data['float'], auth()->user());
+                        } catch (ValidationException $e) {
+                            Notification::make()->danger()->title(collect($e->errors())->flatten()->first())->send();
+
+                            throw new Halt;
+                        }
                         Notification::make()->success()->title(__('Register open'))->send();
                     }),
                 ActionGroup::make([
@@ -95,7 +106,13 @@ class RegisterResource extends RestaurantResource
                             TextInput::make('note')->label(__('Note'))->maxLength(200),
                         ])
                         ->action(function (Register $r, array $data): void {
-                            app(RegisterSessions::class)->move($r->openSession() ?? abort(404), $data['type'], (int) $data['amount'], isset($data['reason_id']) ? (int) $data['reason_id'] : null, $data['note'] ?? null, auth()->user());
+                            try {
+                                app(RegisterSessions::class)->move($r->openSession() ?? abort(404), $data['type'], (int) $data['amount'], isset($data['reason_id']) ? (int) $data['reason_id'] : null, $data['note'] ?? null, auth()->user());
+                            } catch (ValidationException $e) {
+                                Notification::make()->danger()->title(collect($e->errors())->flatten()->first())->send();
+
+                                throw new Halt;
+                            }
                             Notification::make()->success()->title(__('Cash recorded'))->send();
                         }),
                     Action::make('xReport')->label(__('X report'))->icon('lucide-file-text')->modalSubmitAction(false)
@@ -107,9 +124,18 @@ class RegisterResource extends RestaurantResource
                         ->visible(fn (Register $r): bool => $can('register.close') && $r->openSession() !== null)
                         ->schema([Money::field('counted', 'Cash counted')->required(), Textarea::make('notes')->label(__('Notes'))->rows(2)->maxLength(500)])
                         ->action(function (Register $r, array $data): void {
-                            $session = app(RegisterSessions::class)->close($r->openSession() ?? abort(404), (int) $data['counted'], auth()->user(), $data['notes'] ?? null);
+                            try {
+                                $session = app(RegisterSessions::class)->close($r->openSession() ?? abort(404), (int) $data['counted'], auth()->user(), $data['notes'] ?? null);
+                            } catch (ValidationException $e) {
+                                Notification::make()->danger()->title(collect($e->errors())->flatten()->first())->send();
+
+                                throw new Halt;
+                            }
                             Notification::make()->success()->title(__('Register closed'))
-                                ->body(__('Difference: :amount', ['amount' => Money::format((int) $session->variance_minor)]))->persistent()->send();
+                                ->body(__('Difference: :amount', ['amount' => Money::format((int) $session->variance_minor)]))
+                                ->actions([Action::make('printZ')->label(__('Print Z report'))->icon('lucide-printer')
+                                    ->url(route('panel.registers.report', [tenant()->slug, $session->id]), shouldOpenInNewTab: true)])
+                                ->persistent()->send();
                         }),
                     EditAction::make(),
                     DeleteAction::make(),

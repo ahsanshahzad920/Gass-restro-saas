@@ -16,13 +16,13 @@ use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
+use Filament\Support\Exceptions\Halt;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rules\Unique;
-use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
@@ -118,8 +118,13 @@ class Roles extends Page implements HasTable
                     ->visible(fn (Role $role): bool => $can('delete') && $custom($role))
                     ->requiresConfirmation()
                     ->action(function (Role $role): void {
+                        // A confirmation action has no form field, so a ValidationException here would be
+                        // swallowed (modal just closes, nothing deleted, no message). Toast and halt instead.
                         if (DB::table('model_has_roles')->where('role_id', $role->id)->exists()) {
-                            throw ValidationException::withMessages(['role' => __('Someone still has this role. Give them another role first.')]);
+                            Notification::make()->danger()->title(__('Still in use'))
+                                ->body(__('Someone still has this role. Give them another role first.'))->send();
+
+                            throw new Halt;
                         }
                         $role->delete();
                         Notification::make()->success()->title(__('Role deleted'))->send();

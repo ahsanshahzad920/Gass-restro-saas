@@ -27,7 +27,7 @@ return [
     'notifications' => ['orders.new_online' => 'A new online or table order arrives'],
     'grants' => [
         'manager' => '*',
-        'cashier' => ['orders.viewAny', 'orders.view', 'orders.create', 'orders.status', 'payments.viewAny', 'payments.create', 'finance.view'],
+        'cashier' => ['orders.viewAny', 'orders.view', 'orders.create', 'orders.status', 'payments.viewAny', 'payments.create'],
         'waiter' => ['orders.viewAny', 'orders.view', 'orders.create', 'orders.status'],
         'kitchen' => ['orders.viewAny', 'orders.view', 'orders.status'],
         'accountant' => ['orders.viewAny', 'orders.view', 'orders.export', 'payments.viewAny', 'payments.view', 'payments.export', 'finance.view'],

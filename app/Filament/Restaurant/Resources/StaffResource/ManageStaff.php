@@ -20,7 +20,9 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ManageRecords;
+use Filament\Support\Exceptions\Halt;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 class ManageStaff extends ManageRecords
 {
@@ -44,7 +46,15 @@ class ManageStaff extends ManageRecords
                 ->action(function (array $data): void {
                     $tenant = tenant();
                     assert($tenant instanceof Tenant);
-                    app(InviteStaff::class)->handle($tenant, auth()->user(), $data['email'], $data['role'], $data['branches'] === [] ? null : array_map(intval(...), $data['branches']));
+                    // InviteStaff refuses an un-grantable role or an address that already works here; its
+                    // ValidationException key doesn't map to the nested modal field, so surface it as a toast.
+                    try {
+                        app(InviteStaff::class)->handle($tenant, auth()->user(), $data['email'], $data['role'], $data['branches'] === [] ? null : array_map(intval(...), $data['branches']));
+                    } catch (ValidationException $e) {
+                        Notification::make()->danger()->title(collect($e->errors())->flatten()->first())->send();
+
+                        throw new Halt;
+                    }
                     Notification::make()->success()->title(__('Invitation sent'))->body(__('The link works for :days days.', ['days' => config('dinein.invitation_days')]))->send();
                 }),
             Action::make('import')->label(__('Import'))->icon('lucide-upload')->color('gray')

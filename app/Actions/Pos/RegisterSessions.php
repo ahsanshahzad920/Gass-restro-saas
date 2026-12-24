@@ -70,14 +70,45 @@ final class RegisterSessions
 
         $byMethod = fn (\Illuminate\Support\Collection $rows, string $amount) => $rows->groupBy('method')->map(fn ($g) => (int) $g->sum($amount))->all();
 
+        // What's still owed on the session's orders, so Gross sales reconciles with takings:
+        // gross = takings (payments − refunds) + unpaid. Captured per order = its payments less its refunds.
+        $orderOfPayment = $payments->pluck('order_id', 'id');
+        $capturedByOrder = [];
+        foreach ($payments as $payment) {
+            $capturedByOrder[$payment->order_id] = ($capturedByOrder[$payment->order_id] ?? 0) + (int) $payment->amount_minor;
+        }
+        foreach ($refunds as $refund) {
+            $orderId = $orderOfPayment[$refund->order_payment_id] ?? null;
+            if ($orderId !== null) {
+                $capturedByOrder[$orderId] = ($capturedByOrder[$orderId] ?? 0) - (int) $refund->amount_minor;
+            }
+        }
+        $unpaid = 0;
+        $unpaidOrders = 0;
+        foreach ($orders as $order) {
+            $due = (int) $order->total_minor - ($capturedByOrder[$order->id] ?? 0);
+            if ($due > 0) {
+                $unpaid += $due;
+                $unpaidOrders++;
+            }
+        }
+
+        $gross = (int) $orders->sum('total_minor');
+        $discounts = (int) $orders->sum('discount_minor');
+        $refundsTotal = (int) $refunds->sum('amount_minor');
+
         return [
             'float' => $session->opening_float_minor, 'cash_sales' => $cash, 'cash_refunds' => $cashRefunds, 'movements_in' => $in, 'movements_out' => $out,
             'expected' => $session->opening_float_minor + $cash - $cashRefunds + $in - $out,
             'card' => (int) $payments->where('method', 'card')->sum('amount_minor'), 'orders' => $orders->count(),
             // Z report extras.
-            'gross_sales' => (int) $orders->sum('total_minor'),
+            'gross_sales' => $gross,
             'tips' => (int) $orders->sum('tip_minor'),
-            'discounts' => (int) $orders->sum('discount_minor'),
+            'discounts' => $discounts,
+            'refunds_total' => $refundsTotal,
+            'net_sales' => $gross - $discounts - $refundsTotal,
+            'unpaid' => $unpaid,
+            'unpaid_orders' => $unpaidOrders,
             'payments_by_method' => $byMethod($payments, 'amount_minor'),
             'refunds_by_method' => $refunds->groupBy(fn ($r) => $methodOf[$r->order_payment_id] ?? 'other')->map(fn ($g) => (int) $g->sum('amount_minor'))->all(),
             'sales_by_type' => $orders->groupBy('type')->map(fn ($g) => (int) $g->sum('total_minor'))->mapWithKeys(fn ($t, $k) => [(string) ($k instanceof \BackedEnum ? $k->value : $k) => $t])->all(),

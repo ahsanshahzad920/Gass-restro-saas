@@ -104,6 +104,8 @@ class Settings extends Page
             $source = app(TenantSettings::class)->source($key, $branch);
             $field = $this->input($this->field($key), $setting)
                 ->label(__((string) ($setting['label'] ?? $key)))
+                // The manifest's explanatory `help` was being dropped — surface it under the field.
+                ->helperText(isset($setting['help']) ? __((string) $setting['help']) : null)
                 ->hint(match ($source) {
                     'branch' => __('Set for this branch'),
                     'restaurant' => $branch === null ? __('Set for the restaurant') : __('From the restaurant'),
