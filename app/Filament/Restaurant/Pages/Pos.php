@@ -1179,6 +1179,11 @@ class Pos extends Page
         }
 
         $order = $this->order() ?? throw ValidationException::withMessages(['cart' => __('Add dishes or choose an open order first.')]);
+        if ($order->balanceDue() <= 0) {
+            Notification::make()->info()->title(__('This order is already paid.'))->send();
+
+            return;
+        }
         $this->payAmount = $this->major($this->due($order));
         $this->payMethod = 'cash';
         $this->paidReference = null;
@@ -1300,7 +1305,7 @@ class Pos extends Page
 
     public function due(Order $order): int
     {
-        return max(0, $order->total_minor - app(TakePayment::class)->paid($order));
+        return $order->balanceDue(); // single source of truth (Order model)
     }
 
     /** @return Collection<int, Order> */
@@ -1316,6 +1321,7 @@ class Pos extends Page
         $term = trim($this->orderSearch);
 
         return Order::query()->where('branch_id', $branch?->id)
+            ->with('payments') // payment badges read captured payments; eager-load to avoid N+1
             ->whereHas('items', fn ($q) => $q->where('kitchen_status', '!=', 'void'))
             ->where(fn ($q) => $q
                 ->whereNotIn('status', [OrderStatus::Completed, OrderStatus::Cancelled])
@@ -1426,20 +1432,33 @@ class Pos extends Page
         }
         $this->cardReference = '';
         $this->splitItems = [];
-        $this->payKey = null;
+        // Fresh key for any next payment; a double-fire of THIS submit already deduped on the old key
+        // inside TakePayment (row lock + idempotency key), so a second $85 can never be recorded.
+        $this->payKey = (string) \Illuminate\Support\Str::uuid();
 
-        $due = $this->due($order);
+        // Recompute the balance from a fresh read: $order was loaded (with its payments) before this
+        // payment was inserted, so its loaded relation is stale. Reloading avoids falsely taking the
+        // "part paid" branch (which left the modal open on a fully-paid order).
+        $order->load('payments');
         $change = $this->payMethod === 'cash' ? max(0, $tendered - $payment->amount_minor) : 0;
 
-        if ($due <= 0) {
-            // Payment never advances the kitchen/fulfilment status: the ticket stays on the KDS until
-            // the kitchen bumps it, and the order completes (and frees the table) through ChangeOrderStatus.
+        if ($order->balanceDue() <= 0) {
+            // Settled. Close the modal and confirm with a toast; the order panel then shows "Paid in full".
+            // Payment never advances the kitchen/fulfilment status: the ticket stays on the KDS until the
+            // kitchen bumps it, and the order completes (and frees the table) through ChangeOrderStatus.
             $this->paidReference = $order->reference;
             $this->paidChange = $change;
             $this->payAmount = null;
+            $this->payKey = null;
+            $this->dispatch('close-pos-modal');
+            Notification::make()->success()
+                ->title($change > 0
+                    ? __('Paid :amount · change :change', ['amount' => Money::format($payment->amount_minor), 'change' => Money::format($change)])
+                    : __('Paid :amount', ['amount' => Money::format($payment->amount_minor)]))
+                ->send();
         } else {
-            $this->payAmount = $this->major($due);
-            Notification::make()->info()->title(__('Part paid. :amount still due.', ['amount' => Money::format($due)]))->send();
+            $this->payAmount = $this->major($order->balanceDue());
+            Notification::make()->info()->title(__('Part paid. :amount still due.', ['amount' => Money::format($order->balanceDue())]))->send();
         }
     }
 

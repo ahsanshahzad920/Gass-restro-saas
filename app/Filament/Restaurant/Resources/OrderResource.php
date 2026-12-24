@@ -81,12 +81,20 @@ class OrderResource extends RestaurantResource
         return $table
             ->defaultSort('placed_at', 'desc')
             ->poll('15s')
-            ->modifyQueryUsing(fn ($query) => $query->with(['branch', 'customer']))
+            ->modifyQueryUsing(fn ($query) => $query->with(['branch', 'customer', 'payments']))
+            ->searchDebounce('400ms')
             ->columns([
                 TextColumn::make('daily_number')->label('#')->formatStateUsing(fn ($state): string => $state ? '#'.str_pad((string) $state, 2, '0', STR_PAD_LEFT) : '—')
                     ->description(fn (Order $r): ?string => $r->reference)->searchable(['reference']),
-                TextColumn::make('customer_name')->label(__('Customer'))->state(fn (Order $r): string => $r->customer->name ?? $r->customer_name ?? ($r->table_name ? __('Table :name', ['name' => $r->table_name]) : '—')),
+                // Search matches the customer's name/phone and the order's own saved name, alongside the
+                // order number/code (reference) from the column above.
+                TextColumn::make('customer_name')->label(__('Customer'))->state(fn (Order $r): string => $r->customer->name ?? $r->customer_name ?? ($r->table_name ? __('Table :name', ['name' => $r->table_name]) : '—'))
+                    ->searchable(query: fn (\Illuminate\Database\Eloquent\Builder $query, string $search): \Illuminate\Database\Eloquent\Builder => $query->where(fn (\Illuminate\Database\Eloquent\Builder $q) => $q
+                        ->where('customer_name', 'like', "%{$search}%")
+                        ->orWhere('customer_phone', 'like', "%{$search}%")
+                        ->orWhereHas('customer', fn (\Illuminate\Database\Eloquent\Builder $c) => $c->where('name', 'like', "%{$search}%")->orWhere('phone', 'like', "%{$search}%")))),
                 TextColumn::make('type')->label(__('Type'))->badge()->color('gray')->formatStateUsing(fn (OrderType $state): string => __(ucfirst(str_replace('_', ' ', $state->value)))),
+                TextColumn::make('is_test')->label(__('Test'))->badge()->color('warning')->formatStateUsing(fn ($state): string => $state ? __('Test') : ''),
                 TextColumn::make('channel')->label(__('From'))->formatStateUsing(fn (OrderChannel $state): string => match ($state) {
                     OrderChannel::TableQr => __('Table QR'), OrderChannel::Pos => __('POS'), OrderChannel::Website => __('Website'), OrderChannel::Api => __('Delivery app'),
                 })->toggleable(),
@@ -95,9 +103,17 @@ class OrderResource extends RestaurantResource
                     ->color(fn (OrderStatus $state): string => match ($state) {
                         OrderStatus::Completed => 'success', OrderStatus::Cancelled => 'danger', OrderStatus::Ready => 'info', OrderStatus::New, OrderStatus::AwaitingPayment => 'warning', default => 'gray',
                     }),
-                TextColumn::make('payment_status')->label(__('Payment'))->badge()
-                    ->formatStateUsing(fn (PaymentStatus $state): string => __(ucfirst(str_replace('_', ' ', $state->value))))
-                    ->color(fn (PaymentStatus $state): string => $state === PaymentStatus::Paid ? 'success' : ($state === PaymentStatus::Pending ? 'warning' : 'gray')),
+                // Computed payment state (single source of truth on the Order model), shown as an
+                // icon + coloured badge consistent with the POS/KDS/Hub payment tags.
+                TextColumn::make('payment_state')->label(__('Payment'))->badge()
+                    ->state(fn (Order $r): string => $r->paymentState())
+                    ->formatStateUsing(fn (string $state, Order $r): string => $r->paymentStateLabel())
+                    ->icon(fn (string $state): string => match ($state) {
+                        'paid' => 'lucide-check', 'part_paid' => 'lucide-coins', 'unpaid' => 'lucide-circle-alert', default => 'lucide-undo-2',
+                    })
+                    ->color(fn (string $state): string => match ($state) {
+                        'paid' => 'success', 'part_paid' => 'warning', 'unpaid' => 'danger', default => 'gray',
+                    }),
                 Money::column('total_minor', 'Total'),
                 TextColumn::make('branch.name')->label(__('Branch'))->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('placed_at')->label(__('Placed'))->dateTime()->sortable(),

@@ -114,6 +114,7 @@ class Order extends Model
         return [
             'type' => OrderType::class,
             'channel' => OrderChannel::class,
+            'is_test' => 'boolean',
             'status' => OrderStatus::class,
             'payment_status' => PaymentStatus::class,
             'payment_gateway' => PaymentGateway::class,
@@ -193,6 +194,67 @@ class Order extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(OrderPayment::class);
+    }
+
+    /**
+     * Single source of truth for an order's money position, in integer minor units. Everything that shows
+     * a payment badge or balance (POS order list + panel, Tables, /orders, KDS, receipt) must use these,
+     * never its own sum. Uses the loaded `payments` relation when present to avoid N+1 in lists.
+     */
+    public function capturedMinor(): int
+    {
+        $paid = \App\Enums\PaymentStatus::Paid;
+
+        return (int) ($this->relationLoaded('payments')
+            ? $this->payments->where('status', $paid)->sum('amount_minor')
+            : $this->payments()->where('status', $paid)->sum('amount_minor'));
+    }
+
+    /** Amount still to collect = total − captured payments (never negative). */
+    public function balanceDue(): int
+    {
+        return max(0, (int) $this->total_minor - $this->capturedMinor());
+    }
+
+    /** unpaid | part_paid | paid | part_refunded | refunded — derived, not the stored column. */
+    public function paymentState(): string
+    {
+        $captured = $this->capturedMinor();
+        $refunded = (int) $this->refunded_minor;
+        $total = (int) $this->total_minor;
+
+        return match (true) {
+            $refunded > 0 && $refunded >= $captured && $captured > 0 => 'refunded',
+            $refunded > 0 => 'part_refunded',
+            $captured <= 0 => $total > 0 ? 'unpaid' : 'paid',
+            $captured < $total => 'part_paid',
+            default => 'paid',
+        };
+    }
+
+    /** Human label for the payment state (e.g. "$12.50 due" for a part payment). */
+    public function paymentStateLabel(): string
+    {
+        $fmt = fn (int $m): string => \App\Filament\Restaurant\Concerns\Money::format($m);
+
+        return match ($this->paymentState()) {
+            'unpaid' => $this->balanceDue() > 0 ? __('Unpaid · :amount', ['amount' => $fmt($this->balanceDue())]) : __('Unpaid'),
+            'part_paid' => __('Part-paid · :amount due', ['amount' => $fmt($this->balanceDue())]),
+            'part_refunded' => __('Part-refunded'),
+            'refunded' => __('Refunded'),
+            default => __('Paid'),
+        };
+    }
+
+    /** Badge colour token for the payment state. */
+    public function paymentStateColor(): string
+    {
+        return match ($this->paymentState()) {
+            'unpaid' => 'danger',
+            'part_paid' => 'warning',
+            'paid' => 'success',
+            default => 'gray', // refunded / part_refunded
+        };
     }
 
     /** @return HasMany<Review, $this> */
