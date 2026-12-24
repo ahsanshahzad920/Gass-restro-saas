@@ -6,6 +6,7 @@ use App\Http\Controllers\Account\ExportDownloadController;
 use App\Http\Controllers\Account\InvitationController;
 use App\Http\Controllers\Account\SecurityController;
 use App\Http\Controllers\Admin\RestaurantController;
+use App\Http\Controllers\Print\ReceiptController;
 use App\Http\Controllers\Billing\CheckoutReturnController;
 use App\Http\Controllers\Billing\InvoiceController;
 use App\Http\Controllers\Billing\WebhookController as BillingWebhookController;
@@ -135,6 +136,12 @@ Route::middleware(['auth:web', 'auth.session', 'account.active'])->group(functio
             Route::delete('staff/invitations/{invitation}', [StaffController::class, 'revoke'])->name('staff.revoke');
             Route::put('staff/{membership}', [StaffController::class, 'toggle'])->name('staff.toggle');
             Route::put('staff-security', [StaffController::class, 'security'])->name('staff.security');
+        });
+
+        // Thermal print views (receipt + kitchen ticket), loaded by the POS in a hidden iframe.
+        Route::middleware('can:orders.view')->group(function (): void {
+            Route::get('orders/{order}/receipt', [ReceiptController::class, 'receipt'])->name('orders.receipt');
+            Route::get('orders/{order}/kitchen-ticket', [ReceiptController::class, 'kitchen'])->name('orders.kitchen-ticket');
         });
 
         Route::middleware('can:domains.manage')->group(function (): void {
