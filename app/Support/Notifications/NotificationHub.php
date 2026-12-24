@@ -89,6 +89,38 @@ final readonly class NotificationHub
         return $events;
     }
 
+    /**
+     * Who is a plausible recipient of each event: the event is only offered to someone who holds one of
+     * the listed permissions. Unlisted events (e.g. the personal "export is ready") are shown to everyone.
+     * This keeps, say, the kitchen's preferences to kitchen events (new tickets, low stock) only.
+     *
+     * @var array<string, list<string>>
+     */
+    private const AUDIENCE = [
+        'orders.new_online' => ['orders.viewAny', 'kds.use', 'pos.use'],
+        'website.call_waiter' => ['orders.viewAny', 'pos.use'],
+        'reservations.new' => ['reservations.viewAny'],
+        'stock.low' => ['stock.adjust', 'ingredients.viewAny'],
+        'staff.joined' => ['staff.viewAny'],
+        'website.contact' => ['website.viewAny'],
+        'assistant.handoff' => ['orders.viewAny', 'pos.use'],
+    ];
+
+    /**
+     * The events this user may choose to receive, by their role's permissions.
+     *
+     * @return array<string, string>
+     */
+    public function eventsFor(User $user): array
+    {
+        return array_filter(
+            $this->events(),
+            fn (string $label, string $event): bool => ! isset(self::AUDIENCE[$event])
+                || collect(self::AUDIENCE[$event])->contains(fn (string $permission): bool => $user->can($permission)),
+            ARRAY_FILTER_USE_BOTH,
+        );
+    }
+
     /** @return list<string> */
     public function channelsFor(User $user, string $event): array
     {

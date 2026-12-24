@@ -41,7 +41,7 @@ class MyNotifications extends Page
         $hub = app(NotificationHub::class);
         $values = [];
 
-        foreach (array_keys($hub->events()) as $event) {
+        foreach (array_keys($hub->eventsFor(auth()->user())) as $event) {
             $values[md5($event)] = $hub->channelsFor(auth()->user(), $event);
         }
 
@@ -52,7 +52,7 @@ class MyNotifications extends Page
     {
         $fields = [];
 
-        foreach (app(NotificationHub::class)->events() as $event => $label) {
+        foreach (app(NotificationHub::class)->eventsFor(auth()->user()) as $event => $label) {
             $fields[] = CheckboxList::make(md5($event))->label($label)->columns(2)
                 ->options(['database' => __('In the bell'), 'mail' => __('By email')]);
         }
@@ -64,7 +64,7 @@ class MyNotifications extends Page
     {
         $state = $this->form->getState();
 
-        foreach (array_keys(app(NotificationHub::class)->events()) as $event) {
+        foreach (array_keys(app(NotificationHub::class)->eventsFor(auth()->user())) as $event) {
             $channels = array_values(array_intersect((array) ($state[md5($event)] ?? []), NotificationHub::USER_CHANNELS));
             NotificationPreference::query()->updateOrCreate(['user_id' => auth()->id(), 'event' => $event], ['channels' => $channels]);
         }
