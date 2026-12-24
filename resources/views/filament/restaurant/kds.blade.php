@@ -68,12 +68,12 @@
                         </div>
                         <input type="search" wire:model.live.debounce.300ms="eightySixSearch" class="input" placeholder="{{ __('Search the menu') }}" aria-label="{{ __('Search the menu') }}">
                         @php($items86 = $this->eightySixItems())
-                        <ul style="overflow:auto;display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none">
+                        <ul style="flex:1 1 auto;min-height:0;max-height:48vh;overflow-y:auto;display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none">
                             @forelse ($items86 as $it)
                                 <li style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 2px">
                                     <span @style(['overflow-wrap:anywhere', 'text-decoration:line-through;opacity:.6' => $it['sold_out']])>{{ $it['name'] }}</span>
                                     <button type="button" wire:click="toggleSoldOut({{ $it['id'] }})" wire:loading.attr="disabled" wire:target="toggleSoldOut({{ $it['id'] }})"
-                                        @class(['kds-ibtn', 'is-done' => $it['sold_out'], 'is-primary' => ! $it['sold_out']])>{{ $it['sold_out'] ? __('Back on') : __('86') }}</button>
+                                        @class(['kds-ibtn', 'is-done' => $it['sold_out'], 'is-primary' => ! $it['sold_out']])>{{ $it['sold_out'] ? __('Un-86') : __('86') }}</button>
                                 </li>
                             @empty
                                 <li style="padding:6px 2px;opacity:.7">{{ __('No items.') }}</li>
@@ -197,7 +197,9 @@
     </div>
     </div>{{-- .kds-body --}}
 
-    {{-- Bell modal, nested so it stays inside the Livewire root (never teleported out). --}}
-    @livewire(\Filament\Livewire\DatabaseNotifications::class)
+    {{-- Bell modal, nested so it stays inside the Livewire root (never teleported out). The KDS bar has
+         its own bell, so hide this component's built-in trigger (the stray bottom bell). --}}
+    <style>.kds-notif-host .fi-modal-trigger { display: none !important; }</style>
+    <div class="kds-notif-host">@livewire(\Filament\Livewire\DatabaseNotifications::class)</div>
     @include('filament.restaurant.partials.kds-assets')
 </div>

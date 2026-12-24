@@ -384,13 +384,16 @@ class Kds extends Page
             ->where('is_active', true)
             ->when($term !== '', fn (Builder $q) => $q->where('search_name', 'like', '%'.\Illuminate\Support\Str::lower($term).'%'))
             ->orderBy('search_name')
-            ->limit(100)
+            ->limit(200)
             ->get(['id', 'name', 'sold_out_until'])
             ->map(fn (\App\Models\MenuItem $i): array => [
                 'id' => $i->id,
                 'name' => $i->name,
                 'sold_out' => $i->sold_out_until !== null && $i->sold_out_until->isFuture(),
-            ]);
+            ])
+            // Already-86'd items float to the top so staff can un-86 them quickly.
+            ->sortByDesc('sold_out')
+            ->values();
     }
 
     /** Toggle an item sold out until the end of today's business day, or back on sale. */

@@ -12,17 +12,20 @@
     $hasPalette = filament()->getId() !== 'platform';
 
     // Single-item modules navigate straight from the rail.
-    $singleUrl = function (array $m): ?string {
+    // A module with a single item navigates straight from its rail icon. Return [url, newTab] so an
+    // external link (e.g. "View website") opens in a new tab instead of leaving the POS/back office.
+    $singleItem = function (array $m): ?array {
         if (($m['itemCount'] ?? 0) !== 1) {
             return null;
         }
         foreach ($m['entries'] as $e) {
             if ($e['type'] === 'item') {
-                return $e['url'];
+                return $e;
             }
         }
         return null;
     };
+    $singleUrl = fn (array $m): ?string => $singleItem($m)['url'] ?? null;
 @endphp
 
 <div>
@@ -45,7 +48,8 @@
 
             <div class="rp-rail-scroll">
                 @foreach ($rpModules as $m)
-                    @php($navUrl = $singleUrl($m))
+                    @php($navItem = $singleItem($m))
+                    @php($navUrl = $navItem['url'] ?? null)
                     <button
                         type="button"
                         data-rail-btn
@@ -56,6 +60,8 @@
                         aria-label="{{ $m['label'] }}"
                         @if ($m['addon'] && $m['addonUrl'])
                             x-on:click="window.location.href = @js($m['addonUrl'])"
+                        @elseif ($navUrl && ($navItem['newTab'] ?? false))
+                            x-on:click="window.open(@js($navUrl), '_blank', 'noopener')"
                         @elseif ($navUrl)
                             x-on:click="window.location.href = @js($navUrl)"
                         @else

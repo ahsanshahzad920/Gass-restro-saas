@@ -145,7 +145,8 @@
             @if ($paidChange > 0)<p class="text-lg">{{ __('Change') }}</p><p class="text-5xl font-extrabold text-primary-ink tabular-nums">{{ $money($paidChange) }}</p>@endif
             <p class="text-ink-soft">{{ $paidReference }}</p>
             <div class="flex w-full gap-2">
-                <button type="button" class="btn btn-quiet min-h-12 flex-1" x-on:click="window.print()"><x-ui.icon name="printer" class="size-4" />{{ __('Print receipt') }}</button>
+                @php($paidOrder = \App\Models\Order::query()->where('reference', $paidReference)->first())
+                <button type="button" class="btn btn-quiet min-h-12 flex-1" @if ($paidOrder) x-on:click="window.posPrint(@js(route('panel.orders.receipt', [tenant()->slug, $paidOrder->id])))" @endif><x-ui.icon name="printer" class="size-4" />{{ __('Print receipt') }}</button>
                 <button type="button" class="btn btn-primary min-h-12 flex-1" wire:click="newOrder">{{ __('New order') }}</button>
             </div>
         </div>
@@ -189,7 +190,8 @@
                 </div>
             @endif
             <label class="grid gap-1"><span class="font-medium">{{ $payMethod === 'cash' ? __('Cash given') : __('Amount') }}</span>
-                <input type="text" inputmode="decimal" x-model="amount" class="input min-h-12 text-2xl font-bold tabular-nums"></label>
+                {{-- Enter acts as Confirm, but only when the amount is valid (> 0); otherwise it never submits. --}}
+                <input type="text" inputmode="decimal" x-model="amount" x-on:keydown.enter="if (! (parseFloat(amount) > 0)) $event.preventDefault()" class="input min-h-12 text-2xl font-bold tabular-nums"></label>
             <p class="text-sm text-ink-soft">{{ __('Enter less than the amount due to split the bill; pay the rest next with any method.') }}</p>
             @if ($payOrder->items->count() > 1)
                 <details class="rounded-xl border border-line p-2"><summary class="cursor-pointer font-medium">{{ __('Split by item') }}</summary>
@@ -216,7 +218,15 @@
             {{-- Sticky footer so Confirm is always reachable even when the body scrolls (1280×720). --}}
             <div class="sticky bottom-0 -mx-5 -mb-5 flex gap-2 border-t border-line bg-card px-5 pb-5 pt-3">
                 <button type="button" class="btn btn-quiet min-h-12 flex-1" x-on:click="modal = null">{{ __('Cancel') }}</button>
-                <button type="submit" class="btn btn-primary min-h-14 flex-[2] text-lg" wire:loading.attr="disabled">{{ __('Confirm payment') }}</button>
+                @if ($due <= 0)
+                    <button type="button" class="btn btn-primary min-h-14 flex-[2] text-lg" disabled>{{ __('Already paid') }}</button>
+                @else
+                    {{-- Disabled with a spinner while the pay action runs, so a double-click / double-Enter can't fire twice. --}}
+                    <button type="submit" class="btn btn-primary min-h-14 flex-[2] text-lg" wire:loading.attr="disabled" wire:target="pay">
+                        <span wire:loading.remove wire:target="pay">{{ __('Confirm payment') }}</span>
+                        <span wire:loading wire:target="pay" class="inline-flex items-center gap-2"><x-ui.icon name="loader-circle" class="size-5 animate-spin" />{{ __('Processing…') }}</span>
+                    </button>
+                @endif
             </div>
         </form>
     @endif
@@ -274,7 +284,10 @@
 {{-- Kept out of the Livewire morph: on a POS re-render (e.g. Switch staff) Livewire would re-clone
      Filament's notifications/modal Alpine markup into a scope where its x-data isn't registered,
      throwing "isWindowVisible is not defined" / "isOpen is not defined". wire:ignore skips it. --}}
-<div wire:ignore>
+{{-- We render our own bell in the top bar; hide this component's built-in trigger (the stray bell),
+     keeping only its modal (opened via $dispatch('open-modal', {id:'database-notifications'})). --}}
+<style>.pos-notif-host .fi-modal-trigger { display: none !important; }</style>
+<div wire:ignore class="pos-notif-host">
     @livewire(\Filament\Livewire\DatabaseNotifications::class)
 </div>
 
@@ -288,6 +301,20 @@
         const n = cents ? whole + (s.thousands === '.' ? ',' : '.') + cents : whole;
         const text = s.position === 'after' ? n + ' ' + s.symbol : s.symbol + (/\p{L}$/u.test(s.symbol) ? ' ' : '') + n;
         return (minor < 0 ? '-' : '') + text;
+    };
+
+    // Print a thermal view (receipt / kitchen ticket) through a hidden iframe pointed at its own minimal
+    // route — never window.print() on the POS page itself (which would print the whole back office).
+    window.posPrint = (url) => {
+        let frame = document.getElementById('pos-print-frame');
+        if (! frame) {
+            frame = document.createElement('iframe');
+            frame.id = 'pos-print-frame';
+            frame.setAttribute('aria-hidden', 'true');
+            frame.style.cssText = 'position:fixed;left:-9999px;top:0;width:0;height:0;border:0;';
+            document.body.appendChild(frame);
+        }
+        frame.src = url; // the print view auto-prints itself on load
     };
 </script>
 <style>
