@@ -31,7 +31,8 @@ return [
     'grants' => [
         'manager' => '*',
         'inventory' => '*',
-        'kitchen' => ['ingredients.viewAny', 'ingredients.view', 'stock.adjust'],
+        // Kitchen can adjust stock (e.g. as it runs out) but doesn't open the Inventory resource.
+        'kitchen' => ['stock.adjust'],
         'accountant' => ['ingredients.viewAny', 'purchases.viewAny', 'purchases.view', 'purchases.export', 'suppliers.viewAny'],
     ],
 ];

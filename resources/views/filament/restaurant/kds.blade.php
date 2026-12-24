@@ -55,6 +55,31 @@
         </span>
 
         <div class="kds-bar-r">
+            @if ($this->canEightySix())
+                <div x-data="{ open86: false }" class="relative">
+                    <button type="button" class="kds-iconbtn" @click="open86 = !open86" :aria-pressed="open86.toString()" title="{{ __('86 an item (mark sold out)') }}" aria-label="{{ __('86 an item') }}" style="font-weight:700">86</button>
+                    <div x-show="open86" x-cloak @click.outside="open86 = false" x-transition role="dialog" aria-label="{{ __('86 an item') }}"
+                        style="position:absolute;right:0;top:calc(100% + 6px);z-index:50;width:20rem;max-width:92vw;max-height:70vh;display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:12px;background:var(--kds-panel,#fff);color:var(--kds-ink,#111);box-shadow:0 12px 32px rgba(0,0,0,.28)">
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                            <strong>{{ __('86 an item') }}</strong>
+                            <button type="button" class="kds-link" @click="open86 = false">{{ __('Close') }}</button>
+                        </div>
+                        <input type="search" wire:model.live.debounce.300ms="eightySixSearch" class="input" placeholder="{{ __('Search the menu') }}" aria-label="{{ __('Search the menu') }}">
+                        @php($items86 = $this->eightySixItems())
+                        <ul style="overflow:auto;display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none">
+                            @forelse ($items86 as $it)
+                                <li style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 2px">
+                                    <span @style(['overflow-wrap:anywhere', 'text-decoration:line-through;opacity:.6' => $it['sold_out']])>{{ $it['name'] }}</span>
+                                    <button type="button" wire:click="toggleSoldOut({{ $it['id'] }})" wire:loading.attr="disabled" wire:target="toggleSoldOut({{ $it['id'] }})"
+                                        @class(['kds-ibtn', 'is-done' => $it['sold_out'], 'is-primary' => ! $it['sold_out']])>{{ $it['sold_out'] ? __('Back on') : __('86') }}</button>
+                                </li>
+                            @empty
+                                <li style="padding:6px 2px;opacity:.7">{{ __('No items.') }}</li>
+                            @endforelse
+                        </ul>
+                    </div>
+                </div>
+            @endif
             <button type="button" class="kds-iconbtn relative" x-on:click="$dispatch('open-modal', { id: 'database-notifications' })" aria-label="{{ __('Notifications') }}">
                 {!! \App\Support\Design\Icon::svg('bell', 'size-5') !!}
                 @if (($unread = $this->unreadNotifications()) > 0)<span class="kds-badge">{{ $unread }}</span>@endif

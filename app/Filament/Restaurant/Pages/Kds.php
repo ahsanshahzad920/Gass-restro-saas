@@ -71,6 +71,9 @@ class Kds extends Page
 
     public bool $showStale = false;
 
+    /** Search term for the "86 an item" panel. */
+    public string $eightySixSearch = '';
+
     /** @var list<int> */
     public array $seen = [];
 
@@ -355,5 +358,49 @@ class Kds extends Page
     public function unreadNotifications(): int
     {
         return auth()->user()?->unreadNotifications()->count() ?? 0;
+    }
+
+    /** Whether this user may 86 an item (mark it sold out) from the kitchen screen. */
+    public function canEightySix(): bool
+    {
+        return auth()->user()?->can('products.soldout') ?? false;
+    }
+
+    /**
+     * Items for the "86 an item" panel: active menu items, newest sold-out first, filtered by the
+     * panel search. sold_out_until is a per-item flag, so toggling it hides the item everywhere.
+     *
+     * @return \Illuminate\Support\Collection<int, array{id: int, name: string, sold_out: bool}>
+     */
+    public function eightySixItems(): \Illuminate\Support\Collection
+    {
+        if (! $this->canEightySix()) {
+            return collect();
+        }
+
+        $term = trim($this->eightySixSearch);
+
+        return \App\Models\MenuItem::query()
+            ->where('is_active', true)
+            ->when($term !== '', fn (Builder $q) => $q->where('search_name', 'like', '%'.\Illuminate\Support\Str::lower($term).'%'))
+            ->orderBy('search_name')
+            ->limit(100)
+            ->get(['id', 'name', 'sold_out_until'])
+            ->map(fn (\App\Models\MenuItem $i): array => [
+                'id' => $i->id,
+                'name' => $i->name,
+                'sold_out' => $i->sold_out_until !== null && $i->sold_out_until->isFuture(),
+            ]);
+    }
+
+    /** Toggle an item sold out until the end of today's business day, or back on sale. */
+    public function toggleSoldOut(int $itemId): void
+    {
+        abort_unless($this->canEightySix(), 403);
+        $item = \App\Models\MenuItem::query()->findOrFail($itemId);
+        $on = $item->sold_out_until?->isFuture() === true;
+        $item->forceFill(['sold_out_until' => $on ? null : \App\Filament\Restaurant\Resources\ProductResource::endOfBusinessDay()])->save();
+        activity('menus')->causedBy(auth()->user())->performedOn($item)->event('product.sold_out')
+            ->withProperties(['until' => $item->sold_out_until?->toIso8601String()])->log('Sold out changed');
     }
 }

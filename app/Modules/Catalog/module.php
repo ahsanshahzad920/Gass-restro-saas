@@ -19,7 +19,8 @@ return [
         'manager' => '*',
         'cashier' => ['products.viewAny', 'products.soldout'],
         'waiter' => ['products.viewAny', 'products.soldout'],
-        'kitchen' => ['products.viewAny', 'products.soldout'],
+        // Kitchen can 86 an item (from the KDS "86 an item" panel) but doesn't browse the Products resource.
+        'kitchen' => ['products.soldout'],
         'inventory' => ['products.viewAny', 'products.view'],
     ],
 ];

@@ -29,7 +29,8 @@ return [
         'manager' => '*',
         'cashier' => ['orders.viewAny', 'orders.view', 'orders.create', 'orders.status', 'payments.viewAny', 'payments.create'],
         'waiter' => ['orders.viewAny', 'orders.view', 'orders.create', 'orders.status'],
-        'kitchen' => ['orders.viewAny', 'orders.view', 'orders.status'],
+        // Kitchen works the KDS only (gated by kds.use/kds.bump); it needs no Orders resource access,
+        // so the Orders rail item stays hidden for them.
         'accountant' => ['orders.viewAny', 'orders.view', 'orders.export', 'payments.viewAny', 'payments.view', 'payments.export', 'finance.view'],
     ],
 ];
