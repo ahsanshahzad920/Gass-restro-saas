@@ -159,6 +159,7 @@ final class HrDemo
             'General manager' => 'owner@example.com',
             'Floor manager' => 'manager@example.com',
             'Cashier' => 'cashier@example.com',
+            'Waiter' => 'waiter@example.com',
             'Head chef' => 'kitchen@example.com',
         ];
         $streets = ['Brunswick St', 'Gertrude St', 'Smith St', 'Johnston St', 'Nicholson St', 'Rae St'];

@@ -12,7 +12,7 @@
 @php($gridClass = ($cols ?? '') === '38fr_30fr_32fr' ? 'lg:grid-cols-[38fr_30fr_32fr]' : 'lg:grid-cols-[33fr_34fr_33fr]')
 <div class="grid min-h-0 flex-1 gap-3 p-3 {{ $gridClass }}">
     {{-- 1. Menu --}}
-    <section class="min-h-0 flex-col gap-3 lg:flex" :class="tab === 'menu' ? 'flex' : 'hidden'" aria-label="{{ __('Menu') }}">
+    <section class="min-h-0 min-w-0 flex-col gap-3 lg:flex" :class="tab === 'menu' ? 'flex' : 'hidden'" aria-label="{{ __('Menu') }}">
         <label class="relative block">
             <span class="sr-only">{{ __('Search the menu') }}</span>
             <x-ui.icon name="search" class="pointer-events-none absolute start-3 top-1/2 size-5 -translate-y-1/2 text-ink-soft" />
@@ -60,7 +60,7 @@
     </section>
 
     {{-- 2. Current order --}}
-    <section class="min-h-0 flex-col gap-3 rounded-2xl border border-line bg-card p-3 lg:flex" :class="tab === 'order' ? 'flex' : 'hidden'" aria-label="{{ __('Current order') }}">
+    <section class="min-h-0 min-w-0 flex-col gap-3 rounded-2xl border border-line bg-card p-3 lg:flex" :class="tab === 'order' ? 'flex' : 'hidden'" aria-label="{{ __('Current order') }}">
         @if ($loaded = $this->order())
             <div class="flex items-center justify-between gap-2">
                 <h2 class="text-lg font-bold">{{ __('Order #:n', ['n' => $loaded->daily_number]) }} <span class="text-ink-soft">· {{ $loaded->table_name ?? $loaded->customer_name }}</span></h2>
@@ -108,6 +108,9 @@
                 @endif
                 <p class="flex justify-between text-2xl font-extrabold text-primary-ink"><span>{{ $loaded->total_minor - $this->due($loaded) > 0 && $this->due($loaded) > 0 ? __('Balance due') : __('Due') }}</span><span class="tabular-nums">{{ $money($this->due($loaded)) }}</span></p>
             </div>
+            @if ($this->due($loaded) <= 0 && $loaded->paymentState() === 'paid')
+                <div class="flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 font-bold" style="background:#15803d;color:#fff"><x-ui.icon name="check" class="size-4" />{{ __('Paid in full') }}</div>
+            @endif
             @php($settled = $this->due($loaded) <= 0)
             <div class="flex flex-wrap items-center gap-2">
                 @if (! $settled)
@@ -116,7 +119,7 @@
                 @endif
                 @if ($loaded->payments()->exists()) @can('orders.refund')<button type="button" class="btn btn-quiet btn-small min-h-11" x-on:click="modal = 'refund'">{{ __('Refund') }}</button>@endcan @endif
                 @if ($settled)
-                    <button type="button" class="btn btn-quiet btn-small min-h-11" x-on:click="window.print()"><x-ui.icon name="printer" class="size-4" />{{ __('Reprint') }}</button>
+                    <button type="button" class="btn btn-quiet btn-small min-h-11" x-on:click="window.posPrint(@js(route('panel.orders.receipt', [tenant()->slug, $loaded->id]).'?reprint=1'))"><x-ui.icon name="printer" class="size-4" />{{ __('Reprint') }}</button>
                     <button type="button" class="btn btn-primary ms-auto min-h-12" wire:click="newOrder">{{ __('New order') }}</button>
                 @else
                     <button type="button" class="btn btn-primary ms-auto min-h-14 flex-1 whitespace-nowrap text-lg" wire:click="startPayment">{{ $loaded->total_minor - $this->due($loaded) > 0 && $this->due($loaded) > 0 ? __('Pay balance due') : __('Pay & Fire') }} · {{ $money($this->due($loaded)) }}</button>
@@ -124,10 +127,10 @@
             </div>
         @else
             {{-- 2 columns until the board is wide enough for 4, so "Collection" always fits on one line. --}}
-            <div class="grid grid-cols-2 gap-2 xl:grid-cols-4" role="radiogroup" aria-label="{{ __('Order type') }}">
+            <div class="grid grid-cols-2 gap-2 2xl:grid-cols-4" role="radiogroup" aria-label="{{ __('Order type') }}">
                 @foreach (['dine_in' => ['armchair', __('Dine in')], 'pickup' => ['shopping-bag', __('Pickup')], 'delivery' => ['bike', __('Delivery')], 'collection' => ['clock', __('Collection')]] as $value => [$icon, $label])
-                    <label @class([$tile, 'cursor-pointer grid-flow-col gap-1.5 px-2', $on => $orderType === $value, $off => $orderType !== $value])>
-                        <input type="radio" class="sr-only" wire:model.live="orderType" value="{{ $value }}"><x-ui.icon :name="$icon" class="size-4 shrink-0" />{{ $label }}
+                    <label @class([$tile, 'min-w-0 cursor-pointer grid-flow-col gap-1.5 px-2', $on => $orderType === $value, $off => $orderType !== $value])>
+                        <input type="radio" class="sr-only" wire:model.live="orderType" value="{{ $value }}"><x-ui.icon :name="$icon" class="size-4 shrink-0" /><span class="truncate">{{ $label }}</span>
                     </label>
                 @endforeach
             </div>
@@ -221,9 +224,11 @@
     </section>
 
     {{-- 3. Tables, orders, cash --}}
-    <section class="min-h-0 flex-col gap-3 lg:flex" :class="tab === 'tables' ? 'flex' : 'hidden'" aria-label="{{ __('Tables and orders') }}">
-        <div class="grid grid-cols-3 gap-2" role="tablist">
-            @foreach (['tables' => __('Tables'), 'orders' => __('Orders'), 'cash' => __('Cash movement')] as $key => $label)
+    <section class="min-h-0 min-w-0 flex-col gap-3 lg:flex" :class="tab === 'tables' ? 'flex' : 'hidden'" aria-label="{{ __('Tables and orders') }}">
+        {{-- Cash movement is only for staff who may move cash (not waiters). --}}
+        @php($tableTabs = array_merge(['tables' => __('Tables'), 'orders' => __('Orders')], (auth()->user()?->can('cash.move') ? ['cash' => __('Cash movement')] : [])))
+        <div @class(['grid gap-2', 'grid-cols-3' => count($tableTabs) === 3, 'grid-cols-2' => count($tableTabs) === 2]) role="tablist">
+            @foreach ($tableTabs as $key => $label)
                 <button type="button" role="tab" class="{{ $tile }}" x-on:click="tableTab = '{{ $key }}'" :class="tableTab === '{{ $key }}' ? '{{ $on }}' : '{{ $off }}'" :aria-selected="tableTab === '{{ $key }}'">
                     {{ $label }}@if ($key === 'orders') ({{ $this->openOrders()->count() + count($this->held()) }})@endif
                 </button>
@@ -282,7 +287,13 @@
                 <div @class(['rounded-2xl border bg-card', 'border-accent' => $incoming, 'border-primary ring-2 ring-primary' => $orderId === $open->id, 'border-line' => ! $incoming && $orderId !== $open->id])>
                     <button type="button" wire:click="selectOrder({{ $open->id }})" class="flex w-full items-center justify-between gap-2 p-3 text-start">
                         <span>@if ($incoming)<span class="pill me-1" style="background:var(--color-accent-soft)">{{ __('New online') }}</span>@endif<span class="font-bold">#{{ str_pad((string) $open->daily_number, 2, '0', STR_PAD_LEFT) }}</span> · {{ $open->table_name ? __('Table :name', ['name' => $open->table_name]) : __(ucfirst(str_replace('_', ' ', $open->type->value))) }}
-                            <span class="block text-sm text-ink-soft">{{ \App\Support\Branches\LocalTime::of($open->placed_at)?->format('H:i') }} · {{ __(ucfirst(str_replace('_', ' ', $open->status->value))) }}@if ($open->payments()->exists()) · <strong class="text-danger">{{ __('Balance due') }}</strong>@endif</span></span>
+                            <span class="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-ink-soft">
+                                <span>{{ \App\Support\Branches\LocalTime::of($open->placed_at)?->format('H:i') }}</span>
+                                {{-- Kitchen status: a neutral outline chip so it's never confused with money. --}}
+                                <span class="inline-flex items-center rounded-full border border-line px-2 py-0.5 text-xs text-ink-soft">{{ __(ucfirst(str_replace('_', ' ', $open->status->value))) }}</span>
+                                {{-- Payment tag from the single source of truth (Order::paymentState). --}}
+                                <x-payment-tag :order="$open" />
+                            </span></span>
                         <span class="font-semibold tabular-nums">{{ $money($open->total_minor) }}</span>
                     </button>
                     @if ($incoming)
@@ -326,7 +337,9 @@
         <div class="grid grid-cols-2 gap-2">
             <button type="button" class="{{ $tile }} {{ $off }} grid-flow-col gap-2" x-on:click="modal = 'table'" @disabled($tableId === null)><x-ui.icon name="info" class="size-4" />{{ __('Table details') }}</button>
             <button type="button" class="{{ $tile }} {{ $off }} grid-flow-col gap-2" x-on:click="modal = 'details'"><x-ui.icon name="user-check" class="size-4" />{{ __('Assign waiter') }}</button>
-            <button type="button" class="{{ $tile }} {{ $off }} grid-flow-col gap-2" x-on:click="tableTab = 'cash'"><x-ui.icon name="arrow-left-right" class="size-4" />{{ __('Cash movement') }}</button>
+            @if (auth()->user()?->can('cash.move'))
+                <button type="button" class="{{ $tile }} {{ $off }} grid-flow-col gap-2" x-on:click="tableTab = 'cash'"><x-ui.icon name="arrow-left-right" class="size-4" />{{ __('Cash movement') }}</button>
+            @endif
             <a href="{{ \App\Filament\Restaurant\Pages\CustomerDisplay::getUrl(['register' => $registerId]) }}" target="customer-display" class="{{ $tile }} {{ $off }} grid-flow-col gap-2"><x-ui.icon name="monitor" class="size-4" />{{ __('Customer display') }}</a>
         </div>
     </section>
