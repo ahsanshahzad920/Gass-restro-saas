@@ -25,7 +25,9 @@
     };
     $person = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>';
     $user = auth()->user();
-    $home = \App\Filament\Restaurant\Pages\Hub::canAccess() ? \App\Filament\Restaurant\Pages\Hub::getUrl() : url('manage/'.tenant()->slug);
+    // Back to the signed-in person's own landing (Hub for managers, POS for front-of-house), never a
+    // page they can't open — kitchen has no Hub, so this stays on their own screens.
+    $home = \App\Providers\Filament\RestaurantPanelProvider::home() ?? url('manage/'.tenant()->slug);
     $initials = \Illuminate\Support\Str::of((string) $user?->name)->explode(' ')->map(fn ($p) => mb_substr($p, 0, 1))->take(2)->implode('');
 @endphp
 

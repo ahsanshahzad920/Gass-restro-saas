@@ -39,6 +39,17 @@ use Illuminate\Session\Middleware\AuthenticateSession;
  */
 class RestaurantPanelProvider extends PanelProvider
 {
+    public function register(): void
+    {
+        parent::register();
+
+        // Post-login, land staff on their role's home (see home()) instead of the panel root.
+        $this->app->bind(
+            \Filament\Auth\Http\Responses\Contracts\LoginResponse::class,
+            \App\Http\Responses\RestaurantLoginResponse::class,
+        );
+    }
+
     public function boot(): void
     {
         // An icon-only filter button with a count badge has a name that does not match what is seen (WCAG 2.5.3).
@@ -100,8 +111,10 @@ class RestaurantPanelProvider extends PanelProvider
 
         return match (true) {
             $user?->hasRole(TenantRole::Kitchen->value) === true && Kds::canAccess() => Kds::getUrl(),
-            $user?->hasRole(TenantRole::Cashier->value) === true && Pos::canAccess() => Pos::getUrl(),
+            ($user?->hasRole(TenantRole::Cashier->value) || $user?->hasRole(TenantRole::Waiter->value)) && Pos::canAccess() => Pos::getUrl(),
             Hub::canAccess() => Hub::getUrl(),
+            Pos::canAccess() => Pos::getUrl(),
+            Kds::canAccess() => Kds::getUrl(),
             default => null,
         };
     }
