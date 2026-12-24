@@ -75,6 +75,7 @@ class DemoSeeder extends Seeder
             $this->staff($baobab, 'manager@example.com', 'Kwame Mensah', TenantRole::Manager);
             $this->staff($baobab, 'cashier@example.com', 'Zanele Dube', TenantRole::Cashier);
             $this->staff($baobab, 'kitchen@example.com', 'Tunde Bello', TenantRole::Kitchen);
+            $this->staff($baobab, 'waiter@example.com', 'Grace Mwangi', TenantRole::Waiter);
         });
 
         $baobab->run(function (): void {
