@@ -137,8 +137,10 @@ class RegisterResource extends RestaurantResource
                                     ->url(route('panel.registers.report', [tenant()->slug, $session->id]), shouldOpenInNewTab: true)])
                                 ->persistent()->send();
                         }),
-                    EditAction::make(),
-                    DeleteAction::make(),
+                    // Filament v5 gates the nav by canViewAny but not these row actions, so a cashier (who
+                    // may open/close the till but not edit it) would otherwise see Edit/Delete. Gate them.
+                    EditAction::make()->visible(fn (): bool => static::allowed('update')),
+                    DeleteAction::make()->visible(fn (): bool => static::allowed('delete')),
                 ]),
             ]);
     }

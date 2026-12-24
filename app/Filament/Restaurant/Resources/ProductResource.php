@@ -247,9 +247,9 @@ class ProductResource extends RestaurantResource
                         activity('menus')->causedBy(auth()->user())->performedOn($r)->event('product.sold_out')->withProperties(['until' => $r->sold_out_until?->toIso8601String()])->log('Sold out changed');
                         Notification::make()->success()->title(__('Saved'))->send();
                     }),
-                EditAction::make()->slideOver()->mutateRecordDataUsing(fn (array $data, MenuItem $record): array => Translatable::fill($data, $record, ['name', 'description']))
+                EditAction::make()->visible(fn (): bool => static::allowed('update'))->slideOver()->mutateRecordDataUsing(fn (array $data, MenuItem $record): array => Translatable::fill($data, $record, ['name', 'description']))
                     ->mutateDataUsing(fn (array $data): array => Translatable::clean($data, ['name', 'description'])),
-                DeleteAction::make(),
+                DeleteAction::make()->visible(fn (): bool => static::allowed('delete')),
                 RestoreAction::make(),
             ]);
     }

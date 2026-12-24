@@ -133,8 +133,8 @@ class TableResource extends RestaurantResource
                         TableBlock::query()->create(['dining_table_id' => $record->id, ...$data, 'created_by_id' => auth()->id()]);
                         Notification::make()->success()->title(__('Table blocked'))->send();
                     }),
-                EditAction::make(),
-                DeleteAction::make(),
+                EditAction::make()->visible(fn (): bool => static::allowed('update')),
+                DeleteAction::make()->visible(fn (): bool => static::allowed('delete')),
             ])]);
     }
 

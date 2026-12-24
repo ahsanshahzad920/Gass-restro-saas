@@ -23,6 +23,7 @@ return [
     'grants' => [
         'manager' => '*',
         'waiter' => ['tables.viewAny', 'tables.view', 'tables.merge', 'floors.viewAny'],
-        'cashier' => ['tables.viewAny', 'tables.view', 'floors.viewAny'],
+        // Cashier reads tables (for dine-in) but not the Floors/zones editor.
+        'cashier' => ['tables.viewAny', 'tables.view'],
     ],
 ];

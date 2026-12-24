@@ -36,7 +36,7 @@ return [
     'grants' => [
         'manager' => '*',
         'cashier' => ['registers.viewAny', 'register.open', 'register.close', 'cash.move'],
-        'waiter' => ['registers.viewAny'],
+        // Waiter has no till duties — no registers, register sessions or cash movements.
         'kitchen' => ['kds.use', 'kds.bump'],
     ],
 ];

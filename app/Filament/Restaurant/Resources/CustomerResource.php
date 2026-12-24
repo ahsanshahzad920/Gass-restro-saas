@@ -105,8 +105,8 @@ class CustomerResource extends RestaurantResource
                             app(Loyalty::class)->adjust($c, (int) $data['points'], $data['note'], auth()->user());
                             Notification::make()->success()->title(__('Points updated'))->send();
                         }),
-                    EditAction::make(),
-                    DeleteAction::make(),
+                    EditAction::make()->visible(fn (): bool => static::allowed('update')),
+                    DeleteAction::make()->visible(fn (): bool => static::allowed('delete')),
                 ]),
             ]);
     }

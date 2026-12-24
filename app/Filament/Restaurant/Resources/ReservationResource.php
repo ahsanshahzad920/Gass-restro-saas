@@ -223,8 +223,8 @@ class ReservationResource extends RestaurantResource
                     $move('complete', 'Finished', 'lucide-check-check', ReservationStatus::Completed, [ReservationStatus::Seated]),
                     $move('noShow', 'No-show', 'lucide-user-x', ReservationStatus::NoShow, [ReservationStatus::Pending, ReservationStatus::Confirmed]),
                     $move('cancel', 'Cancel', 'lucide-x-circle', ReservationStatus::Canceled, [ReservationStatus::Pending, ReservationStatus::Confirmed]),
-                    EditAction::make()->color('gray')->mutateDataUsing(fn (array $data, Reservation $record): array => static::guarded($data, $record)),
-                    DeleteAction::make(),
+                    EditAction::make()->visible(fn (): bool => static::allowed('update'))->color('gray')->mutateDataUsing(fn (array $data, Reservation $record): array => static::guarded($data, $record)),
+                    DeleteAction::make()->visible(fn (): bool => static::allowed('delete')),
                 ]),
             ]);
     }

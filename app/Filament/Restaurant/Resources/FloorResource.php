@@ -70,7 +70,10 @@ class FloorResource extends RestaurantResource
                 TextColumn::make('zones_count')->label(__('Zones'))->numeric(),
             ])
             ->filters([SelectFilter::make('branch_id')->label(__('Branch'))->relationship('branch', 'name')])
-            ->recordActions([EditAction::make(), DeleteAction::make()]);
+            ->recordActions([
+                EditAction::make()->visible(fn (): bool => static::allowed('update')),
+                DeleteAction::make()->visible(fn (): bool => static::allowed('delete')),
+            ]);
     }
 
     public static function getPages(): array

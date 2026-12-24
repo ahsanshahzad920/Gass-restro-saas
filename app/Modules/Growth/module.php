@@ -22,7 +22,9 @@ return [
     ],
     'grants' => [
         'manager' => '*',
-        'cashier' => ['customers.viewAny', 'customers.view', 'customers.create', 'customers.update', 'discounts.viewAny', 'giftcards.viewAny', 'giftcards.create', 'loyalty.viewAny'],
+        // Front-of-house: manage customers only. Discounts/vouchers/promotions, gift-card batches and
+        // loyalty tiers are owner/manager config — the POS reads them without the admin resources.
+        'cashier' => ['customers.viewAny', 'customers.view', 'customers.create', 'customers.update'],
         'waiter' => ['customers.viewAny', 'customers.create'],
         'accountant' => ['customers.viewAny', 'customers.export', 'giftcards.viewAny', 'giftcards.export', 'loyalty.viewAny', 'discounts.viewAny'],
     ],
