@@ -954,18 +954,51 @@ class Pos extends Page
             if ($item->kitchen_status === 'void') {
                 return;
             }
-            $net = $item->total_minor - $item->tax_minor;
-            $order->forceFill([
-                'subtotal_minor' => max(0, $order->subtotal_minor - $net),
-                'tax_minor' => max(0, $order->tax_minor - $item->tax_minor),
-                'total_minor' => max(0, $order->total_minor - $item->total_minor),
-            ])->save();
             $item->forceFill(['kitchen_status' => 'void'])->save();
+            $this->recomputeOrderTotals($order);
             activity('orders')->causedBy($this->operator() ?? auth()->user())->performedOn($order)
                 ->event('order.item_voided')->withProperties(['item' => $item->name, 'amount' => $item->total_minor, 'reason' => $reason])->log('Item voided');
             KitchenItemChanged::dispatch($order);
         });
         Notification::make()->success()->title(__('Item voided'))->send();
+    }
+
+    /**
+     * Rebuild an order's money fields from the lines that are still live, keeping the orders_total check
+     * ({@see 2026_11_25_000090_create_order_tables}) satisfied for inclusive and exclusive tax alike. We
+     * recompute rather than subtract one line's amounts, because that mishandled tax-inclusive prices
+     * (where the tax sits inside the subtotal) and could leave total + discount ≠ subtotal + tax + fees.
+     */
+    private function recomputeOrderTotals(Order $order): void
+    {
+        // The order keeps tax inside the price (inclusive) when it carries tax_included_minor; otherwise
+        // tax is added on top (exclusive). A tax-free order lands either way — the formulas coincide.
+        $inclusive = (int) $order->tax_included_minor > 0;
+
+        $subtotal = 0;
+        $tax = 0;
+        $discount = 0;
+
+        foreach (OrderItem::query()->where('order_id', $order->id)->where('kitchen_status', '!=', 'void')->get() as $line) {
+            $gross = (int) $line->total_minor;
+            $lineTax = (int) $line->tax_minor;
+            $lineDiscount = (int) $line->discount_minor;
+
+            // subtotal_minor is the pre-discount gross, with tax excluded only when tax is added on top.
+            $subtotal += $inclusive ? ($gross + $lineDiscount) : ($gross - $lineTax + $lineDiscount);
+            $tax += $lineTax;
+            $discount += $lineDiscount;
+        }
+
+        $fees = (int) $order->delivery_fee_minor + (int) $order->service_fee_minor + (int) $order->tip_minor;
+
+        $order->forceFill([
+            'subtotal_minor' => $subtotal,
+            'discount_minor' => $discount,
+            'tax_minor' => $inclusive ? 0 : $tax,
+            'tax_included_minor' => $inclusive ? $tax : 0,
+            'total_minor' => ($subtotal - $discount) + ($inclusive ? 0 : $tax) + $fees,
+        ])->save();
     }
 
     /** @return list<array{at: string, label: string, note: ?string}> The order's event timeline for the details modal. */
