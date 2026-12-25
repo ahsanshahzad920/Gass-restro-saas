@@ -23,7 +23,7 @@
         $pages[] = ['label' => $p->title, 'url' => route('tenant.site.page', $p->slug), 'active' => request()->is('pages/'.$p->slug)];
     }
     $pagesActive = collect($pages)->contains('active', true);
-    $languages = \App\Filament\Restaurant\Concerns\Translatable::languages();
+    $languages = \App\Filament\Restaurant\Concerns\Translatable::switcherLanguages();
     $names = ['en' => 'English', 'ar' => 'العربية', 'ur' => 'اردو', 'fr' => 'Français', 'es' => 'Español', 'de' => 'Deutsch'];
     $locale = app()->getLocale();
     $cta = $reservations ? ['label' => __('Reservation'), 'url' => route('tenant.site.reservations')] : ['label' => __('Order now'), 'url' => route('tenant.site.menu')];
@@ -34,11 +34,14 @@
     <div class="ws-container sh-row">
         <a href="{{ route('tenant.home') }}" class="sh-brand" aria-label="{{ tenant()->name }} – {{ __('Home') }}">
             @if ($logo = $site->getFirstMediaUrl('logo'))
-                <img src="{{ $logo }}" alt="" class="sh-logo" width="44" height="44">
+                {{-- A logo already carries the brand, so we don't repeat the name as text next to it; it
+                     stays available to screen readers and search engines, just not shown twice. --}}
+                <img src="{{ $logo }}" alt="{{ tenant()->name }}" class="sh-logo" width="44" height="44">
+                <span class="sh-name sr-only">{{ tenant()->name }}</span>
             @else
                 <span class="sh-mono" aria-hidden="true">{{ mb_strtoupper(mb_substr(tenant()->name, 0, 1)) }}</span>
+                <span class="sh-name">{{ tenant()->name }}</span>
             @endif
-            <span class="sh-name">{{ tenant()->name }}</span>
         </a>
 
         <nav class="sh-nav" aria-label="{{ __('Main') }}">
