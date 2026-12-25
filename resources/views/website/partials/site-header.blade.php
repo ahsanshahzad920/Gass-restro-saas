@@ -11,6 +11,8 @@
         $reservations ? ['label' => __('Reservations'), 'url' => route('tenant.site.reservations'), 'active' => $is('tenant.site.reservations')] : null,
         ['label' => __('About'), 'url' => route('tenant.site.about'), 'active' => $is('tenant.site.about')],
         ['label' => __('Blog'), 'url' => route('tenant.site.blog'), 'active' => $is('tenant.site.blog', 'tenant.site.post')],
+        // Events: shown only when the "Tonight at …" line-up has entries; links to that section on the home page.
+        \App\Support\Website\SectionItems::for('events', $site ?? null) !== [] ? ['label' => __('Events'), 'url' => route('tenant.home').'#tonight', 'active' => false] : null,
         ['label' => __('Contact'), 'url' => route('tenant.site.contact'), 'active' => $is('tenant.site.contact')],
     ]));
     // "Pages": the other website pages and the owner's own pages marked for the menu.
