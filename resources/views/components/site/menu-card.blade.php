@@ -85,7 +85,7 @@
                     {{-- BUG-02: loading is scoped to this card's own button (its Alpine `busy`), so adding one
                          dish never disables every other card's Add button. --}}
                     <button type="button" class="dc-add" :class="added && 'is-added'" :disabled="busy"
-                            x-on:click="busy = true; $wire.addQty({{ $item->id }}, q).then(() => { q = 1 }).finally(() => busy = false)"
+                            x-on:click="busy = true; $wire.$island('cart').addQty({{ $item->id }}, q).then(() => { q = 1 }).finally(() => busy = false)"
                             aria-label="{{ __('Add :item to cart', ['item' => $item->name]) }}">
                         <span x-show="!added" class="inline-flex items-center gap-1.5"><x-ui.icon name="shopping-cart" class="size-4" />{{ __('Add to cart') }}</span>
                         <span x-show="added" x-cloak class="inline-flex items-center gap-1.5"><x-ui.icon name="check" class="size-4" />{{ __('Added') }}</span>

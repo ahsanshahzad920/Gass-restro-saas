@@ -25,7 +25,7 @@
     ];
     $sorts = array_filter(['popular' => __('Popularity'), 'price_asc' => __('Price: low to high'), 'price_desc' => __('Price: high to low'), 'rating' => $list['ratings'] ? __('Rating') : null, 'newest' => __('Newest')]);
 @endphp
-<div class="mp" data-mp-count="{{ $count }}"
+<div class="mp"
      x-data="{ cartOpen: location.hash === '#cart', toast: null, undo: false, timer: null }"
      x-on:hashchange.window="cartOpen = location.hash === '#cart'"
      x-on:cart-added.window="toast = $event.detail.name; undo = $event.detail.undo; clearTimeout(timer); timer = setTimeout(() => toast = null, 4000)"
@@ -116,6 +116,15 @@
         </nav>
     @endif
 
+    {{-- BUG-01: the cart (pill, drawer and item sheet) lives in a Livewire island, so quick add-to-cart and
+         the drawer +/- re-render only this small region instead of the whole menu grid. It is `always`, so a
+         full render (search, sort, opening the sheet from a card) keeps it fresh too. --}}
+    @island(name: 'cart', always: true)
+    @php
+        // The island view is compiled on its own, so the page's top-of-file locals aren't in scope here.
+        $format = \App\Support\Money\MoneyFormat::for(tenant());
+        $count = (int) array_sum(array_column($this->cart, 'quantity'));
+    @endphp
     {{-- Floating cart button → cart drawer. --}}
     @if ($count > 0)
         <button type="button" class="mp-cartbar" x-on:click="cartOpen = true">
@@ -123,8 +132,9 @@
         </button>
     @endif
 
-    {{-- Cart drawer. --}}
-    <div class="cd-scrim" x-show="cartOpen" x-cloak x-transition.opacity x-on:click="cartOpen = false; history.replaceState(history.state, '', location.pathname + location.search)"></div>
+    {{-- Cart drawer. The count lives here (inside the island) so the header badge sync stays correct when
+         only the cart re-renders. --}}
+    <div class="cd-scrim" data-mp-count="{{ $count }}" x-show="cartOpen" x-cloak x-transition.opacity x-on:click="cartOpen = false; history.replaceState(history.state, '', location.pathname + location.search)"></div>
     <aside id="cart" class="cd" x-show="cartOpen" x-cloak x-transition:enter-start="is-off" x-transition:leave-end="is-off" x-trap.noscroll="cartOpen" role="dialog" aria-modal="true" aria-label="{{ __('Your cart') }}">
         {{-- BUG-04: a clear drawer header, the order first, and the "Goes well with" upsell moved below it. --}}
         <div class="cd-head">
@@ -243,4 +253,5 @@
             </form>
         </div>
     @endif
+    @endisland
 </div>
