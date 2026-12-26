@@ -125,53 +125,56 @@
 
     {{-- Cart drawer. --}}
     <div class="cd-scrim" x-show="cartOpen" x-cloak x-transition.opacity x-on:click="cartOpen = false; history.replaceState(history.state, '', location.pathname + location.search)"></div>
-    <aside id="cart" class="cd" x-show="cartOpen" x-cloak x-transition:enter-start="is-off" x-transition:leave-end="is-off" x-trap.noscroll="cartOpen" role="dialog" aria-modal="true" aria-label="{{ __('Your order') }}">
-        <button type="button" class="cd-close" x-on:click="cartOpen = false; history.replaceState(history.state, '', location.pathname + location.search)" aria-label="{{ __('Close cart') }}"><x-ui.icon name="x" class="size-5" /></button>
-        @if (($upsell = $this->upsell())->isNotEmpty())
-            <div class="mp-upsell panel">
-                <p class="font-bold">{{ __('Goes well with') }}</p>
-                <ul class="grid gap-2">
-                    @foreach ($upsell as $u)
-                        <li class="flex items-center justify-between gap-2"><span class="min-w-0 truncate">{{ $u->name }}</span>
-                            <button type="button" class="btn btn-quiet min-h-11" wire:click="addQty({{ $u->id }}, 1)" aria-label="{{ __('Add :item', ['item' => $u->name]) }}"><x-ui.icon name="plus" class="size-4" /><x-money :minor="$u->price_minor" :format="$format" /></button></li>
-                    @endforeach
-                </ul>
-            </div>
-        @endif
-            <div class="cd-body">
-                <h2 class="cd-title">{{ __('Your order') }}@if ($count > 0) <span class="co-count">{{ trans_choice(':n item|:n items', $count, ['n' => $count]) }}</span>@endif</h2>
-                <ul class="co-lines">
-                    @php $details = app(\App\Support\Website\SiteCart::class)->details($cart) @endphp
-                    @forelse ($cart as $i => $line)
-                        <li class="co-line" wire:key="line-{{ $i }}">
-                            <div class="min-w-0">
-                                <p class="co-line-name">{{ $line['name'] }}</p>
-                                @if (($details[$i] ?? '') !== '')<p class="co-line-sub">{{ $details[$i] }}</p>@endif
-                                @if (($line['note'] ?? '') !== '')<p class="co-line-sub">“{{ $line['note'] }}”</p>@endif
-                                <div class="cd-line-tools">
-                                    <div class="mc-stepper is-small" role="group" aria-label="{{ __('Quantity of :item', ['item' => $line['name']]) }}">
-                                        <button type="button" wire:click="changeQuantity({{ $i }}, -1)" @disabled($line['quantity'] <= 1) aria-label="{{ __('Fewer :item', ['item' => $line['name']]) }}"><x-ui.icon name="minus" class="size-4" /></button>
-                                        <span>{{ $line['quantity'] }}</span>
-                                        <button type="button" wire:click="changeQuantity({{ $i }}, 1)" @disabled($line['quantity'] >= 20) aria-label="{{ __('More :item', ['item' => $line['name']]) }}"><x-ui.icon name="plus" class="size-4" /></button>
-                                    </div>
-                                    <button type="button" class="cd-edit" wire:click="editLine({{ $i }})" x-on:click="cartOpen = false" aria-label="{{ __('Edit :item', ['item' => $line['name']]) }}">{{ __('Edit') }}</button>
-                                    <button type="button" class="cd-remove" wire:click="remove({{ $i }})" aria-label="{{ __('Remove :item', ['item' => $line['name']]) }}"><x-ui.icon name="trash-2" class="size-4" /></button>
+    <aside id="cart" class="cd" x-show="cartOpen" x-cloak x-transition:enter-start="is-off" x-transition:leave-end="is-off" x-trap.noscroll="cartOpen" role="dialog" aria-modal="true" aria-label="{{ __('Your cart') }}">
+        {{-- BUG-04: a clear drawer header, the order first, and the "Goes well with" upsell moved below it. --}}
+        <div class="cd-head">
+            <h2 class="cd-title">{{ __('Your cart') }}@if ($count > 0) <span class="co-count">{{ trans_choice(':n item|:n items', $count, ['n' => $count]) }}</span>@endif</h2>
+            <button type="button" class="cd-close" x-on:click="cartOpen = false; history.replaceState(history.state, '', location.pathname + location.search)" aria-label="{{ __('Close cart') }}"><x-ui.icon name="x" class="size-5" /></button>
+        </div>
+        <div class="cd-body">
+            <ul class="co-lines">
+                @php $details = app(\App\Support\Website\SiteCart::class)->details($cart) @endphp
+                @forelse ($cart as $i => $line)
+                    <li class="co-line" wire:key="line-{{ $i }}">
+                        <div class="min-w-0">
+                            <p class="co-line-name">{{ $line['name'] }}</p>
+                            @if (($details[$i] ?? '') !== '')<p class="co-line-sub">{{ $details[$i] }}</p>@endif
+                            @if (($line['note'] ?? '') !== '')<p class="co-line-sub">“{{ $line['note'] }}”</p>@endif
+                            <div class="cd-line-tools">
+                                <div class="mc-stepper is-small" role="group" aria-label="{{ __('Quantity of :item', ['item' => $line['name']]) }}">
+                                    <button type="button" wire:click="changeQuantity({{ $i }}, -1)" @disabled($line['quantity'] <= 1) aria-label="{{ __('Fewer :item', ['item' => $line['name']]) }}"><x-ui.icon name="minus" class="size-4" /></button>
+                                    <span>{{ $line['quantity'] }}</span>
+                                    <button type="button" wire:click="changeQuantity({{ $i }}, 1)" @disabled($line['quantity'] >= 20) aria-label="{{ __('More :item', ['item' => $line['name']]) }}"><x-ui.icon name="plus" class="size-4" /></button>
                                 </div>
+                                <button type="button" class="cd-edit" wire:click="editLine({{ $i }})" x-on:click="cartOpen = false" aria-label="{{ __('Edit :item', ['item' => $line['name']]) }}">{{ __('Edit') }}</button>
+                                <button type="button" class="cd-remove" wire:click="remove({{ $i }})" aria-label="{{ __('Remove :item', ['item' => $line['name']]) }}"><x-ui.icon name="trash-2" class="size-4" /></button>
                             </div>
-                            <x-money :minor="$line['unit'] * $line['quantity']" :format="$format" class="co-line-price" />
-                        </li>
-                    @empty
-                        <li class="mp-cart-empty"><x-ui.icon name="shopping-bag" class="size-7" />{{ __('Your order is empty. Add a dish to get started.') }}</li>
-                    @endforelse
-                </ul>
-                @if ($cart !== [])
-                    <dl class="co-totals">
-                        <div class="is-total"><dt>{{ __('Subtotal') }}@if ($note = \App\Support\Website\Website::priceNote()) <small>({{ $note }})</small>@endif</dt><dd><x-money :minor="$this->total()" :format="$format" /></dd></div>
-                    </dl>
-                    <p class="co-fine">{{ __('Promo codes and pickup time are on the next step.') }}</p>
-                    <a href="{{ route('tenant.site.checkout', array_filter(['table' => $table])) }}" class="co-place">{{ __('Checkout') }} · <x-money :minor="$this->total()" :format="$format" /></a>
-                @endif
-            </div>
+                        </div>
+                        <x-money :minor="$line['unit'] * $line['quantity']" :format="$format" class="co-line-price" />
+                    </li>
+                @empty
+                    <li class="mp-cart-empty"><x-ui.icon name="shopping-bag" class="size-7" />{{ __('Your order is empty. Add a dish to get started.') }}</li>
+                @endforelse
+            </ul>
+            @if ($cart !== [])
+                <dl class="co-totals">
+                    <div class="is-total"><dt>{{ __('Subtotal') }}@if ($note = \App\Support\Website\Website::priceNote()) <small>({{ $note }})</small>@endif</dt><dd><x-money :minor="$this->total()" :format="$format" /></dd></div>
+                </dl>
+                <p class="co-fine">{{ __('Promo codes and pickup time are on the next step.') }}</p>
+                <a href="{{ route('tenant.site.checkout', array_filter(['table' => $table])) }}" class="co-place">{{ __('Checkout') }} · <x-money :minor="$this->total()" :format="$format" /></a>
+            @endif
+            @if (($upsell = $this->upsell())->isNotEmpty())
+                <div class="mp-upsell panel">
+                    <p class="font-bold">{{ __('Goes well with') }}</p>
+                    <ul class="grid gap-2">
+                        @foreach ($upsell as $u)
+                            <li class="flex items-center justify-between gap-2"><span class="min-w-0 truncate">{{ $u->name }}</span>
+                                <button type="button" class="btn btn-quiet min-h-11" wire:click="addQty({{ $u->id }}, 1)" aria-label="{{ __('Add :item', ['item' => $u->name]) }}"><x-ui.icon name="plus" class="size-4" /><x-money :minor="$u->price_minor" :format="$format" /></button></li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+        </div>
     </aside>
 
     {{-- Toast after adding, with Undo. --}}

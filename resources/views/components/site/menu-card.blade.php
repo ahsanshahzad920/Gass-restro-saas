@@ -18,7 +18,7 @@
     $sheet = route('tenant.site.menu', ['add' => $item->id]);
     $compact = fn (int $n): string => $n >= 1000 ? rtrim(rtrim(number_format($n / 1000, 1), '0'), '.').'k' : (string) $n;
 @endphp
-<article @class(['dc', 'is-out' => $soldOut]) wire:key="dc-{{ $item->id }}" @if ($live) x-data="{ q: 1, added: false }" x-on:cart-added.window="if ($event.detail.item === {{ $item->id }}) { added = true; setTimeout(() => added = false, 1600) }" @endif>
+<article @class(['dc', 'is-out' => $soldOut]) wire:key="dc-{{ $item->id }}" @if ($live) x-data="{ q: 1, added: false, busy: false }" x-on:cart-added.window="if ($event.detail.item === {{ $item->id }}) { added = true; setTimeout(() => added = false, 1600) }" @endif>
     <div class="dc-media">
         @if ($live)
             <button type="button" class="dc-media-btn" wire:click="open({{ $item->id }})" @disabled($soldOut) aria-label="{{ __('View :item', ['item' => $item->name]) }}">
@@ -82,7 +82,10 @@
                         <span x-text="q" aria-live="polite">1</span>
                         <button type="button" x-on:click="q = Math.min(20, q + 1)" aria-label="{{ __('One more :item', ['item' => $item->name]) }}"><x-ui.icon name="plus" class="size-4" /></button>
                     </div>
-                    <button type="button" class="dc-add" :class="added && 'is-added'" x-on:click="$wire.addQty({{ $item->id }}, q).then(() => q = 1)" wire:loading.attr="disabled" wire:target="addQty"
+                    {{-- BUG-02: loading is scoped to this card's own button (its Alpine `busy`), so adding one
+                         dish never disables every other card's Add button. --}}
+                    <button type="button" class="dc-add" :class="added && 'is-added'" :disabled="busy"
+                            x-on:click="busy = true; $wire.addQty({{ $item->id }}, q).then(() => { q = 1 }).finally(() => busy = false)"
                             aria-label="{{ __('Add :item to cart', ['item' => $item->name]) }}">
                         <span x-show="!added" class="inline-flex items-center gap-1.5"><x-ui.icon name="shopping-cart" class="size-4" />{{ __('Add to cart') }}</span>
                         <span x-show="added" x-cloak class="inline-flex items-center gap-1.5"><x-ui.icon name="check" class="size-4" />{{ __('Added') }}</span>
