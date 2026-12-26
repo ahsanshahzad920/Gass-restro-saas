@@ -77,6 +77,7 @@
                         <a href="{{ $sheet }}" class="dc-add" aria-label="{{ __('Choose options for :item', ['item' => $item->name]) }}"><x-ui.icon name="sliders-horizontal" class="size-4" />{{ __('Choose options') }}</a>
                     @endif
                 @elseif ($live)
+                    <span class="dc-incart" x-show="$store.cart.qtyOf({{ $item->id }}) > 0" x-cloak x-text="$store.cart.qtyOf({{ $item->id }}) + ' {{ __('in cart') }}'"></span>
                     <div class="dc-qty" role="group" aria-label="{{ __('Quantity of :item', ['item' => $item->name]) }}">
                         <button type="button" x-on:click="q = Math.max(1, q - 1)" :disabled="q <= 1" aria-label="{{ __('One fewer :item', ['item' => $item->name]) }}"><x-ui.icon name="minus" class="size-4" /></button>
                         <span x-text="q" aria-live="polite">1</span>
@@ -85,7 +86,7 @@
                     {{-- BUG-02: loading is scoped to this card's own button (its Alpine `busy`), so adding one
                          dish never disables every other card's Add button. --}}
                     <button type="button" class="dc-add" :class="added && 'is-added'" :disabled="busy"
-                            x-on:click="busy = true; $wire.$island('cart').addQty({{ $item->id }}, q).then(() => { q = 1 }).finally(() => busy = false)"
+                            x-on:click="busy = true; const revert = $store.cart.add({{ $item->id }}, q, {{ (int) $item->price_minor }}); $wire.$island('cart').addQty({{ $item->id }}, q).then(() => { q = 1 }).catch(() => { revert(); $dispatch('cart-failed') }).finally(() => busy = false)"
                             aria-label="{{ __('Add :item to cart', ['item' => $item->name]) }}">
                         <span x-show="!added" class="inline-flex items-center gap-1.5"><x-ui.icon name="shopping-cart" class="size-4" />{{ __('Add to cart') }}</span>
                         <span x-show="added" x-cloak class="inline-flex items-center gap-1.5"><x-ui.icon name="check" class="size-4" />{{ __('Added') }}</span>

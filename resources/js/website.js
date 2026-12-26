@@ -140,6 +140,50 @@ document.addEventListener('alpine:init', () => {
             document.cookie = `site_mode=${mode}; path=/; max-age=${60 * 60 * 24 * 90}; samesite=lax`;
         },
     });
+
+    // Optimistic cart: the menu page updates the header badge, pill count and per-card "N in cart" the
+    // instant a dish is added or changed, then reconciles with the server's authoritative totals
+    // (cart-synced) and rolls back if the request fails. Totals (money) still follow the server render.
+    window.Alpine.store('cart', {
+        count: 0,
+        total: 0,
+        lines: {}, // itemId -> quantity of its plain lines
+        qtyOf(id) { return this.lines[id] || 0; },
+        hydrate(count, total, lines) {
+            this.count = Number(count) || 0;
+            this.total = Number(total) || 0;
+            this.lines = lines && typeof lines === 'object' ? { ...lines } : {};
+            this.paintBadge();
+        },
+        _shift(id, qty) {
+            this.count = Math.max(0, this.count + qty);
+            const next = { ...this.lines };
+            const n = (next[id] || 0) + qty;
+            if (n > 0) next[id] = n; else delete next[id];
+            this.lines = next;
+            this.paintBadge();
+        },
+        // Returns a rollback closure to call if the server rejects the change.
+        add(id, qty, unit) {
+            this.total += (Number(unit) || 0) * qty;
+            this._shift(id, qty);
+            return () => { this.total -= (Number(unit) || 0) * qty; this._shift(id, -qty); };
+        },
+        paintBadge() {
+            document.querySelectorAll('[data-cart-count]').forEach((b) => {
+                b.textContent = String(this.count);
+                b.hidden = this.count === 0;
+            });
+        },
+    });
+});
+
+// The server sends its authoritative cart totals after every cart action; the optimistic store reconciles.
+window.addEventListener('cart-synced', (event) => {
+    const store = window.Alpine?.store('cart');
+    if (!store) return;
+    const d = Array.isArray(event.detail) ? event.detail[0] : (event.detail || {});
+    store.hydrate(d.count ?? 0, d.total ?? 0, d.lines ?? {});
 });
 
 // Menu page: chips highlight the category in view (scroll-spy); a click smooth-scrolls there and keeps the

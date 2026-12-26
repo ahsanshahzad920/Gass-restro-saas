@@ -27,8 +27,10 @@
 @endphp
 <div class="mp"
      x-data="{ cartOpen: location.hash === '#cart', toast: null, undo: false, timer: null }"
+     x-init="$store.cart.hydrate({{ $count }}, {{ $this->total() }}, @js($this->plainQuantities()))"
      x-on:hashchange.window="cartOpen = location.hash === '#cart'"
      x-on:cart-added.window="toast = $event.detail.name; undo = $event.detail.undo; clearTimeout(timer); timer = setTimeout(() => toast = null, 4000)"
+     x-on:cart-failed.window="toast = @js(__('Could not add that — please try again.')); undo = false; clearTimeout(timer); timer = setTimeout(() => toast = null, 4000)"
      x-on:menu-paged.window="document.getElementById('menu-items')?.scrollIntoView({ block: 'start' })"
      x-on:keydown.escape.window="cartOpen = false">
     @include('website.partials.test-mode-banner')
@@ -125,12 +127,11 @@
         $format = \App\Support\Money\MoneyFormat::for(tenant());
         $count = (int) array_sum(array_column($this->cart, 'quantity'));
     @endphp
-    {{-- Floating cart button → cart drawer. --}}
-    @if ($count > 0)
-        <button type="button" class="mp-cartbar" x-on:click="cartOpen = true">
-            <span class="mp-cartbar-count">{{ $count }}</span><span>{{ __('View cart') }}</span><x-money :minor="$this->total()" :format="$format" />
-        </button>
-    @endif
+    {{-- Floating cart button → cart drawer. Shown/counted from the optimistic store so it reacts instantly;
+         the money total follows the server render. --}}
+    <button type="button" class="mp-cartbar" x-show="$store.cart.count > 0" x-cloak x-on:click="cartOpen = true">
+        <span class="mp-cartbar-count" x-text="$store.cart.count">{{ $count }}</span><span>{{ __('View cart') }}</span><x-money :minor="$this->total()" :format="$format" />
+    </button>
 
     {{-- Cart drawer. The count lives here (inside the island) so the header badge sync stays correct when
          only the cart re-renders. --}}
@@ -152,9 +153,9 @@
                             @if (($line['note'] ?? '') !== '')<p class="co-line-sub">“{{ $line['note'] }}”</p>@endif
                             <div class="cd-line-tools">
                                 <div class="mc-stepper is-small" role="group" aria-label="{{ __('Quantity of :item', ['item' => $line['name']]) }}">
-                                    <button type="button" wire:click="changeQuantity({{ $i }}, -1)" @disabled($line['quantity'] <= 1) aria-label="{{ __('Fewer :item', ['item' => $line['name']]) }}"><x-ui.icon name="minus" class="size-4" /></button>
+                                    <button type="button" wire:click="changeQuantity({{ $i }}, -1)" x-on:click="$store.cart.add({{ $line['item'] }}, -1, {{ $line['unit'] }})" @disabled($line['quantity'] <= 1) aria-label="{{ __('Fewer :item', ['item' => $line['name']]) }}"><x-ui.icon name="minus" class="size-4" /></button>
                                     <span>{{ $line['quantity'] }}</span>
-                                    <button type="button" wire:click="changeQuantity({{ $i }}, 1)" @disabled($line['quantity'] >= 20) aria-label="{{ __('More :item', ['item' => $line['name']]) }}"><x-ui.icon name="plus" class="size-4" /></button>
+                                    <button type="button" wire:click="changeQuantity({{ $i }}, 1)" x-on:click="$store.cart.add({{ $line['item'] }}, 1, {{ $line['unit'] }})" @disabled($line['quantity'] >= 20) aria-label="{{ __('More :item', ['item' => $line['name']]) }}"><x-ui.icon name="plus" class="size-4" /></button>
                                 </div>
                                 <button type="button" class="cd-edit" wire:click="editLine({{ $i }})" x-on:click="cartOpen = false" aria-label="{{ __('Edit :item', ['item' => $line['name']]) }}">{{ __('Edit') }}</button>
                                 <button type="button" class="cd-remove" wire:click="remove({{ $i }})" aria-label="{{ __('Remove :item', ['item' => $line['name']]) }}"><x-ui.icon name="trash-2" class="size-4" /></button>

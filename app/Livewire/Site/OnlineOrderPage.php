@@ -105,6 +105,19 @@ class OnlineOrderPage extends Component
         app(SiteCart::class)->put($this->cart);
     }
 
+    /**
+     * Authoritative cart totals for the optimistic Alpine store to reconcile against (BUG-01). Dispatched
+     * from the actions themselves — an island-scoped cart action skips render()/dehydrate() collection.
+     */
+    private function syncCart(): void
+    {
+        $this->dispatch('cart-synced',
+            count: (int) array_sum(array_column($this->cart, 'quantity')),
+            total: $this->total(),
+            lines: $this->plainQuantities(),
+        );
+    }
+
     public function onlineMenu(): ?OnlineMenu
     {
         $menus = OnlineMenu::query()->where('is_active', true);
@@ -262,6 +275,7 @@ class OnlineOrderPage extends Component
         $this->push($item, null, []);
         $this->justAdded = $item->id;
         $this->dispatch('cart-added', name: $item->name, item: $item->id, undo: false);
+        $this->syncCart();
     }
 
     /** Opens the item sheet (photo, options, note, quantity) for any dish. */
@@ -376,6 +390,7 @@ class OnlineOrderPage extends Component
         $this->editingItem = null;
         $this->justAdded = $item->id;
         $this->dispatch('cart-added', name: $item->name, item: $item->id, undo: false);
+        $this->syncCart();
     }
 
     /**
@@ -414,12 +429,14 @@ class OnlineOrderPage extends Component
             return;
         }
         $this->cart[$index]['quantity'] = min(20, $quantity);
+        $this->syncCart();
     }
 
     public function remove(int $index): void
     {
         unset($this->cart[$index]);
         $this->cart = array_values($this->cart);
+        $this->syncCart();
     }
 
     public function total(): int
@@ -499,6 +516,7 @@ class OnlineOrderPage extends Component
         $this->lastAdd = is_int($index) ? [$index, $quantity] : null;
         $this->justAdded = $item->id;
         $this->dispatch('cart-added', name: $item->name, item: $item->id, undo: true);
+        $this->syncCart();
     }
 
     /** "Undo" in the toast: takes back the last "Add to cart". */
@@ -511,6 +529,7 @@ class OnlineOrderPage extends Component
         }
         $this->lastAdd = null;
         $this->justAdded = null;
+        $this->syncCart();
     }
 
     /** @return list<int> the signed-in customer's favourite dishes */
