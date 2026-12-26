@@ -380,19 +380,27 @@ class CheckoutPage extends Component
     /** The "Place order" button: pay at pickup → tracker; card → the Stripe payment step on this page. */
     public function place(): void
     {
-        $payments = app(RestaurantPayments::class);
-        $order = $this->createOrder($this->pay === 'stripe' ? Key::Stripe : null);
+        try {
+            $payments = app(RestaurantPayments::class);
+            $order = $this->createOrder($this->pay === 'stripe' ? Key::Stripe : null);
 
-        if ($this->pay !== 'stripe' || $this->due($order) === 0) {
-            if ($order->status === OrderStatus::AwaitingPayment) {
-                app(ChangeOrderStatus::class)->handle($order, OrderStatus::New, null, __('Paid'));
+            if ($this->pay !== 'stripe' || $this->due($order) === 0) {
+                if ($order->status === OrderStatus::AwaitingPayment) {
+                    app(ChangeOrderStatus::class)->handle($order, OrderStatus::New, null, __('Paid'));
+                }
+                $payments->notifyStaff($order);
+                $this->redirectRoute('tenant.site.order', ['reference' => $order->reference]);
+
+                return;
             }
-            $payments->notifyStaff($order);
-            $this->redirectRoute('tenant.site.order', ['reference' => $order->reference]);
+            $this->startStripe($order);
+        } catch (ValidationException $e) {
+            // The first invalid field is often off-screen (the button is at the bottom): tell the page to
+            // scroll to and focus it (BUG-07).
+            $this->dispatch('checkout-invalid');
 
-            return;
+            throw $e;
         }
-        $this->startStripe($order);
     }
 
     private function startStripe(Order $order): void

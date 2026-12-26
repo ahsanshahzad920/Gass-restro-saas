@@ -115,17 +115,27 @@
                             <a href="{{ route('tenant.login') }}">{{ __('Sign in to collect points') }}</a></p>
                     @endunless
                     <div class="co-fields">
-                        <label class="co-field"><span class="co-label">{{ __('Name') }}@unless ($diningTable) <abbr title="{{ __('required') }}">*</abbr>@endunless</span>
-                            <input type="text" wire:model.blur="name" class="input" maxlength="80" autocomplete="name" @unless ($diningTable) required @endunless aria-invalid="{{ $errors->has('name') ? 'true' : 'false' }}"></label>
-                        @error('name')<p role="alert" class="co-error">{{ $message }}</p>@enderror
-                        <label class="co-field"><span class="co-label">{{ __('Phone') }}@unless ($diningTable) <abbr title="{{ __('required') }}">*</abbr>@endunless</span>
-                            <input type="tel" inputmode="tel" wire:model.blur="phone" class="input" maxlength="32" autocomplete="tel" @unless ($diningTable) required @endunless aria-invalid="{{ $errors->has('phone') ? 'true' : 'false' }}"></label>
-                        @error('phone')<p role="alert" class="co-error">{{ $message }}</p>@enderror
-                        <label class="co-field co-wide"><span class="co-label">{{ __('Email') }} <small>({{ __('for the receipt, optional') }})</small></span>
-                            <input type="email" inputmode="email" wire:model.blur="email" class="input" maxlength="120" autocomplete="email" aria-invalid="{{ $errors->has('email') ? 'true' : 'false' }}"></label>
-                        @error('email')<p role="alert" class="co-error co-wide">{{ $message }}</p>@enderror
-                        <label class="co-field co-wide"><span class="co-label">{{ __('Notes for the kitchen') }}</span>
-                            <textarea wire:model.blur="notes" class="input" rows="2" maxlength="200"></textarea></label>
+                        {{-- Each field keeps its own error inside its grid cell, so a message never lands in the
+                             next field's column or pushes it down (BUG-06). --}}
+                        <div class="co-field">
+                            <label><span class="co-label">{{ __('Name') }}@unless ($diningTable) <abbr title="{{ __('required') }}">*</abbr>@endunless</span>
+                                <input type="text" wire:model.blur="name" class="input" maxlength="80" autocomplete="name" @unless ($diningTable) required @endunless aria-invalid="{{ $errors->has('name') ? 'true' : 'false' }}"></label>
+                            @error('name')<p role="alert" class="co-error">{{ $message }}</p>@enderror
+                        </div>
+                        <div class="co-field">
+                            <label><span class="co-label">{{ __('Phone') }}@unless ($diningTable) <abbr title="{{ __('required') }}">*</abbr>@endunless</span>
+                                <input type="tel" inputmode="tel" wire:model.blur="phone" class="input" maxlength="32" autocomplete="tel" @unless ($diningTable) required @endunless aria-invalid="{{ $errors->has('phone') ? 'true' : 'false' }}"></label>
+                            @error('phone')<p role="alert" class="co-error">{{ $message }}</p>@enderror
+                        </div>
+                        <div class="co-field co-wide">
+                            <label><span class="co-label">{{ __('Email') }} <small>({{ __('for the receipt, optional') }})</small></span>
+                                <input type="email" inputmode="email" wire:model.blur="email" class="input" maxlength="120" autocomplete="email" aria-invalid="{{ $errors->has('email') ? 'true' : 'false' }}"></label>
+                            @error('email')<p role="alert" class="co-error">{{ $message }}</p>@enderror
+                        </div>
+                        <div class="co-field co-wide">
+                            <label><span class="co-label">{{ __('Notes for the kitchen') }}</span>
+                                <textarea wire:model.blur="notes" class="input" rows="2" maxlength="200"></textarea></label>
+                        </div>
                     </div>
                 </section>
 
@@ -213,3 +223,19 @@
         </form>
     @endif
 </div>
+@script
+<script>
+    // BUG-07: when placing the order fails validation, bring the first invalid field into view and focus it.
+    $wire.on('checkout-invalid', () => {
+        requestAnimationFrame(() => {
+            const root = $wire.$el;
+            const bad = root.querySelector('[aria-invalid="true"]') || root.querySelector('.co-error');
+            if (!bad) return;
+            const cell = bad.closest('.co-field, .co-card, fieldset') || bad;
+            const input = cell.querySelector('input, select, textarea');
+            (input || bad).scrollIntoView({ behavior: 'smooth', block: 'center' });
+            if (input) { try { input.focus({ preventScroll: true }); } catch (e) {} }
+        });
+    });
+</script>
+@endscript
