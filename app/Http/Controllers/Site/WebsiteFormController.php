@@ -53,11 +53,27 @@ final class WebsiteFormController
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
 
-        $reservation = $book->handle(Branch::query()->findOrFail($data['branch_id']), $data, auth('customer')->user());
+        $branch = Branch::query()->findOrFail($data['branch_id']);
+        $reservation = $book->handle($branch, $data, auth('customer')->user());
 
-        return back()->with('reserved', __('Thank you, :name! Your table for :n on :date is requested. We will confirm it soon.', [
-            'name' => $reservation->name, 'n' => $reservation->party_size, 'date' => $reservation->starts_at->isoFormat('LLL'),
-        ]))->withFragment('book');
+        // Show the time in the branch's own timezone, not UTC: starts_at is stored as UTC.
+        $zone = \App\Support\Branches\BusinessDay::timezone($branch);
+        $localStart = $reservation->starts_at->setTimezone($zone);
+        $localEnd = $reservation->ends_at->setTimezone($zone);
+
+        return back()
+            ->with('reserved', __('Thank you, :name! Your table for :n on :date is requested. We will confirm it soon.', [
+                'name' => $reservation->name, 'n' => $reservation->party_size, 'date' => $localStart->isoFormat('LLL'),
+            ]))
+            ->with('reserved_details', [
+                'name' => $reservation->name,
+                'party_size' => $reservation->party_size,
+                'date' => $localStart->isoFormat('dddd, LL'),
+                'time' => $localStart->isoFormat('LT'),
+                'ics_start' => $localStart->utc()->format('Ymd\THis\Z'),
+                'ics_end' => $localEnd->utc()->format('Ymd\THis\Z'),
+            ])
+            ->withFragment('book');
     }
 
     public function contact(Request $request, Website $website, NotificationHub $hub): RedirectResponse

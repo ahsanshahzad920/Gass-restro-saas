@@ -328,8 +328,12 @@ final class Website
         foreach ([...$surfaces, ...$palette->tokens] as $name => $value) {
             $vars["--color-{$name}"] = $value;
         }
+        // On a dark theme the browser draws the native date / time picker icon in black, which is
+        // invisible on the dark field. Telling those inputs the scheme matches the page flips the icon.
+        $vars['--ws-color-scheme'] = $dark ? 'dark' : 'light';
 
-        return ':root{'.implode(';', array_map(fn (string $k, string $v): string => "{$k}:{$v}", array_keys($vars), $vars)).'}';
+        return ':root{'.implode(';', array_map(fn (string $k, string $v): string => "{$k}:{$v}", array_keys($vars), $vars)).'}'
+            .'input.ws-input[type=date],input.ws-input[type=time],input.ws-input[type=datetime-local]{color-scheme:'.($dark ? 'dark' : 'light').'}';
     }
 
     public function fontsHref(Theme $theme, ?TenantSite $site = null): string
