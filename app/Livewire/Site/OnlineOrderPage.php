@@ -138,23 +138,50 @@ class OnlineOrderPage extends Component
     /** The cart line being edited in the sheet (null: a new add). */
     public ?int $editingLine = null;
 
+    // Per-request memos (protected: Livewire does not serialise these, so they reset each request).
+    // Without them branch()/testMode()/canOrder() and the menu queries ran dozens of times per render
+    // (once per card), which dominated the island update's server time.
+    protected bool $tableResolved = false;
+
+    protected ?DiningTable $tableMemo = null;
+
+    protected ?Branch $branchMemo = null;
+
+    protected ?bool $testModeMemo = null;
+
+    protected ?bool $orderingOpenMemo = null;
+
+    protected ?bool $canScheduleMemo = null;
+
+    protected ?Collection $categoriesMemo = null;
+
+    protected ?Collection $itemsMemo = null;
+
     public function diningTable(): ?DiningTable
     {
-        return $this->table === null ? null : DiningTable::query()->with('branch')->where('qr_token', $this->table)->where('is_active', true)->first();
+        if (! $this->tableResolved) {
+            $this->tableMemo = $this->table === null ? null : DiningTable::query()->with('branch')->where('qr_token', $this->table)->where('is_active', true)->first();
+            $this->tableResolved = true;
+        }
+
+        return $this->tableMemo;
     }
 
     public function branch(): Branch
     {
-        return $this->diningTable()->branch ?? Branch::query()->where('is_default', true)->firstOrFail();
+        return $this->branchMemo ??= $this->diningTable()->branch ?? Branch::query()->where('is_default', true)->firstOrFail();
     }
 
     /** @return Collection<int, MenuCategory> */
     public function categories(): Collection
     {
+        if ($this->categoriesMemo !== null) {
+            return $this->categoriesMemo;
+        }
         $only = $this->onlineMenu()?->menu_id;
 
         // The full menu is always browsable (even when closed); ordering is gated by orderingOpen().
-        return Menu::forChannel($this->branch(), 'online')->when($only !== null, fn ($menus) => $menus->where('id', $only))
+        return $this->categoriesMemo = Menu::forChannel($this->branch(), 'online')->when($only !== null, fn ($menus) => $menus->where('id', $only))
             ->flatMap(fn (Menu $m) => $m->categories)->unique('id')->where('is_active', true)->values();
     }
 
@@ -164,7 +191,7 @@ class OnlineOrderPage extends Component
      */
     public function orderingOpen(): bool
     {
-        return Hours::openNow($this->branch()) || $this->testMode();
+        return $this->orderingOpenMemo ??= (Hours::openNow($this->branch()) || $this->testMode());
     }
 
     /**
@@ -175,13 +202,17 @@ class OnlineOrderPage extends Component
      */
     public function canSchedule(): bool
     {
+        if ($this->canScheduleMemo !== null) {
+            return $this->canScheduleMemo;
+        }
+
         // Honour the "Take scheduled orders while closed" setting: when off, a closed branch shows its
         // next opening time instead of letting guests pre-order. Staff test mode still bypasses it.
         if (! $this->testMode() && ! (bool) app(TenantSettings::class)->get('ordering.scheduled_when_closed', $this->branch())) {
-            return false;
+            return $this->canScheduleMemo = false;
         }
 
-        return ! $this->orderingOpen() && Hours::state($this->branch())['week']->isNotEmpty();
+        return $this->canScheduleMemo = ! $this->orderingOpen() && Hours::state($this->branch())['week']->isNotEmpty();
     }
 
     /** May the customer add to the basket at all — now, or for a later slot. */
@@ -193,16 +224,19 @@ class OnlineOrderPage extends Component
     /** QA test mode: a super admin or the restaurant's own staff may order while it is closed. */
     public function testMode(): bool
     {
-        return app(\App\Support\Website\Website::class)->testMode($this->branch());
+        return $this->testModeMemo ??= app(\App\Support\Website\Website::class)->testMode($this->branch());
     }
 
     /** @return Collection<int|string, \Illuminate\Database\Eloquent\Collection<int, MenuItem>> */
     public function items(): Collection
     {
+        if ($this->itemsMemo !== null) {
+            return $this->itemsMemo;
+        }
         $branch = $this->branch();
 
         // The whole menu is on one page; /menu/{category} scrolls to that category (scroll-spy chips).
-        return MenuItem::query()->with(['addonGroups.addons', 'variations', 'branches', 'dietaryTags', 'allergens', 'media', 'menuCategory.media'])
+        return $this->itemsMemo = MenuItem::query()->with(['addonGroups.addons', 'variations', 'branches', 'dietaryTags', 'allergens', 'media', 'menuCategory.media'])
             ->withAvg(['reviews' => fn ($r) => $r->where('status', 'approved')], 'rating')
             ->withCount(['reviews' => fn ($r) => $r->where('status', 'approved'), 'orderItems'])
             ->whereIn('menu_category_id', $this->categories()->pluck('id'))->where('is_active', true)
