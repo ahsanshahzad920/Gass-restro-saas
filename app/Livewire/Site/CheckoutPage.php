@@ -15,6 +15,7 @@ use App\Enums\PaymentGateway as Key;
 use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\DiningTable;
+use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\Tenant;
 use App\Support\Branches\BusinessDay;
@@ -25,6 +26,9 @@ use App\Support\Modules\TenantModules;
 use App\Support\Money\MoneyFormat;
 use App\Support\Payments\PaymentException;
 use App\Support\Payments\RestaurantPayments;
+use App\Support\Settings\TenantSettings;
+use App\Support\Tax\TaxEngine;
+use App\Support\Tax\TaxLine;
 use App\Support\Website\Hours;
 use App\Support\Website\SiteCart;
 use App\Support\Website\Website;
@@ -182,7 +186,18 @@ class CheckoutPage extends Component
         $voucher = $code !== '' && ! app(Pricing::class)->isGiftCard($code) ? $code : null;
         $basket = array_map(fn ($l) => ['menu_item_id' => $l['item'], 'quantity' => $l['quantity'], 'unit' => $l['unit']], $this->cart);
 
-        return app(Pricing::class)->discounts($this->branch(), $this->type(), $basket, $this->customer(), $voucher);
+        return app(Pricing::class)->discounts($this->branch(), $this->type(), $basket, $this->customer(), $voucher, at: $this->fulfilmentTime());
+    }
+
+    /** When the order is for: the chosen pickup/scheduled time, or now for ASAP. Drives time-based offers. */
+    private function fulfilmentTime(): CarbonImmutable
+    {
+        $tz = BusinessDay::timezone($this->branch());
+        if ($this->when === 'asap' || $this->when === '') {
+            return CarbonImmutable::now($tz);
+        }
+
+        return CarbonImmutable::createFromFormat('Y-m-d H:i', $this->when, $tz) ?: CarbonImmutable::now($tz);
     }
 
     public function discount(): int
@@ -190,10 +205,44 @@ class CheckoutPage extends Component
         return min($this->subtotal(), (int) array_sum(array_map(fn ($d): int => (int) ($d['amount_minor'] ?? 0), $this->discounts())));
     }
 
-    /** Estimate before tax; the placed order's total (tax included) is what the tracker shows. */
+    /**
+     * Estimated tax for the summary, worked out the same way the placed order will be (BUG-10):
+     * each dish's own rate, the discount shared across lines, inclusive or added per the tenant setting.
+     *
+     * @return array{inclusive: bool, tax: int}
+     */
+    public function taxEstimate(): array
+    {
+        $settings = app(TenantSettings::class);
+        $inclusive = (bool) $settings->get('taxes.inclusive');
+        if ($this->cart === []) {
+            return ['inclusive' => $inclusive, 'tax' => 0];
+        }
+
+        $items = MenuItem::query()->with('tax')->whereKey(array_column($this->cart, 'item'))->get()->keyBy('id');
+        $subtotal = $this->subtotal();
+        $discount = $this->discount();
+        $lines = [];
+        $allocated = 0;
+        $last = array_key_last($this->cart);
+        foreach ($this->cart as $i => $l) {
+            $lineTotal = (int) $l['unit'] * (int) $l['quantity'];
+            $share = $i === $last ? $discount - $allocated : ($subtotal > 0 ? intdiv($lineTotal * $discount, $subtotal) : 0);
+            $allocated += $share;
+            $tax = $items->get($l['item'])?->tax;
+            $rates = $tax && $tax->is_active ? [$tax->id => TaxEngine::rate((string) $tax->rate)] : [];
+            $lines[] = new TaxLine((string) $i, max(0, $lineTotal - $share), $rates);
+        }
+
+        return ['inclusive' => $inclusive, 'tax' => app(TaxEngine::class)->calculate($lines, $inclusive, (string) $settings->get('taxes.rounding'))->tax()];
+    }
+
+    /** The order total shown in the summary. Added tax is included here; tax-inclusive prices already hold it. */
     public function total(): int
     {
-        return $this->subtotal() - $this->discount() + $this->tip() + $this->deliveryFee();
+        $tax = $this->taxEstimate();
+
+        return $this->subtotal() - $this->discount() + ($tax['inclusive'] ? 0 : $tax['tax']) + $this->tip() + $this->deliveryFee();
     }
 
     private function type(): OrderType

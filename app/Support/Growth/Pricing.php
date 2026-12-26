@@ -15,6 +15,7 @@ use App\Models\LoyaltyGift;
 use App\Models\MenuItem;
 use App\Models\VoucherCode;
 use App\Support\Branches\BusinessDay;
+use Carbon\CarbonInterface;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -30,7 +31,7 @@ final class Pricing
      * @param  list<array{menu_item_id: int, quantity: int, unit: int}>  $lines
      * @return list<array<string, mixed>>
      */
-    public function discounts(Branch $branch, OrderType $type, array $lines, ?Customer $customer = null, ?string $code = null, ?int $manualId = null, ?int $giftId = null): array
+    public function discounts(Branch $branch, OrderType $type, array $lines, ?Customer $customer = null, ?string $code = null, ?int $manualId = null, ?int $giftId = null, ?CarbonInterface $at = null): array
     {
         $code = $code !== null ? strtoupper(trim($code)) : null;
         $subtotal = array_sum(array_map(fn ($l) => $l['unit'] * $l['quantity'], $lines));
@@ -42,10 +43,10 @@ final class Pricing
 
         $coupon = null;
         if ($manualId !== null) {
-            $coupon = $this->apply(Coupon::query()->where('kind', 'manual')->findOrFail($manualId), $branch, $type, $lines, $customer, null, true);
+            $coupon = $this->apply(Coupon::query()->where('kind', 'manual')->findOrFail($manualId), $branch, $type, $lines, $customer, null, true, $at);
         } else {
-            $voucher = ($code !== null && $code !== '' && ! $this->isGiftCard($code)) ? $this->voucher($code, $branch, $type, $lines, $customer) : null;
-            $promotion = $this->bestPromotion($branch, $type, $lines, $customer);
+            $voucher = ($code !== null && $code !== '' && ! $this->isGiftCard($code)) ? $this->voucher($code, $branch, $type, $lines, $customer, $at) : null;
+            $promotion = $this->bestPromotion($branch, $type, $lines, $customer, $at);
             $coupon = ($voucher['amount_minor'] ?? 0) >= ($promotion['amount_minor'] ?? 0) ? $voucher : $promotion;
         }
 
@@ -69,7 +70,7 @@ final class Pricing
      * @param  list<array{menu_item_id: int, quantity: int, unit: int}>  $lines
      * @return array<string, mixed>
      */
-    private function voucher(string $code, Branch $branch, OrderType $type, array $lines, ?Customer $customer): array
+    private function voucher(string $code, Branch $branch, OrderType $type, array $lines, ?Customer $customer, ?CarbonInterface $at = null): array
     {
         $voucherCode = VoucherCode::query()->with('coupon')->where('code', $code)->first();
         $coupon = $voucherCode !== null ? $voucherCode->coupon : Coupon::query()->where('kind', 'voucher')->where('code', $code)->first();
@@ -78,7 +79,7 @@ final class Pricing
             throw ValidationException::withMessages(['code' => __('That code is not valid.')]);
         }
 
-        $result = $this->apply($coupon, $branch, $type, $lines, $customer, $code, true);
+        $result = $this->apply($coupon, $branch, $type, $lines, $customer, $code, true, $at);
 
         return $result + ['voucher_code_id' => $voucherCode?->id];
     }
@@ -87,12 +88,12 @@ final class Pricing
      * @param  list<array{menu_item_id: int, quantity: int, unit: int}>  $lines
      * @return array<string, mixed>|null
      */
-    private function bestPromotion(Branch $branch, OrderType $type, array $lines, ?Customer $customer): ?array
+    private function bestPromotion(Branch $branch, OrderType $type, array $lines, ?Customer $customer, ?CarbonInterface $at = null): ?array
     {
         $best = null;
 
         foreach (Coupon::query()->where('kind', 'promotion')->where('is_active', true)->get() as $promotion) {
-            $result = $this->apply($promotion, $branch, $type, $lines, $customer, null, false);
+            $result = $this->apply($promotion, $branch, $type, $lines, $customer, null, false, $at);
             if ($result !== null && $result['amount_minor'] > ($best['amount_minor'] ?? 0)) {
                 $best = $result;
             }
@@ -108,7 +109,7 @@ final class Pricing
      * @param  list<array{menu_item_id: int, quantity: int, unit: int}>  $lines
      * @return array<string, mixed>|null
      */
-    private function apply(Coupon $coupon, Branch $branch, OrderType $type, array $lines, ?Customer $customer, ?string $code, bool $explain): ?array
+    private function apply(Coupon $coupon, Branch $branch, OrderType $type, array $lines, ?Customer $customer, ?string $code, bool $explain, ?CarbonInterface $at = null): ?array
     {
         $fail = function (string $message) use ($explain): ?array {
             if ($explain) {
@@ -118,8 +119,10 @@ final class Pricing
             return null;
         };
 
+        // The weekday and happy-hour window are judged by WHEN the order is for (its pickup / scheduled
+        // time), not when it is placed, so a 12:20pm pickup gets the "12–3pm" offer (BUG-09).
         $now = now();
-        $local = $now->copy()->setTimezone(BusinessDay::timezone($branch));
+        $local = ($at ?? $now)->copy()->setTimezone(BusinessDay::timezone($branch));
         $rules = (array) ($coupon->getAttribute('rules') ?? []);
 
         if (! $coupon->is_active || ($coupon->starts_at && $coupon->starts_at->isFuture()) || ($coupon->ends_at && $coupon->ends_at->isPast())) {

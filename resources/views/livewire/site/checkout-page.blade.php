@@ -196,14 +196,18 @@
                     </details>
                 @endif
 
+                @php $taxLine = $this->taxEstimate(); @endphp
                 <dl class="co-totals">
                     <div><dt>{{ __('Subtotal') }}</dt><dd><x-money :minor="$this->subtotal()" :format="$format" /></dd></div>
                     @foreach ($discounts as $d)
                         <div class="is-discount"><dt>{{ $d['label'] ?? $d['code'] ?? __('Discount') }}</dt><dd>−<x-money :minor="(int) $d['amount_minor']" :format="$format" /></dd></div>
                     @endforeach
+                    {{-- BUG-10: show sales tax that is added on top of prices (e.g. US / GA). Tax-inclusive prices
+                         carry it in the total instead, noted below. --}}
+                    @if (! $taxLine['inclusive'] && $taxLine['tax'] > 0)<div><dt>{{ __('Sales tax') }}</dt><dd><x-money :minor="$taxLine['tax']" :format="$format" /></dd></div>@endif
                     @if ($this->deliveryFee() > 0 || ($mode === 'delivery' && $quote))<div><dt>{{ __('Delivery') }}</dt><dd>@if ($this->deliveryFee() > 0)<x-money :minor="$this->deliveryFee()" :format="$format" />@else{{ __('Free') }}@endif</dd></div>@endif
                     @if ($this->tip() > 0)<div><dt>{{ __('Tip') }}</dt><dd><x-money :minor="$this->tip()" :format="$format" /></dd></div>@endif
-                    <div class="is-total"><dt>{{ __('Total') }}@if ($note = \App\Support\Website\Website::priceNote()) <small>({{ $note }})</small>@endif</dt><dd><x-money :minor="$this->total()" :format="$format" /></dd></div>
+                    <div class="is-total"><dt>{{ __('Total') }}@if ($taxLine['inclusive'] && $taxLine['tax'] > 0) <small>({{ __('incl. :tax tax', ['tax' => $format->format($taxLine['tax'])]) }})</small>@elseif ($note = \App\Support\Website\Website::priceNote()) <small>({{ $note }})</small>@endif</dt><dd><x-money :minor="$this->total()" :format="$format" /></dd></div>
                 </dl>
                 @error('cart')<p role="alert" class="co-error">{{ $message }}</p>@enderror
                 @error('lines')<p role="alert" class="co-error">{{ $message }}</p>@enderror
