@@ -12,29 +12,24 @@
     // replaced with a list of real slots. A slot is offered only when the whole booking (its length
     // included) fits inside an opening-hours window; windows that run past midnight are handled.
     $min = fn (?string $t): int => ((int) substr((string) $t, 0, 2)) * 60 + (int) substr((string) $t, 3, 2);
+    // Slots are minutes offset from midnight of the booking date. A window that closes past midnight
+    // (e.g. Sat 12pm–2am) keeps its late slots on the OPENING day, so they appear under Saturday and are
+    // offset past 1440 — the form labels them "(Sun)". A slot is offered only when the whole booking fits.
     $buildSlots = function (\App\Models\Branch $b) use ($rules, $min): array {
         $bSlot = max(5, (int) $rules->get('reservations.slot_minutes', $b));
         $bDur = max(15, (int) $rules->get('reservations.duration', $b));
         $hours = \App\Models\OpeningHour::query()->where('branch_id', $b->id)->get(['weekday', 'opens_at', 'closes_at']);
         $out = [];
         for ($w = 1; $w <= 7; $w++) {
-            $windows = []; // [open, close] in minutes from midnight of a date of weekday $w (close may exceed 1440 or be negative)
+            $times = [];
             foreach ($hours->where('weekday', $w) as $h) {
                 $o = $min($h->opens_at); $c = $min($h->closes_at);
-                $windows[] = [$o, $c <= $o ? $c + 1440 : $c];
+                $end = $c <= $o ? $c + 1440 : $c; // closes after midnight → window runs into the next day
+                $start = (int) (ceil($o / $bSlot) * $bSlot); // first slot on the grid at or after opening
+                for ($m = $start; $m + $bDur <= $end; $m += $bSlot) { $times[] = $m; }
             }
-            $prev = $w === 1 ? 7 : $w - 1; // the day before may still be open after midnight
-            foreach ($hours->where('weekday', $prev) as $h) {
-                $o = $min($h->opens_at); $c = $min($h->closes_at);
-                if ($c <= $o) { $windows[] = [$o - 1440, $c]; }
-            }
-            $times = [];
-            for ($m = 0; $m < 1440; $m += $bSlot) {
-                foreach ($windows as [$a, $end]) {
-                    if ($m >= $a && $m + $bDur <= $end) { $times[] = sprintf('%02d:%02d', intdiv($m, 60), $m % 60); break; }
-                }
-            }
-            $out[$w] = $times;
+            sort($times);
+            $out[$w] = array_values(array_unique($times));
         }
         return $out;
     };
@@ -48,21 +43,26 @@
     $earliestMinutes = ($earliest->hour * 60) + $earliest->minute + ($earliest->second > 0 ? 1 : 0);
     $todayDate = $nowTz->toDateString();
 
-    $optionsFor = function (?int $bid, string $dateStr) use ($slotData, $todayDate, $earliestMinutes, $min): array {
+    // First bookable slot: walk forward from today; "today" drops slots before the lead-time cut-off.
+    $optionsFor = function (?int $bid, string $dateStr) use ($slotData, $todayDate, $earliestMinutes): array {
         $w = \Illuminate\Support\Carbon::parse($dateStr)->isoWeekday();
         $list = $slotData[$bid][$w] ?? [];
         if ($dateStr === $todayDate) {
-            $list = array_values(array_filter($list, fn (string $t): bool => $min($t) >= $earliestMinutes));
+            $list = array_values(array_filter($list, fn (int $m): bool => $m >= $earliestMinutes));
         }
         return $list;
     };
     $minDate = $todayDate;
     $defaultDate = $todayDate;
-    $defaultTime = '';
+    $defaultValue = '';
     for ($d = 0; $d <= 8; $d++) {
         $ds = $nowTz->copy()->addDays($d)->toDateString();
         $opts = $optionsFor($first?->id, $ds);
-        if ($opts !== []) { $defaultDate = $ds; $defaultTime = $opts[0]; break; }
+        if ($opts !== []) {
+            $defaultDate = $ds;
+            $defaultValue = \Illuminate\Support\Carbon::parse($ds)->addMinutes($opts[0])->format('Y-m-d H:i');
+            break;
+        }
     }
     $details = session('reserved_details');
 @endphp
@@ -93,14 +93,23 @@
     x-data="{
         branch: @js((string) ($first?->id)),
         date: @js(old('date', $defaultDate)),
-        time: @js(old('time', $defaultTime)),
+        slot: @js(old('date') && old('time') ? old('date').' '.substr((string) old('time'), 0, 5) : $defaultValue),
         slots: @js($slotData),
         today: @js($todayDate),
         earliest: @js($earliestMinutes),
+        pad(n) { return (n < 10 ? '0' : '') + n; },
         wd(d) { const p = (d || '').split('-'); if (p.length < 3) return 1; const x = new Date(+p[0], +p[1] - 1, +p[2]).getDay(); return x === 0 ? 7 : x; },
-        options() { const b = this.slots[this.branch] || {}; let list = b[this.wd(this.date)] || []; if (this.date === this.today) { list = list.filter(t => { const [h, m] = t.split(':'); return (+h * 60 + +m) >= this.earliest; }); } return list; },
-        fmt(t) { const [h, m] = t.split(':'); const H = +h, ap = H < 12 ? 'AM' : 'PM', h12 = ((H + 11) % 12) + 1; return h12 + ':' + m + ' ' + ap; },
-        sync() { if (!this.options().includes(this.time)) { this.time = this.options()[0] || ''; } }
+        addDays(d, n) { const p = d.split('-'); const dt = new Date(+p[0], +p[1] - 1, +p[2]); dt.setDate(dt.getDate() + n); return dt.getFullYear() + '-' + this.pad(dt.getMonth() + 1) + '-' + this.pad(dt.getDate()); },
+        abbr(d) { const p = d.split('-'); const x = new Date(+p[0], +p[1] - 1, +p[2]).getDay(); return ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][x]; },
+        fmtClock(c) { const H = Math.floor(c / 60), m = c % 60, ap = H < 12 ? 'AM' : 'PM', h12 = ((H + 11) % 12) + 1; return h12 + ':' + this.pad(m) + ' ' + ap; },
+        options() {
+            const b = this.slots[this.branch] || {};
+            let list = b[this.wd(this.date)] || [];
+            if (this.date === this.today) { list = list.filter(m => m >= this.earliest); }
+            return list.map(m => { const off = Math.floor(m / 1440), clock = m % 1440, rd = this.addDays(this.date, off);
+                return { value: rd + ' ' + this.pad(Math.floor(clock / 60)) + ':' + this.pad(clock % 60), label: this.fmtClock(clock) + (off > 0 ? ' (' + this.abbr(rd) + ')' : '') }; });
+        },
+        sync() { const o = this.options(); if (!o.some(x => x.value === this.slot)) { this.slot = o.length ? o[0].value : ''; } }
     }" x-init="sync()">
     <input type="text" name="website" class="hidden" tabindex="-1" autocomplete="off" aria-hidden="true">
     @if ($branches->count() > 1)
@@ -109,16 +118,21 @@
     @else
         <input type="hidden" name="branch_id" value="{{ $first?->id }}">
     @endif
-    <label class="grid gap-1"><span class="font-medium">{{ __('Date') }} <span class="text-[var(--color-danger)]" aria-hidden="true">*</span></span><input type="date" name="date" x-model="date" x-on:change="sync()" min="{{ $minDate }}" class="ws-input" required></label>
+    {{-- The date input only picks which day's slots to show; the chosen slot carries the real date (it may
+         fall after midnight), posted through the hidden fields below so late-night bookings land correctly. --}}
+    <label class="grid gap-1"><span class="font-medium">{{ __('Date') }} <span class="text-[var(--color-danger)]" aria-hidden="true">*</span></span><input type="date" x-model="date" x-on:change="sync()" min="{{ $minDate }}" class="ws-input"></label>
     <label class="grid gap-1"><span class="font-medium">{{ __('Time') }} <span class="text-[var(--color-danger)]" aria-hidden="true">*</span></span>
-        <select name="time" class="ws-input" required x-model="time">
+        <select class="ws-input" required x-model="slot">
             <template x-if="options().length === 0"><option value="">{{ __('Closed — please pick another day') }}</option></template>
-            <template x-for="t in options()" :key="t"><option :value="t" x-text="fmt(t)"></option></template>
+            <template x-for="o in options()" :key="o.value"><option :value="o.value" x-text="o.label"></option></template>
         </select></label>
+    <input type="hidden" name="date" :value="(slot || '').split(' ')[0] || date">
+    <input type="hidden" name="time" :value="(slot || '').split(' ')[1] || ''">
     <label class="grid gap-1"><span class="font-medium">{{ __('Guests') }} <span class="text-[var(--color-danger)]" aria-hidden="true">*</span></span>
-        <input type="number" name="party_size" value="{{ old('party_size', 2) }}" min="1" max="{{ $maxParty }}" class="ws-input" required inputmode="numeric">
-        <span class="text-xs opacity-70">{{ $phone ? __('For groups of :n+, please call :phone.', ['n' => $maxParty + 1, 'phone' => $phone]) : __('For groups of :n+, please call us.', ['n' => $maxParty + 1]) }}</span></label>
+        <input type="number" name="party_size" value="{{ old('party_size', 2) }}" min="1" max="{{ $maxParty }}" class="ws-input" required inputmode="numeric"></label>
     <label class="grid gap-1"><span class="font-medium">{{ __('Name') }} <span class="text-[var(--color-danger)]" aria-hidden="true">*</span></span><input type="text" name="name" value="{{ old('name', auth('customer')->user()?->name) }}" autocomplete="name" maxlength="120" class="ws-input" required></label>
+    {{-- Large-party note sits on its own full-width row so it never makes the Guests cell taller than Name. --}}
+    <p class="sm:col-span-2 -mt-2 text-xs opacity-70">{{ $phone ? __('For groups of :n+, please call :phone.', ['n' => $maxParty + 1, 'phone' => $phone]) : __('For groups of :n+, please call us.', ['n' => $maxParty + 1]) }}</p>
     <label class="grid gap-1"><span class="font-medium">{{ __('Phone') }} <span class="text-[var(--color-danger)]" aria-hidden="true">*</span></span><input type="tel" name="phone" value="{{ old('phone', auth('customer')->user()?->phone) }}" autocomplete="tel" maxlength="32" class="ws-input" required></label>
     <label class="grid gap-1"><span class="font-medium">{{ __('Email') }}</span><input type="email" name="email" value="{{ old('email', auth('customer')->user()?->email) }}" autocomplete="email" maxlength="160" class="ws-input"></label>
     <label class="grid gap-1 sm:col-span-2"><span class="font-medium">{{ __('Notes') }}</span><textarea name="notes" rows="2" maxlength="500" class="ws-input">{{ old('notes') }}</textarea></label>
